@@ -1,0 +1,49 @@
+name: .NET 8 acceptance
+
+on:
+  push:
+    branches: [main, develop, 'ci/**']
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acceptance-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    name: Build, MSTest and HTTP/SSR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate acceptance scripts
+        run: python -m py_compile Tools/acceptance_rc1.py Tools/check_http_v22.py
+      - name: Run acceptance gate
+        run: python Tools/acceptance_rc1.py
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            Results/RC1_*/summary.txt
+            Results/RC1_*/*.log
+            Results/RC1_*/**/*.trx
+          if-no-files-found: warn
+          retention-days: 14

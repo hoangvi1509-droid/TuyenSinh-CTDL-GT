@@ -35,12 +35,12 @@ def login(username,password,destination):
 anon=client();redirect(call(anon,'/'),'/login');redirect(call(anon,'/candidate'),'/login')
 assert call(anon,'/login',{'username':'admin','password':'QuanTri!Demo22'})[0]==400
 for username,password in [('thisinh01','ThiSinh01!Demo'),('thisinh02','ThiSinh02!Demo')]:
-    o=login(username,password,'/candidate');status,_,body=call(o,'/candidate');assert status==200 and 'CỔNG THÍ SINH' in body
+    o=login(username,password,'/candidate');status,_,body=call(o,'/candidate');assert status==200 and 'Hồ sơ dự tuyển của tôi' in body
     own='HS-TS01' if username=='thisinh01' else 'HS-TS02';other='HS-TS02' if own=='HS-TS01' else 'HS-TS01';assert own in body and other not in body
     redirect(call(o,'/'),'/denied');assert call(o,'/logout',{})[0]==400
     d=token(o,'/logout');redirect(call(o,'/logout',d),'/login');redirect(call(o,'/candidate'),'/login')
 for username,password,is_admin in [('canbo','CanBo!Demo22',False),('admin','QuanTri!Demo22',True)]:
-    o=login(username,password,'/');status,_,body=call(o,'/');assert status==200 and 'QUẢN LÝ HỒ SƠ TUYỂN SINH' in body
+    o=login(username,password,'/');status,_,body=call(o,'/');assert status==200 and 'Quản lý hồ sơ tuyển sinh' in body
     assert ('Bắt đầu phiên trống' in body)==is_admin;assert ('Xuất JSON phiên làm việc' in body)==is_admin
     redirect(call(o,'/candidate'),'/denied');d=token(o,'/logout');redirect(call(o,'/logout',d),'/login')
 print('HTTP/SSR: anonymous denial, CSRF, two candidate accounts, role routes, admin controls, logout: PASS')
