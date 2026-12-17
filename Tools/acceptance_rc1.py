@@ -60,7 +60,7 @@ def main():
                         if proc.poll() is not None:raise RuntimeError('Web server exited; see server.log')
                         try:
                             with urllib.request.urlopen(base+'/login',timeout=2) as res:
-                                if res.status==200 and 'V4.2 RC1' in res.read().decode('utf8'):break
+                                if res.status==200 and 'name="username"' in res.read().decode('utf8'):break
                         except OSError:pass
                         time.sleep(.5)
                     else:raise RuntimeError('Web server not ready within timeout')
