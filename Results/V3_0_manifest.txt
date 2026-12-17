@@ -1,0 +1,22 @@
+Baseline files: 84; unchanged: 76; changed: 8; new before manifest: 10
+Protected files byte-identical: 22
+Changed:
+README.md
+Tools/check_v23.py
+TuyenSinh.Core/Algorithms.cs
+TuyenSinh.Core/Structures.cs
+TuyenSinh.Web/Components/Pages/Candidate.razor
+TuyenSinh.Web/Components/Pages/Home.razor
+TuyenSinh.Web/Services/AuthPages.cs
+TuyenSinh.Web/wwwroot/app.css
+New:
+Docs/CHANGELOG_V3_0.md
+Docs/LEARNING_V3_0.md
+Results/V3_0_browser.txt
+Results/V3_0_static.txt
+Tools/check_lab_layout.py
+Tools/check_v30.py
+TuyenSinh.Core/LearningLab.cs
+TuyenSinh.Tests/LearningLabTests.cs
+TuyenSinh.Web/Components/LabTreeView.razor
+TuyenSinh.Web/Components/LearningLabView.razor

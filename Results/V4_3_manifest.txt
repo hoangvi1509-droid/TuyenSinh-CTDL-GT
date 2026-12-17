@@ -1,0 +1,19 @@
+RC1 files: 121; unchanged byte-for-byte: 111; modified: 10
+Core: 13/13 unchanged
+Tests: 14/14 unchanged
+Program.cs, SQLite services, auth account/roles, app.js, project dependencies unchanged
+Razor @code, bindings, event attributes, route/authorization/injection directives unchanged (text comparison)
+AuthPages changes only two HTML return lines
+Node syntax check: PASS
+.NET SDK: BLOCKED (not installed); build/MSTest/Blazor runtime not run
+Modified files:
+README.md
+TuyenSinh.Web/Components/AcademicGrid.razor
+TuyenSinh.Web/Components/App.razor
+TuyenSinh.Web/Components/DocumentArchive.razor
+TuyenSinh.Web/Components/ExperimentLabView.razor
+TuyenSinh.Web/Components/OcrDocument.razor
+TuyenSinh.Web/Components/Pages/Candidate.razor
+TuyenSinh.Web/Components/Pages/Home.razor
+TuyenSinh.Web/Components/TranscriptGrid.razor
+TuyenSinh.Web/Services/AuthPages.cs

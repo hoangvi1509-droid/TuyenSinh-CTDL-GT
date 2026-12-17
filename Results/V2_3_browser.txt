@@ -1,0 +1,6 @@
+Chromium static HTML fixture using actual CSS; not Blazor runtime.
+1440x900: no page overflow; hidden section hidden; table scrollWidth=1480
+1024x768: no page overflow; hidden section hidden; table scrollWidth=1480
+768x1024: no page overflow; hidden section hidden; table scrollWidth=1480
+390x844: no page overflow; hidden section hidden; table scrollWidth=1480
+320x640: no page overflow; hidden section hidden; table scrollWidth=1480

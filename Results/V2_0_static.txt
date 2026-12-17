@@ -1,0 +1,9 @@
+XML/JSON: OK
+JS syntax: OK
+HK I fixture reference: 3 average values; 1 empty row
+Annual fixture reference: 8 grades; 1 empty cell; reassessment outside columns
+Source guards: OK; MSTest/Build still required
+V2.0 source guards: OK; 9 navigation entries; 69 MSTest methods present
+Reference FIFO: failed review → supplement → tail → verified; old round preserved
+Build Release / MSTest / Blazor: NOT RUN (requires .NET 8 SDK)
+Baseline V1.5: 51 files; unchanged 46; changed 5; removed 0. OCR, OTP, ranking, structures byte-identical.

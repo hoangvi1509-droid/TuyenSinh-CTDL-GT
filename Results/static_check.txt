@@ -1,0 +1,14 @@
+XML OK TuyenSinh.Web/TuyenSinh.Web.csproj
+XML OK TuyenSinh.Core/TuyenSinh.Core.csproj
+XML OK TuyenSinh.Tests/TuyenSinh.Tests.csproj
+JSON OK TuyenSinh.Web/Properties/launchSettings.json
+JS syntax OK
+Unchanged TuyenSinh.Core/Algorithms.cs
+Unchanged TuyenSinh.Core/Structures.cs
+Unchanged TuyenSinh.Tests/WorkspaceTests.cs
+Unchanged TuyenSinh.Web/Program.cs
+Unchanged TuyenSinh.sln
+Direct event handler names present (static)
+WorkspaceTests.cs 12 test methods (not executed)
+RegistrationTests.cs 10 test methods (not executed)
+dotnet SDK unavailable; C# build, MSTest, Razor and browser runtime NOT executed.

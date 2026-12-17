@@ -1,0 +1,18 @@
+XML/JSON: PASS
+JavaScript node --check: PASS
+Existing files changed: TuyenSinh.Web/Program.cs, TuyenSinh.Web/wwwroot/app.css, TuyenSinh.Web/Components/ExtendedReview.razor, TuyenSinh.Web/Components/TranscriptGrid.razor, TuyenSinh.Web/Components/Pages/Home.razor, README.md
+Existing Core, test files, and OTP unchanged: PASS (byte comparison)
+MSTest methods present: 47 (not executed)
+Tesseract CLI synthetic test output:
+MẪU GIẢ LẬP - KHÔNG PHẢI HỌC BẠ THẬT
+Họ và tên: Thí sinh mẫu 037
+
+Ngày sinh: 01/01/2008
+
+Giới tính: Nữ
+
+Nơi sinh: Tỉnh mẫu
+
+Dân tộc: Dữ liệu mẫu
+
+.NET SDK absent; Build/MSTest/Blazor and C# OCR integration NOT RUN.

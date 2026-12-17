@@ -1,0 +1,26 @@
+dashboard     360px page overflow=0px OK
+dashboard     480px page overflow=0px OK
+dashboard     768px page overflow=0px OK
+dashboard    1024px page overflow=0px OK
+dashboard    1440px page overflow=0px OK
+candidate     360px page overflow=0px OK
+candidate     480px page overflow=0px OK
+candidate     768px page overflow=0px OK
+candidate    1024px page overflow=0px OK
+candidate    1440px page overflow=0px OK
+review        360px page overflow=0px OK
+review        480px page overflow=0px OK
+review        768px page overflow=0px OK
+review       1024px page overflow=0px OK
+review       1440px page overflow=0px OK
+experiment    360px page overflow=0px OK
+experiment    480px page overflow=0px OK
+experiment    768px page overflow=0px OK
+experiment   1024px page overflow=0px OK
+experiment   1440px page overflow=0px OK
+login         360px page overflow=0px OK
+login         480px page overflow=0px OK
+login         768px page overflow=0px OK
+login        1024px page overflow=0px OK
+login        1440px page overflow=0px OK
+25 reconstructed HTML layout cases, not Blazor runtime.

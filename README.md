@@ -1,0 +1,86 @@
+# Hệ thống quản lý hồ sơ tuyển sinh — V4.3 UI
+Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT, 10 thành viên. Sản phẩm mô phỏng độc lập, không phải cổng chính thức. Không nhập dữ liệu cá nhân thật. Mẫu phiếu, số điện thoại, điểm và diện ưu tiên đều giả lập.
+
+## Chạy
+Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (130 phương thức kiểm thử hiện có; chưa chạy trong môi trường đóng gói).
+
+## V4.3 — Thiết kế lại giao diện
+Bản chỉ thay đổi UI trên V4.2 RC1; giữ nguyên Core, API, phân quyền, SQLite, OTP, OCR, các kiểm thử C#. Xem `Docs/UI_V4_3.md` và `Results/V4_3_browser.txt`. Chưa nghiệm thu .NET; dùng `NGHIEM_THU_RC1.cmd` để chạy gate tích hợp.
+
+## V4.2 RC1 — Nghiệm thu tích hợp (chưa đạt gate)
+Thêm `NGHIEM_THU_RC1.cmd` và `Tools/acceptance_rc1.py`: Build Release, MSTest có TRX, HTTP/SSR trên kho SQLite tạm riêng, log từng bước; không ảnh hưởng kho thường. 3 phương thức kiểm thử tích hợp mới (130 tổng), giữ nguyên Core và schema. Cổng thí sinh ràng buộc nội dung phiếu lúc lấy OTP. Xem `Docs/ACCEPTANCE_V4_2_RC1.md` và `Results/V4_2_RC1_static.txt`. Môi trường đóng gói thiếu .NET SDK; chưa chạy Build, MSTest, HTTP hoặc Blazor thực tế. Chưa phải Final.
+
+## V4.1 — Rà soát và sửa lỗi nghiệp vụ
+Không mở rộng chức năng. Kiểm tra trùng căn cước mẫu, cách ly bản sao dữ liệu, đối chiếu lại kết quả thẩm định khi nạp kho, kiểm tra cấu trúc bảng điểm, gắn OTP cán bộ với nội dung phiếu và xử lý trạng thái chưa lưu. Thêm 11 phương thức MSTest (127 tổng). Xem `Docs/AUDIT_V4_1.md`, `Results/V4_1_static.txt`. Kho SQLite v22 hợp lệ được giữ nguyên; sao lưu trước khi chạy. Kho có dữ liệu vi phạm bất biến mới bị từ chối, không xóa tự động. Chưa chạy .NET SDK; OTP và giấy tờ vẫn chỉ là mô phỏng.
+
+## V4.0 — Giao diện cổng tuyển sinh
+Bản này chỉ cải tiến tầng trình bày: màu xanh navy – xanh ngọc, 10 chức năng trên thanh điều hướng, dashboard, trạng thái lưu SQLite, phiếu đăng ký 5 bước, bàn đối chiếu OCR, bảng biểu và phòng CTDL&GT. Màn hình đăng nhập có bố cục hai vùng, co về một cột trên thiết bị nhỏ. Giữ nguyên Core, SQLite v22, tài khoản, OTP, OCR và 116 phương thức MSTest. Tắt bản cũ trước khi chạy bản mới; không tự xóa hoặc di trú kho. Chưa chạy .NET SDK, Build/MSTest/Blazor runtime cần nghiệm thu trên Visual Studio. Xem `Docs/UI_V4_0.md` và `Results/V4_0_browser.txt` (25 bố cục HTML tái dựng, không phải runtime).
+
+## V3.1 — Phòng thực nghiệm giải thuật
+Đăng nhập cán bộ/admin → Thực nghiệm. Chọn 1–20.000 hồ sơ, 1–500 truy vấn, seed, 3/5/7 lượt và một trong bốn kịch bản. So sánh Merge Sort, Quick Sort, Heap Sort; Linear Search, Binary Search và Hash Table. Đo bằng Stopwatch, trung vị, đếm phép so sánh riêng, kiểm chứng kết quả, xuất CSV từng lượt. Không dùng dữ liệu thật hoặc thay đổi kho SQLite. Xem `Docs/EXPERIMENT_V3_1.md`. 116 phương thức MSTest (105 cũ + 11 mới), chưa thực thi .NET trong môi trường đóng gói.
+
+## V3.0 — Phòng học CTDL&GT
+Đăng nhập cán bộ hoặc admin, chọn CTDL & GT. Có 10 chuyên đề theo đề xuất phân công: Linked List, Circular Queue, Hash Table, Trie, Merge Sort, Binary Search, Max-Heap, Top K, AVL Tree, Graph/BFS. Mỗi chủ đề có kiến thức, Big-O, ví dụ nhập liệu và phát lại từng bước. Phòng học chạy cấu trúc Core trên dữ liệu giả lập riêng, không đọc/ghi SQLite hoặc hồ sơ thật. Giữ cổng thí sinh, OTP, OCR, phân quyền và đường dẫn SQLite v22; chỉ thêm callback nội bộ và hình ảnh trạng thái cho học tập. Xem `Docs/LEARNING_V3_0.md` và `Results/V3_0_static.txt`, `Results/V3_0_browser.txt`.
+
+105 phương thức MSTest hiện có (92 cũ + 13 mới), chưa chạy vì không có .NET SDK. Kiểm tra tĩnh, SQLite bằng Python và mẫu HTML Chromium không thay thế nghiệm thu C#/Blazor.
+
+## V2.3 — Cổng thí sinh và bàn điều hành
+Giữ nguyên tài khoản, quyền và đường dẫn kho SQLite `v22` của V2.2. Tắt tiến trình V2.2 trước khi mở V2.3; sao lưu database khi không có tiến trình sử dụng nếu cần. Không đổi schema, không di trú hoặc xóa dữ liệu tự động.
+- Thí sinh: nhập phiếu qua 5 bước, giữ nháp khi chuyển bước; kiểm tra trước khi mở OTP, quay lại từ bước 5 hủy OTP cũ. Chỉ nộp qua service xác thực sẵn có. Không lưu nháp lâu dài.
+- Tiến độ: hiển thị trạng thái và sai lệch lần thẩm định gần nhất khi cần bổ sung. Nhấn Nạp lại tiến độ sau khi cán bộ thao tác; không push notification. Khi đang nhập nháp, hủy hoặc nộp trước khi nạp lại.
+- Checklist kho chứng từ: gợi ý bìa học bạ, lớp 10–12, giấy ưu tiên và chứng chỉ nếu khai. Đếm loại có tệp hiện hành, không phải xác nhận đủ điều kiện; bản cũ vẫn giữ. Chỉ nộp tệp giả lập hoặc ẩn danh.
+- Cán bộ: xem hồ sơ đầu FIFO, 5 mã đầu hàng, số hồ sơ cần bổ sung và lối tắt; không thẩm định vượt hàng. Admin có khu tổng hợp quản trị, không cấp quyền mới.
+Xem `Docs/PORTAL_V2_3.md`. Kiểm tra tĩnh/SQL và mẫu bố cục Chromium đã chạy; 92 MSTest mới/cũ chưa chạy do thiếu .NET SDK.
+
+## V2.2 — Đăng nhập và phân quyền (nền tảng được giữ nguyên)
+Mở http://localhost:5217 (tự chuyển sang /login). Bốn tài khoản chỉ phục vụ demo:
+
+| Tài khoản | Mật khẩu demo | Vai trò |
+|---|---|---|
+| thisinh01 | ThiSinh01!Demo | Thí sinh, mã HS-TS01, điện thoại 0900000001 |
+| thisinh02 | ThiSinh02!Demo | Thí sinh, mã HS-TS02, điện thoại 0900000002 |
+| canbo | CanBo!Demo22 | Cán bộ tuyển sinh |
+| admin | QuanTri!Demo22 | Quản trị viên |
+
+Thí sinh đăng nhập, nộp phiếu 2026 với OTP mẫu, tải chứng từ, xem tiến độ/lịch sử riêng, sửa phiếu khi cần bổ sung và nộp lại. Cán bộ sử dụng 9 mục nghiệp vụ cũ để thẩm định FIFO/OCR, quản lý hồ sơ, xếp hạng và thống kê. Quản trị viên có thêm xuất toàn bộ JSON và đặt lại kho (xác nhận trước khi xóa). Không sửa phiếu đã gán tài khoản thí sinh từ cổng cán bộ. Cán bộ có thể tiếp nhận hồ sơ mẫu ngoài hai mã dành riêng.
+
+**Kho V2.2 là kho SQLite riêng:** `%LOCALAPPDATA%/TuyenSinhBTL/v22/admissions.sqlite3`. Khi chạy lần đầu tạo 36 hồ sơ demo; kho V2.1 không tự di trú, không ghi đè. Chọn `admin` → Bắt đầu phiên trống nếu muốn demo hai thí sinh mà không có hàng đợi mẫu trước. Thoát đăng nhập để đổi tài khoản; dùng các profile/trình duyệt khác nhau nếu demo đồng thời. Nạp lại dữ liệu sau khi tài khoản khác cập nhật.
+
+Xem `Docs/AUTH_V2_2.md` về quyền, phiên, hạn chế, kịch bản kiểm thử. V2.2 dùng cookie xác thực và kiểm tra quyền phía máy chủ, nhưng tài khoản cố định, OTP cùng giao diện, HTTP loopback, DB không mã hóa: **không triển khai thật**. Không có đăng ký tài khoản hoặc đặt lại mật khẩu. Chưa nghiệm thu .NET/Blazor.
+
+## Demo ba yêu cầu mới (luồng cán bộ/kho mẫu từ V2.1)
+1. Đăng nhập admin → Tổng quan → Bắt đầu phiên trống → xác nhận (xóa cả kho SQLite demo gồm tệp và OCR; sao lưu DB trước nếu cần). Hoặc giữ 36 hồ sơ mẫu V1.0; xử lý các hồ sơ cũ đứng trước theo FIFO.
+2. Phiếu đăng ký dự thi → Điền phiếu mẫu. Có thể sửa các trường giả lập, chọn số điện thoại mẫu.
+3. Nhập mật khẩu demo `Demo@12345` → Xác thực mật khẩu và gửi OTP mẫu → đọc mã sáu số tại hộp SMS mô phỏng → nhập mã → Xác nhận OTP → Nộp phiếu. OTP có hạn 3 phút, 5 lần thử cho mỗi mã, gửi lại sau 30 giây trong cùng đối tượng xác thực; mã dùng một lần. Đổi mã hồ sơ hoặc số điện thoại sang giá trị khác không dùng được xác thực cũ. Đây là mô phỏng quy trình, không phải đăng nhập bảo mật; đặt lại phiếu tạo đối tượng xác thực mới.
+4. Kiểm tra FIFO → Nạp dữ liệu giấy tờ mẫu (có thể chưa đủ) hoặc nhập độc lập dữ liệu học bạ và chứng nhận. Xem đối chiếu (không sửa trạng thái); Ghi kết quả kiểm tra (cập nhật trạng thái). Thử sửa điểm trên học bạ 8 thành 7 để thấy sai lệch. Nếu khai ưu tiên mà thiếu chứng nhận thì cần bổ sung. Nếu không khai ưu tiên, chứng nhận không bắt buộc; nếu có chứng nhận ngoài khai báo, cần làm rõ.
+5. Hồ sơ → Sửa phiếu sai, xác thực lại và nộp; phiếu về cuối FIFO, kết quả hiện hành được xóa nhưng lịch sử vẫn giữ. Hồ sơ → Tiến độ / đối chiếu để xem các lần thẩm định đã lưu. Xếp hạng chỉ xét hồ sơ đã kiểm tra.
+
+## CTDL&GT
+Giữ nguyên danh sách liên kết, bảng băm, Circular Queue, Trie, Merge Sort, Binary Search, Max-Heap, AVL, Graph/BFS. Đối chiếu mới dùng mảng kết quả, duyệt tuần tự từng trường và chuẩn hóa chuỗi Unicode NFC, khoảng trắng, chữ hoa/thường (không bỏ dấu tiếng Việt); điểm so sánh decimal chính xác. Với k trường và L tổng ký tự, chi phí O(k+L), bộ nhớ O(k+L) cho kết quả. OTP dùng RandomNumberGenerator của .NET vì đây là primitive bảo mật, không phải thuật toán CTDL cần tự cài.
+
+## Giới hạn
+Không SMS thật, tài khoản thật, xác minh chữ ký hoặc chứng nhận từ cơ quan cấp. Hộp SMS hiện trên cùng giao diện nhằm trình diễn, nên không phải 2FA thực tế. Các hồ sơ mẫu V1.0 giữ kiểm tra cờ giấy tờ; phiếu mới bắt buộc xác thực và đối chiếu chi tiết. Dữ liệu nghiệp vụ đã ghi, chứng từ và OCR lưu SQLite cục bộ; phiếu đang nhập và OTP chỉ trong bộ nhớ. Xuất JSON chỉ chứa dữ liệu nghiệp vụ, không chứa tệp, OCR, OTP/mật khẩu. DB chưa mã hóa; không dùng dữ liệu thật. Không dùng cho tuyển sinh thật. Chưa có biểu mẫu/quy chế chính thức của Học viện. Chưa chạy Build/MSTest/Blazor vì không có .NET SDK trong môi trường đóng gói.
+
+## Tệp mới
+`TuyenSinh.Core/Registration.cs`: quy tắc phiếu, OTP mô phỏng, đối chiếu; `TuyenSinh.Tests/RegistrationTests.cs`: 10 phương thức kiểm thử; `Docs/YE_U_CAU_V1_1.md`: mô tả và phân công bổ sung.
+
+## V1.2
+Xem [hướng dẫn phiếu 2026](Docs/PHIEU_2026_V1_2.md). Bổ sung phiếu chi tiết, học bạ ba năm, giấy gia đình liệt sĩ/Bằng Tổ quốc ghi công và IELTS. Tệp xem cục bộ, chưa OCR; chỉ dùng mẫu đã ẩn danh.
+
+## V1.3 — Học bạ theo mẫu thực tế
+Xem `Docs/HOC_BA_V1_3.md`. Hỗ trợ hồ sơ mới có kết quả HK I lớp 12; lưu kết quả cần bổ sung, không xếp hạng cho đến khi có đủ dữ liệu và đã đối chiếu. Học bạ chia trang thông tin, bảng điểm từng lớp, trang tổng hợp. Xem tệp cục bộ, nhập thủ công; không có OCR, không tải hoặc lưu ảnh/PDF trên máy chủ.
+
+## V1.4 — OCR hỗ trợ đối chiếu
+Xem `Docs/OCR_V1_4.md`. Tích hợp Tesseract cục bộ và Poppler tùy chọn để đọc một trang PDF. Gợi ý trường từ OCR/văn bản chỉnh sửa, phải chọn và áp dụng thủ công. Bảng điểm phức tạp cần chuẩn hóa dòng trước; không xác minh pháp lý. Không lưu tệp lâu dài. Các giới hạn “không OCR, không tải ảnh/PDF” ở phần V1.3 và trước đó mô tả phiên bản cũ; V1.4 gửi tệp tạm tới máy chạy Blazor khi người dùng nhấn Đọc OCR. Chỉ dùng dữ liệu mẫu, không triển khai công khai.
+
+## V1.5 — Đọc bảng điểm theo tọa độ
+Xem `Docs/OCR_V1_5.md`. Bàn đối chiếu ảnh và gợi ý, tệp chọn một lần, TSV theo vị trí cột và hai ảnh demo. Các gợi ý phải được xác nhận thủ công. Không thay đổi thuật toán xét điểm/xếp hạng hay nghiệp vụ cũ.
+
+## V2.0 — Quy trình thẩm định và bổ sung
+Xem `Docs/THAM_DINH_V2_0.md`. Thêm mục Bổ sung & tiến độ, lưu phiên bản phiếu, kết quả từng lần thẩm định, nhật ký riêng, yêu cầu bổ sung và đưa lại FIFO. Bổ sung chứng từ chỉ ghi nhận ghi chú trong phiên; phải đối chiếu lại đầy đủ khi đến lượt. Chỉnh phiếu vẫn cần OTP mẫu mới. Không lưu bản scan dài hạn, chưa có database hoặc phân quyền thật.
+
+## V2.1 — SQLite và kho chứng từ
+Xem `Docs/SQLITE_V2_1.md` để biết vị trí DB, giới hạn, hướng dẫn lưu/nạp lại, xử lý xung đột, đính kèm tệp và OCR đã lưu. Các mô tả "không lưu lâu dài" ở phần lịch sử V2.0 trở về trước chỉ áp dụng cho các bản cũ. SQLite lưu bản chụp nghiệp vụ và BLOB; thuật toán Core vẫn tự cài đặt.
+
+## Kiểm tra V2.2
+`python Tools/check_v22.py` kiểm tra tĩnh/fixture/SQLite tham chiếu. `NGHIEM_THU.cmd` chạy build/test .NET. Sau khi chạy web, `python Tools/check_http_v22.py` kiểm tra HTTP/SSR phân quyền, CSRF và đăng xuất (không sửa hồ sơ). Kiểm tra tương tác theo Docs/AUTH_V2_2.md.

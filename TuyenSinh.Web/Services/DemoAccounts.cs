@@ -1,0 +1,110 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Server;
+
+namespace TuyenSinh.Web.Services;
+
+public static class AdmissionRoles
+{
+    public const string Candidate = "Candidate", Staff = "Staff", Admin = "Admin";
+    public const string StaffOrAdmin = Staff + "," + Admin;
+    public const string SessionClaim = "admission_session";
+    public static bool IsReservedId(string id) => TuyenSinh.Core.AdmissionWorkspace.NormalizeId(id) is "HS-TS01" or "HS-TS02";
+}
+public sealed record CandidateIdentity(string ApplicantId, string Phone);
+
+/// <summary>Fixed, fictitious accounts for a local teaching demo. Sessions are server-side,
+/// bounded, revoked on logout and invalidated by process restart. No real identity verification.</summary>
+public sealed class DemoAccounts
+{
+    private sealed record Account(string Name, string Role, byte[] Salt, byte[] Hash, CandidateIdentity? Candidate);
+    private sealed record Session(string Id, Account Account, DateTimeOffset Until);
+    private readonly List<Account> accounts = new();
+    private readonly List<Session> sessions = new();
+    private readonly object gate = new();
+    private readonly TimeProvider clock;
+    public static readonly TimeSpan SessionDuration = TimeSpan.FromMinutes(30);
+    public DemoAccounts() : this(TimeProvider.System) { }
+    public DemoAccounts(TimeProvider clock)
+    {
+        this.clock = clock;
+        Add("thisinh01", AdmissionRoles.Candidate, "ThiSinh01!Demo", new("HS-TS01", "0900000001"));
+        Add("thisinh02", AdmissionRoles.Candidate, "ThiSinh02!Demo", new("HS-TS02", "0900000002"));
+        Add("canbo", AdmissionRoles.Staff, "CanBo!Demo22", null);
+        Add("admin", AdmissionRoles.Admin, "QuanTri!Demo22", null);
+    }
+    private static byte[] Derive(string password, byte[] salt) => Rfc2898DeriveBytes.Pbkdf2(password, salt, 210_000, HashAlgorithmName.SHA256, 32);
+    private void Add(string name, string role, string password, CandidateIdentity? candidate)
+    {
+        byte[] salt=RandomNumberGenerator.GetBytes(16);
+        accounts.Add(new(name,role,salt,Derive(password,salt),candidate));
+    }
+    public ClaimsPrincipal? SignIn(string name, string password)
+    {
+        if(name.Length>64 || password.Length>128) return null;
+        Account? account=null;
+        foreach(var a in accounts) if(a.Name==name.Trim().ToLowerInvariant()) {account=a;break;}
+        // Perform the same derivation for unknown names to reduce timing differences.
+        var check=account ?? accounts[0];
+        var actual=Derive(password,check.Salt);
+        bool valid=CryptographicOperations.FixedTimeEquals(actual,check.Hash);
+        CryptographicOperations.ZeroMemory(actual);
+        if(account is null || !valid)return null;
+        lock(gate)
+        {
+            var now=clock.GetUtcNow();
+            sessions.RemoveAll(s=>s.Until<=now);
+            if(sessions.Count>=64)return null;
+            string sid=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            sessions.Add(new(sid,account,now+SessionDuration));
+            return new(new ClaimsIdentity(new[] {new Claim(ClaimTypes.NameIdentifier,account.Name),new Claim(ClaimTypes.Name,account.Name),new Claim(ClaimTypes.Role,account.Role),new Claim(AdmissionRoles.SessionClaim,sid)},"DemoCookie"));
+        }
+    }
+    private Account? ActiveAccount(ClaimsPrincipal user)
+    {
+        if(user.Identity?.IsAuthenticated!=true)return null;
+        string? sid=user.FindFirstValue(AdmissionRoles.SessionClaim), name=user.FindFirstValue(ClaimTypes.NameIdentifier);
+        if(sid is null || name is null)return null;
+        lock(gate)
+        {
+            var now=clock.GetUtcNow();
+            sessions.RemoveAll(s=>s.Until<=now);
+            foreach(var s in sessions) if(s.Id==sid && s.Account.Name==name && user.IsInRole(s.Account.Role))return s.Account;
+            return null;
+        }
+    }
+    public bool IsActive(ClaimsPrincipal user)=>ActiveAccount(user) is not null;
+    public void Revoke(ClaimsPrincipal user)
+    {
+        string? sid=user.FindFirstValue(AdmissionRoles.SessionClaim);
+        lock(gate) sessions.RemoveAll(s=>s.Id==sid);
+    }
+    public bool IsAdmin(ClaimsPrincipal user)=>ActiveAccount(user)?.Role==AdmissionRoles.Admin;
+    public void RequireStaff(ClaimsPrincipal user)
+    {
+        if(ActiveAccount(user)?.Role is not (AdmissionRoles.Staff or AdmissionRoles.Admin))throw new UnauthorizedAccessException("Phiên cán bộ không hợp lệ. Hãy đăng nhập lại.");
+    }
+    public void RequireAdmin(ClaimsPrincipal user)
+    {
+        if(!IsAdmin(user))throw new UnauthorizedAccessException("Chỉ quản trị viên được thực hiện thao tác này.");
+    }
+    public CandidateIdentity RequireCandidate(ClaimsPrincipal user)
+        => ActiveAccount(user)?.Candidate ?? throw new UnauthorizedAccessException("Phiên thí sinh không hợp lệ. Hãy đăng nhập lại.");
+    public void RequireDocument(ClaimsPrincipal user,string id,bool staffOnly=false)
+    {
+        var a=ActiveAccount(user);
+        if(a?.Role is AdmissionRoles.Admin or AdmissionRoles.Staff)return;
+        if(!staffOnly && a?.Candidate is CandidateIdentity candidate && candidate.ApplicantId==id)return;
+        throw new UnauthorizedAccessException("Không có quyền truy cập chứng từ này.");
+    }
+}
+
+/// <summary>Revalidate server circuits after logout or expiry, not only the initial HTTP request.</summary>
+public sealed class DemoRevalidatingStateProvider(ILoggerFactory logger, DemoAccounts accounts)
+    : RevalidatingServerAuthenticationStateProvider(logger)
+{
+    protected override TimeSpan RevalidationInterval => TimeSpan.FromSeconds(5);
+    protected override Task<bool> ValidateAuthenticationStateAsync(AuthenticationState state,CancellationToken cancellationToken)
+        => Task.FromResult(accounts.IsActive(state.User));
+}

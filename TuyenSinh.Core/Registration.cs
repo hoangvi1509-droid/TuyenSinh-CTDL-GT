@@ -1,0 +1,110 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace TuyenSinh.Core;
+
+// Các trường minh họa; không phải mẫu phiếu hoặc quy chế chính thức của Học viện.
+public sealed record RegistrationDetails(string BirthDate, string School, string Phone, string Priority, Exam2026? Form2026 = null);
+public sealed record Transcript(string ApplicantId, string Name, string BirthDate, string School,
+    decimal Score1, decimal Score2, decimal Score3);
+public sealed record PriorityCertificate(string ApplicantId, string Name, string BirthDate, string Category, string Number);
+public sealed record ReviewDocuments(Transcript? Transcript, PriorityCertificate? Certificate, ExtendedEvidence? Extended = null);
+public sealed record CheckItem(string Field, string Declared, string Evidence, bool Matches);
+public sealed record DocumentCheck(CheckItem[] Items)
+{
+    public bool Passed { get { foreach (var item in Items) if (!item.Matches) return false; return Items.Length > 0; } }
+}
+public static class RegistrationRules
+{
+    public const string NoPriority = "Không ưu tiên";
+    public const string FamilyPriority = "Gia đình liệt sĩ (mẫu)";
+    public static readonly string[] Priorities = [NoPriority, "Ưu tiên A (mẫu)", "Ưu tiên B (mẫu)", FamilyPriority];
+    public static bool IsDemoPhone(string phone) => phone is "0900000001" or "0900000002" or "0900000003";
+    public static void Validate(RegistrationDetails d)
+    {
+        if (!DateOnly.TryParseExact(d.BirthDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var birth)
+            || birth < new DateOnly(1900,1,1) || birth > DateOnly.FromDateTime(DateTime.Today))
+            throw new ArgumentException("Ngày sinh mẫu phải hợp lệ (yyyy-MM-dd).");
+        if (string.IsNullOrWhiteSpace(d.School) || d.School.Trim().Length > 100) throw new ArgumentException("Nhập tên trường mẫu (1–100 ký tự).");
+        if (!IsDemoPhone(d.Phone)) throw new ArgumentException("Chỉ chọn số điện thoại mô phỏng.");
+        d.Form2026?.Validate();
+        foreach (var p in Priorities) if (p == d.Priority) return;
+        throw new ArgumentException("Diện ưu tiên mẫu không hợp lệ.");
+    }
+}
+public static class DocumentVerifier
+{
+    private static string Normalize(string s) => string.Join(" ", (s??"").Normalize(NormalizationForm.FormC).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+    public static DocumentCheck Compare(Applicant a, ReviewDocuments evidence)
+    {
+        var d = a.Registration ?? throw new InvalidOperationException("Hồ sơ cũ không có phiếu chi tiết.");
+        if (d.Form2026 is not null) return ExamDocumentVerifier.Compare(a,evidence);
+        var items = new List<CheckItem>();
+        void Text(string field, string expected, string actual) => items.Add(new(field, expected, actual, !string.IsNullOrWhiteSpace(expected) && Normalize(expected) == Normalize(actual)));
+        void Score(string field, decimal expected, decimal actual) => items.Add(new(field, expected.ToString("0.##"), actual.ToString("0.##"), actual >= 0 && actual <= 10 && expected == actual));
+        if (evidence.Transcript is Transcript t)
+        {
+            Text("Học bạ / Mã hồ sơ mẫu", a.Id, t.ApplicantId);
+            Text("Học bạ / Họ tên", a.Name, t.Name);
+            Text("Học bạ / Ngày sinh", d.BirthDate, t.BirthDate);
+            Text("Học bạ / Trường", d.School, t.School);
+            Score("Học bạ / Điểm 1", a.Score1, t.Score1);
+            Score("Học bạ / Điểm 2", a.Score2, t.Score2);
+            Score("Học bạ / Điểm 3", a.Score3, t.Score3);
+        }
+        else items.Add(new("Học bạ", "Bắt buộc", "Thiếu", false));
+        if (d.Priority != RegistrationRules.NoPriority)
+        {
+            if (evidence.Certificate is PriorityCertificate c)
+            {
+                Text("Chứng nhận / Mã hồ sơ mẫu", a.Id, c.ApplicantId);
+                Text("Chứng nhận / Họ tên", a.Name, c.Name);
+                Text("Chứng nhận / Ngày sinh", d.BirthDate, c.BirthDate);
+                Text("Chứng nhận / Diện ưu tiên", d.Priority, c.Category);
+                items.Add(new("Chứng nhận / Số giấy mẫu", "Không bỏ trống", c.Number, !string.IsNullOrWhiteSpace(c.Number) && c.Number.Length <= 50));
+            }
+            else items.Add(new("Chứng nhận ưu tiên", "Bắt buộc khi khai ưu tiên", "Thiếu", false));
+        }
+        else if (evidence.Certificate is not null)
+            items.Add(new("Chứng nhận ưu tiên", "Không khai ưu tiên", "Có chứng nhận; cần làm rõ", false));
+        return new(items.ToArray());
+    }
+}
+
+/// <summary>Hai bước xác thực trong phiên demo: mật khẩu tài khoản mẫu và OTP vào hộp thư SMS giả lập.
+/// Không cung cấp bảo mật đăng nhập thực tế. Không ghi OTP/mật khẩu vào hồ sơ hoặc nhật ký.</summary>
+public sealed class DemoPhoneVerification
+{
+    private readonly TimeProvider clock;
+    private string? code, boundId, boundPhone;
+    private DateTimeOffset expires, resendAfter;
+    private int attempts;
+    private bool verified;
+    public DemoPhoneVerification(TimeProvider? clock = null) { this.clock = clock ?? TimeProvider.System; }
+    public string Issue(string password, string id, string phone)
+    {
+        var now = clock.GetUtcNow();
+        if (now < resendAfter) throw new InvalidOperationException("Chờ 30 giây trước khi yêu cầu mã mới.");
+        if (password != "Demo@12345") throw new InvalidOperationException("Sai mật khẩu tài khoản mẫu.");
+        if (!RegistrationRules.IsDemoPhone(phone) || string.IsNullOrWhiteSpace(id)) throw new ArgumentException("Chọn số mẫu và nhập mã hồ sơ trước.");
+        boundId = AdmissionWorkspace.NormalizeId(id); boundPhone = phone;
+        code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
+        expires = now.AddMinutes(3); resendAfter = now.AddSeconds(30); attempts = 0; verified = false;
+        return code;
+    }
+    public bool Confirm(string input, string id, string phone)
+    {
+        if (code is null || clock.GetUtcNow() >= expires || attempts >= 5 || !Matches(id,phone)) return false;
+        attempts++;
+        if (!string.Equals(input, code, StringComparison.Ordinal)) { if (attempts >= 5) code = null; return false; }
+        code = null; verified = true; return true;
+    }
+    private bool Matches(string id,string phone) => boundId == AdmissionWorkspace.NormalizeId(id) && boundPhone == phone;
+    public bool IsVerified(string id,string phone) => verified && clock.GetUtcNow() < expires && Matches(id,phone);
+    public void Consume(string id,string phone)
+    {
+        if (!IsVerified(id,phone)) throw new InvalidOperationException("Cần xác thực hai bước cho đúng mã hồ sơ và số điện thoại mẫu.");
+        verified = false; code = null;
+    }
+}

@@ -1,0 +1,10 @@
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData">
+            <NotAuthorized><main><section class="panel"><h1>Không có quyền truy cập</h1><p>Phiên đăng nhập đã hết hạn hoặc vai trò không phù hợp.</p><a href="/login" data-enhance-nav="false">Đăng nhập</a> · <a href="/logout" data-enhance-nav="false">Đổi tài khoản</a></section></main></NotAuthorized>
+            <Authorizing><p>Đang xác thực phiên…</p></Authorizing>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+    <NotFound><p>Không tìm thấy trang.</p></NotFound>
+</Router>

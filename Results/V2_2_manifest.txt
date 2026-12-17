@@ -1,0 +1,24 @@
+Original files: 65; unchanged: 56; modified: 9; added before manifest: 10; removed: 0.
+Core, original tests, data and SQLite store identical: YES.
+Changed:
+README.md
+Tools/check_v21.py
+TuyenSinh.Web/Components/App.razor
+TuyenSinh.Web/Components/DocumentArchive.razor
+TuyenSinh.Web/Components/Pages/Home.razor
+TuyenSinh.Web/Components/Routes.razor
+TuyenSinh.Web/Components/_Imports.razor
+TuyenSinh.Web/Program.cs
+TuyenSinh.Web/wwwroot/app.css
+Added:
+Results/V2_2_static.txt
+Docs/CHANGELOG_V2_2.md
+Docs/AUTH_V2_2.md
+Tools/check_v22.py
+Tools/check_http_v22.py
+TuyenSinh.Tests/AuthorizationTests.cs
+TuyenSinh.Web/Services/DemoAccounts.cs
+TuyenSinh.Web/Services/CandidateWorkspace.cs
+TuyenSinh.Web/Services/AuthPages.cs
+TuyenSinh.Web/Components/Pages/Candidate.razor
+.NET SDK: not installed; no build, C# tests, HTTP tests or Blazor runtime executed.

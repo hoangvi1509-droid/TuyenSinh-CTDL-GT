@@ -1,0 +1,28 @@
+@for(int i=0;i<Rows.Length;i++)
+{
+    var row=Rows[i];int grade=10+i;
+    <details class="transcript-year" open="@(grade==12)">
+        <summary>Học bạ lớp @grade · @row.Period</summary>
+        
+        <label>Kỳ dữ liệu<select @bind="row.Period"><option value="@SchoolYear.FullYear">Cả năm</option><option value="@SchoolYear.FirstSemester">Học kỳ I</option><option value="@SchoolYear.Missing">Chưa có</option></select></label>
+        <OcrDocument Title="@($"OCR bảng điểm lớp {grade}")" Year="row" DeclaredYear="@(i < DeclaredRows.Length ? DeclaredRows[i] : null)" OnApplied="Refresh" @key="row" />
+        <LocalDocument Title="@($"Trang tổng hợp học tập/rèn luyện lớp {grade} (nếu có)")" />
+        <div class="fields form-columns">
+            <label>Trường<input @bind="row.School" /></label>
+            
+            <label>Kết quả học tập cả năm<input @bind="row.Academic" /></label>
+            <label>Kết quả rèn luyện cả năm<input @bind="row.Conduct" /></label>
+            <label>Kết quả học tập HK I (tham khảo)<input @bind="row.Term1Academic" /></label>
+            <label>Kết quả rèn luyện HK I (tham khảo)<input @bind="row.Term1Conduct" /></label>
+        </div>
+        <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table class="transcript-marks"><thead><tr><th>Môn học</th><th>HK I</th><th>HK II</th><th>Cả năm</th><th>Sau đánh giá lại (tham khảo)</th></tr></thead><tbody>
+        @for(int j=0;j<Exam2026.Subjects.Length;j++)
+        {
+            int k=j;string subject=Exam2026.Subjects[j];
+            <tr><th scope="row">@subject</th><td><input aria-label="@($"{subject} lớp {grade} HK I")" type="number" min="0" max="10" step="0.1" @bind="row.Term1Marks[k]" /></td><td><input aria-label="@($"{subject} lớp {grade} HK II")" type="number" min="0" max="10" step="0.1" @bind="row.Term2Marks[k]" /></td><td><input aria-label="@($"{subject} lớp {grade} cả năm")" type="number" min="0" max="10" step="0.1" @bind="row.Marks[k]" /></td><td><input aria-label="@($"{subject} lớp {grade} sau đánh giá lại")" type="number" min="0" max="10" step="0.1" @bind="row.ReassessmentMarks[k]" /></td></tr>
+        }
+        </tbody></table></div>
+        <p class="muted">Chỉ đối chiếu 10 môn trên phiếu dự tuyển, sử dụng cột cả năm. Môn không học để trống; không nhập 0 thay thế. Các môn đánh giá Đ/CĐ và cột đánh giá lại chưa dùng để kết luận.</p>
+    </details>
+}
+@code { private void Refresh()=>StateHasChanged(); [Parameter,EditorRequired] public SchoolYear[] Rows {get;set;}=[]; [Parameter] public SchoolYear[] DeclaredRows {get;set;}=[]; }

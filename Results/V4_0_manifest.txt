@@ -1,0 +1,19 @@
+Baseline V3.1: 103 files. Unchanged: 98. Modified: 5. Added before manifest: 6.
+
+Modified:
+README.md
+TuyenSinh.Web/Components/App.razor
+TuyenSinh.Web/Components/Pages/Candidate.razor
+TuyenSinh.Web/Components/Pages/Home.razor
+TuyenSinh.Web/Services/AuthPages.cs
+
+Added:
+Docs/CHANGELOG_V4_0.md
+Docs/UI_V4_0.md
+Results/V4_0_browser.txt
+Results/V4_0_static.txt
+Tools/check_ui_v40.py
+TuyenSinh.Web/wwwroot/theme-v40.css
+
+All Core, Tests, Program.cs, app.js unchanged. Home/Candidate @code byte-identical; onclick handler names and counts unchanged (storage strip moved). AuthPages SignIn onward byte-identical. No removed files.
+Build/MSTest/Blazor not run.

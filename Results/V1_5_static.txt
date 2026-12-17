@@ -1,0 +1,9 @@
+XML/JSON: OK
+JS syntax: OK
+HK I fixture reference: 3 average values; 1 empty row
+Annual fixture reference: 8 grades; 1 empty cell; reassessment outside columns
+Source guards: OK; MSTest/Build still required
+Tesseract CLI vie+eng: tạo txt và TSV cho hai ảnh bảng điểm giả lập thành công.
+Chromium: mẫu HTML dùng CSS/JS V1.5, 5 viewport (1440/1024/768/390/320): không tràn ngang toàn trang; ảnh preview hiển thị, chọn lại tệp xóa preview cũ. Không chạy Blazor.
+Build .NET 8: NOT RUN (không có dotnet).
+MSTest: NOT RUN (60 phương thức trong source).

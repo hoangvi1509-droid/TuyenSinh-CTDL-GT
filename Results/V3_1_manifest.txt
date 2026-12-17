@@ -1,0 +1,20 @@
+V3.0 baseline: 95 files; unchanged 86; changed 9; removed 0.
+Changed:
+README.md
+Tools/check_v20.py
+Tools/check_v21.py
+Tools/check_v23.py
+Tools/check_v30.py
+TuyenSinh.Web/Components/Pages/Candidate.razor
+TuyenSinh.Web/Components/Pages/Home.razor
+TuyenSinh.Web/wwwroot/app.css
+TuyenSinh.Web/wwwroot/app.js
+Added (excluding this manifest):
+Docs/CHANGELOG_V3_1.md
+Docs/EXPERIMENT_V3_1.md
+Results/V3_1_static.txt
+Tools/check_v31.py
+TuyenSinh.Core/ExperimentLab.cs
+TuyenSinh.Tests/ExperimentLabTests.cs
+TuyenSinh.Web/Components/ExperimentLabView.razor
+All old Core files, Web services, database schema, OTP and OCR untouched.

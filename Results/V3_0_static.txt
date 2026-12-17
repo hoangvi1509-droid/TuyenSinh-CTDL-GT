@@ -1,0 +1,17 @@
+XML/JSON: OK
+JS syntax: OK
+HK I fixture reference: 3 average values; 1 empty row
+Annual fixture reference: 8 grades; 1 empty cell; reassessment outside columns
+Source guards: OK; MSTest/Build still required
+V2.0 source guards: OK; 9 navigation entries; 105 MSTest methods present
+Reference FIFO: failed review → supplement → tail → verified; old round preserved
+Build Release / MSTest / Blazor: NOT RUN (requires .NET 8 SDK)
+SQLite DDL/SQL via Python: restart, BLOB, OCR upsert, conflict guard, FK, CHECK, rollback, cascade, integrity: OK
+V2.1 source guards: at least 76 MSTest methods present; 9 navigation entries retained; .NET not executed
+V2.2 source guards: role routes, credential hashing, session checks, CSRF, reserved IDs, scoped candidate service, document checks, at least 87 MSTest methods present: OK
+NOTE: HTTP/circuit authorization tests and all C# tests require actual .NET runtime. Not run here.
+V2.3: 5-step form, OTP stage guards, progress, revision-aware checklist, role-aware desk: source checks OK. 92 test methods present (not executed).
+Reference hash collision: HS001, HS008, bucket 52
+Reference merge/ranking: scores 28,25,21,21,17,14; equal scores ordered by ID
+Reference circular queue: wrap, resize, FIFO order 1..6
+V3.0 static guards OK; 105 MSTest methods present, NOT executed. No .NET SDK in packaging environment.

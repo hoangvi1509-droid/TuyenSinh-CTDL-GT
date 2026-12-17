@@ -1,0 +1,16 @@
+merge 1440x900: page width 1440, tree scroll []; PASS
+merge 1024x768: page width 1024, tree scroll []; PASS
+merge 768x1024: page width 768, tree scroll []; PASS
+merge 390x844: page width 390, tree scroll []; PASS
+merge 320x640: page width 320, tree scroll []; PASS
+avl 1440x900: page width 1440, tree scroll [[851, 851]]; PASS
+avl 1024x768: page width 1024, tree scroll [[633, 633]]; PASS
+avl 768x1024: page width 768, tree scroll [[712, 712]]; PASS
+avl 390x844: page width 390, tree scroll [[334, 334]]; PASS
+avl 320x640: page width 320, tree scroll [[264, 332]]; PASS
+trie 1440x900: page width 1440, tree scroll [[851, 851]]; PASS
+trie 1024x768: page width 1024, tree scroll [[633, 633]]; PASS
+trie 768x1024: page width 768, tree scroll [[712, 712]]; PASS
+trie 390x844: page width 390, tree scroll [[334, 334]]; PASS
+trie 320x640: page width 320, tree scroll [[264, 326]]; PASS
+15 layout probes passed (reconstructed static HTML with actual CSS, not Blazor runtime).

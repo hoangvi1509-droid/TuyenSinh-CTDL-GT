@@ -1,0 +1,2 @@
+SDK: BLOCKED dotnet not found
+RELEASE GATE: NOT PASSED

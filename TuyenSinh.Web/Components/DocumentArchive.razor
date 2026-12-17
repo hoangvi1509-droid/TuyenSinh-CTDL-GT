@@ -1,0 +1,94 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using TuyenSinh.Web.Services
+@implements IDisposable
+@inject SqliteWorkspaceStore Store
+@inject LocalOcrService Ocr
+@inject IJSRuntime JS
+@inject AuthenticationStateProvider AuthState
+@inject DemoAccounts Accounts
+<section class="panel document-archive">
+    <h2>Kho chứng từ SQLite · @Applicant.Id</h2>
+    <p>Chỉ tải ảnh/PDF giả lập hoặc đã ẩn danh. Tệp lưu theo mã và phiên bản phiếu; không tự xác nhận giấy tờ. Tải lại bản gốc khi cần. Chỉ cán bộ và quản trị viên có quyền chạy OCR tại kho chứng từ.</p>
+    @if(Applicant.Status is FileStatus.Pending or FileStatus.NeedsCorrection)
+    {
+        <div class="fields form-columns"><label>Loại chứng từ<select @bind="kind" disabled="@busy">@foreach(var item in SqliteWorkspaceStore.Kinds){<option value="@item">@item</option>}</select></label><label>Ảnh/PDF (tối đa 10 MB)<InputFile OnChange="Choose" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled="@busy" /></label></div>
+        <button @onclick="Upload" disabled="@(busy || chosen is null)">Lưu chứng từ vào SQLite</button>
+    }
+    <button class="secondary" @onclick="Refresh" disabled="@busy">Làm mới danh sách</button>
+    <p role="status">@status</p>
+    @if(CandidateMode && listAvailable)
+    {
+        var checklist = PortalChecklist.Build(Applicant, rows);
+        <h3>Danh sách chứng từ cần chuẩn bị</h3>
+        <p>Đã lưu @(PortalChecklist.CurrentCount(checklist)) / @checklist.Count loại chứng từ gợi ý cho phiên bản hiện hành. Không phải kết luận đủ điều kiện tuyển sinh.</p>
+        <ul class="document-checklist">@foreach(var item in checklist){<li><strong>@item.Kind</strong><span>@(item.HasCurrent ? "Đã lưu bản hiện hành" : item.HasOlder ? "Chỉ có bản cũ — kiểm tra lại" : "Chưa lưu")</span><small>@item.Note</small></li>}</ul>
+    }
+    @if(!listAvailable){<p>Chưa đọc được danh sách chứng từ; nạp lại tiến độ hoặc làm mới.</p>}
+    else if(rows.Count==0){<p>Chưa có chứng từ lưu.</p>}
+    else
+    {
+        <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Loại / Tên tệp</th><th>Phiên bản</th><th>Dung lượng</th><th>Thao tác</th></tr></thead><tbody>
+        @foreach(var doc in rows)
+        {
+            <tr @key="doc.Id"><td>@doc.Kind<br/><small>@doc.Name</small></td><td>v@(doc.Revision) @(doc.Revision==Applicant.Revision?"(hiện hành)":"(cũ)")</td><td>@Math.Ceiling(doc.Bytes/1024.0) KB</td><td><div class="actions"><button class="small secondary" @onclick="@(() => Download(doc))" disabled="@busy">Tải bản gốc</button>@if(!CandidateMode){<button class="small secondary" @onclick="@(() => Select(doc))" disabled="@busy">OCR đã lưu</button>}</div></td></tr>
+        }
+        </tbody></table></div>
+    }
+    @if(!CandidateMode && selected is StoredDocument active)
+    {
+        <h3>OCR · @active.Name · phiếu v@(active.Revision)</h3>
+        @if(active.Mime=="application/pdf"){<label>Trang PDF (1–30)<input type="number" min="1" max="30" @bind="page" @bind:after="LoadOcr" disabled="@busy" /></label>}
+        <button @onclick="ReadOcr" disabled="@busy">@(busy?"Đang xử lý…":"Đọc OCR và lưu kết quả")</button>
+        @if(saved is StoredOcr result){<p>Đọc lúc (UTC): @result.ReadUtc</p><p>Văn bản nhận dạng</p><pre class="stored-ocr">@result.Text</pre><p class="muted">Kết quả này chưa thẩm định. Có thể sao chép văn bản sang bàn đối chiếu hoặc tải bản gốc để dùng tính năng tọa độ cột. Lưu lại OCR cùng trang sẽ thay thế bản OCR nháp trước.</p>}
+        else{<p class="muted">Chưa có kết quả OCR cho trang này.</p>}
+    }
+</section>
+@code {
+    [Parameter,EditorRequired] public Applicant Applicant {get;set;}=default!;
+    [Parameter] public long Version {get;set;}
+    [Parameter] public bool CandidateMode {get;set;}
+    private ClaimsPrincipal actor=new(new ClaimsIdentity());
+    private List<StoredDocument> rows=new();
+    private StoredDocument? selected;
+    private StoredOcr? saved;
+    private IBrowserFile? chosen;
+    private string kind=SqliteWorkspaceStore.Kinds[0],status="";
+    private int page=1;
+    private bool busy, listAvailable;
+    private string? loadedId;
+    private long loadedVersion=-1;
+    private readonly CancellationTokenSource lifetime=new();
+    protected override async Task OnParametersSetAsync()
+    {
+        actor=(await AuthState.GetAuthenticationStateAsync()).User;
+        if(loadedId==Applicant.Id && loadedVersion==Version)return;
+        loadedId=Applicant.Id;loadedVersion=Version;chosen=null;selected=null;saved=null;Refresh();
+    }
+    private void Refresh(){listAvailable=false;try{Accounts.RequireDocument(actor,Applicant.Id);rows=Store.Documents(Version,Applicant.Id);listAvailable=true;status=$"{rows.Count} chứng từ đã lưu.";}catch(Exception e){rows.Clear();status=e.Message;}}
+    private void Choose(InputFileChangeEventArgs e){chosen=e.File;status="Đã chọn tệp; chưa lưu.";}
+    private async Task Upload()
+    {
+        if(chosen is null||busy)return;
+        var f=chosen;string id=Applicant.Id;int revision=Applicant.Revision;long version=Version;string category=kind;
+        busy=true;
+        try{if(f.Size<=0||f.Size>SqliteWorkspaceStore.MaxDocumentBytes)throw new ArgumentException("Tệp tối đa 10 MB.");using var ms=new MemoryStream();await using var stream=f.OpenReadStream(SqliteWorkspaceStore.MaxDocumentBytes,lifetime.Token);await stream.CopyToAsync(ms,lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();Accounts.RequireDocument(actor,id);Store.AddDocument(version,id,revision,category,f.Name,ms.ToArray());chosen=null;Refresh();status="Đã lưu chứng từ. Chưa thẩm định.";}
+        catch(Exception e){status=e is OperationCanceledException?"Đã hủy tải tệp.":e.Message;}
+        finally{busy=false;}
+    }
+    private async Task Download(StoredDocument doc)
+    {
+        try{Accounts.RequireDocument(actor,Applicant.Id);var content=Store.GetDocument(Version,Applicant.Id,doc.Id);using var stream=new MemoryStream(content.Data,writable:false);using var reference=new DotNetStreamReference(stream);await JS.InvokeVoidAsync("downloadStoredDocument",doc.Name,reference);status="Đã gửi bản gốc tới trình duyệt.";}
+        catch(Exception e){status=e.Message;}
+    }
+    private void Select(StoredDocument doc){selected=doc;page=1;LoadOcr();}
+    private void LoadOcr(){saved=null;if(selected is null)return;try{Accounts.RequireDocument(actor,Applicant.Id,staffOnly:true);saved=Store.GetOcr(Version,Applicant.Id,selected.Id,page);}catch(Exception e){status=e.Message;}}
+    private async Task ReadOcr()
+    {
+        if(selected is null||busy)return;
+        var doc=selected;long version=Version;string id=Applicant.Id;int requested=page;busy=true;
+        try{Accounts.RequireDocument(actor,id,staffOnly:true);var content=Store.GetDocument(version,id,doc.Id);var result=await Ocr.ReadStoredAsync(content,requested,lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();Accounts.RequireDocument(actor,id,staffOnly:true);Store.SaveOcr(version,id,doc.Id,requested,result);LoadOcr();status="Đã lưu OCR nháp vào SQLite; chưa thẩm định.";}
+        catch(Exception e){status=e is OperationCanceledException?"Đã hủy OCR.":e.Message;}
+        finally{busy=false;}
+    }
+    public void Dispose(){lifetime.Cancel();lifetime.Dispose();}
+}

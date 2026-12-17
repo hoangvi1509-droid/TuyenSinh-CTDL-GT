@@ -1,0 +1,12 @@
+Original files: 76; unchanged: 68; changed: 8
+Changed:
+README.md
+Tools/check_v22.py
+TuyenSinh.Web/Components/DocumentArchive.razor
+TuyenSinh.Web/Components/ExamFormFields.razor
+TuyenSinh.Web/Components/Pages/Candidate.razor
+TuyenSinh.Web/Components/Pages/Home.razor
+TuyenSinh.Web/Services/AuthPages.cs
+TuyenSinh.Web/wwwroot/app.css
+Core, Data, original tests, Program, auth/service/store/OCR implementation unchanged. AuthPages text labels changed only.
+.NET SDK not available; build and tests not executed.

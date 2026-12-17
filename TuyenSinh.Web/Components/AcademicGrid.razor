@@ -1,0 +1,7 @@
+<div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table class="academic"><thead><tr><th>Lớp</th><th>Trường</th>@if(ShowCodes){<th>Khu vực</th><th>Mã tỉnh</th><th>Mã trường</th>}<th>Học tập</th><th>Rèn luyện</th>@foreach(var subject in Exam2026.Subjects){<th>@subject</th>}</tr></thead><tbody>
+@for(int i=0;i<Rows.Length;i++){
+    var row=Rows[i];var grade=10+i;
+    <tr><th scope="row">@grade</th><td><input aria-label="Trường lớp @grade" @bind="row.School" /></td>@if(ShowCodes){<td><input aria-label="Khu vực lớp @grade" @bind="row.Region" /></td><td><input aria-label="Mã tỉnh lớp @grade" @bind="row.ProvinceCode" /></td><td><input aria-label="Mã trường lớp @grade" @bind="row.SchoolCode" /></td>}<td><input aria-label="Học tập lớp @grade" @bind="row.Academic" /></td><td><input aria-label="Rèn luyện lớp @grade" @bind="row.Conduct" /></td>@for(int j=0;j<Exam2026.Subjects.Length;j++){int index=j;string label=$"{Exam2026.Subjects[j]} lớp {grade}";<td><input aria-label="@label" type="number" min="0" max="10" step="0.1" @bind="row.Marks[index]" /></td>}</tr>
+}
+</tbody></table></div>
+@code { [Parameter,EditorRequired] public SchoolYear[] Rows {get;set;}=[]; [Parameter] public bool ShowCodes {get;set;} }
