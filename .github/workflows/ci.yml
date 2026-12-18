@@ -32,9 +32,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install browser test dependency
+        run: |
+          python -m pip install playwright==1.57.0
+          if ! command -v google-chrome; then python -m playwright install --with-deps chromium; fi
       - name: Validate acceptance scripts
-        run: python -m py_compile Tools/acceptance_rc1.py Tools/check_http_v22.py
+        run: python -m py_compile Tools/acceptance_rc1.py Tools/check_http_v22.py Tools/check_reconnect_browser.py
+      - name: Validate interaction JavaScript syntax
+        run: |
+          node --check TuyenSinh.Web/wwwroot/reconnect-v451.js
+          node --check TuyenSinh.Web/wwwroot/checklist-v47.js
       - name: Run acceptance gate
+        env:
+          TUYENSINH_BROWSER_RECONNECT: '1'
         run: python Tools/acceptance_rc1.py
       - name: Preserve evidence
         if: always()
@@ -45,5 +55,41 @@ jobs:
             Results/RC1_*/summary.txt
             Results/RC1_*/*.log
             Results/RC1_*/**/*.trx
+          if-no-files-found: warn
+          retention-days: 14
+
+  sql-server-sandbox:
+    name: SQL Server 2022 relational sandbox
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Start disposable local SQL Server and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          password="Demo!$(openssl rand -hex 20)Az9"
+          echo "::add-mask::$password"
+          docker run --rm -d --name ts-sql-v51 -p 127.0.0.1:14333:1433 \
+            -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$password" -e MSSQL_PID=Developer \
+            mcr.microsoft.com/mssql/server:2022-latest
+          trap 'docker rm -f ts-sql-v51 >/dev/null 2>&1 || true' EXIT
+          export TUYENSINH_SQLSERVER="Server=127.0.0.1,14333;Database=master;User ID=sa;Password=$password;Encrypt=True;TrustServerCertificate=True"
+          mkdir -p Results/sql-sandbox
+          dotnet run --project TuyenSinh.SqlSandbox -c Release -- --verify | tee Results/sql-sandbox/verify.log
+      - name: Preserve SQL sandbox evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sql-sandbox-${{ github.run_id }}-${{ github.run_attempt }}
+          path: Results/sql-sandbox/verify.log
           if-no-files-found: warn
           retention-days: 14
