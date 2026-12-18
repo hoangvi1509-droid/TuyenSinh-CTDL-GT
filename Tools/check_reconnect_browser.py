@@ -77,11 +77,11 @@ with sync_playwright() as p:
         expect(birth).to_be_focused()
         birth.fill("2008-01-01")
         page.get_by_role("button",name="Mẫu thiếu điểm cả năm lớp 12",exact=True).click()
-        page.get_by_label("Ưu tiên khai báo",exact=True).select_option(label="Gia đình liệt sĩ (mẫu)")
+        page.locator("label").filter(has_text="Ưu tiên khai báo").locator("select").select_option(label="Gia đình liệt sĩ (mẫu)")
         for next_step in (2,3,4):
             page.get_by_role("button",name="Tiếp tục",exact=True).click()
             expect(page.get_by_text(f"Phiếu đăng ký · Bước {next_step}/5",exact=True)).to_be_visible()
-        page.get_by_label("Chứng chỉ ngoại ngữ",exact=True).select_option(label="IELTS")
+        page.locator("label").filter(has_text="Chứng chỉ ngoại ngữ").locator("select").select_option(label="IELTS")
         band=page.get_by_label("IELTS Overall",exact=True)
         band.fill("6.3")
         band.press("Tab")
@@ -105,7 +105,7 @@ with sync_playwright() as p:
         page.locator("summary").filter(has_text="Bước 3 · Quá trình học THPT").click()
         page.get_by_role("button",name="Xem Tình trạng dữ liệu lớp 12",exact=True).click()
         expect(page.get_by_text("Phiếu đăng ký · Bước 3/5",exact=True)).to_be_visible()
-        expect(page.get_by_label("Tình trạng dữ liệu lớp 12",exact=True)).to_be_focused()
+        expect(page.locator("label").filter(has_text="Tình trạng dữ liệu lớp 12").locator("select")).to_be_focused()
         for next_step in (4,5):
             page.get_by_role("button",name="Tiếp tục",exact=True).click()
             expect(page.get_by_text(f"Phiếu đăng ký · Bước {next_step}/5",exact=True)).to_be_visible()
