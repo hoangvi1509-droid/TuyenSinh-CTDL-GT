@@ -1,8 +1,11 @@
 using Microsoft.Data.Sqlite;
+using System.Security.Cryptography;
+using System.Text;
 using TuyenSinh.Core;
 
 namespace TuyenSinh.Web.Services;
 
+public sealed record CandidateReceipt(CandidateIdentity Identity, string AccessCode);
 public sealed record StoredWorkspace(long Version, AdmissionWorkspace Workspace);
 public sealed record StoredDocument(long Id, string ApplicantId, int Revision, string Kind, string Name, string Mime, long Bytes, string UploadedUtc);
 public sealed record DocumentContent(StoredDocument Info, byte[] Data);
@@ -37,6 +40,11 @@ public sealed class SqliteWorkspaceStore
         CREATE TABLE IF NOT EXISTS workspace (
             id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL CHECK(version>=1), snapshot TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS candidate_access (
+            applicant_id TEXT PRIMARY KEY, phone TEXT NOT NULL,
+            receipt_hash TEXT NOT NULL UNIQUE CHECK(length(receipt_hash)=64),
+            created_utc TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS documents (
             id INTEGER PRIMARY KEY AUTOINCREMENT, applicant_id TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>=1),
             kind TEXT NOT NULL, filename TEXT NOT NULL, mime TEXT NOT NULL, uploaded_utc TEXT NOT NULL,
@@ -62,6 +70,43 @@ public sealed class SqliteWorkspaceStore
         using(var cmd=Command(c,t,"INSERT INTO workspace(id,version,snapshot) VALUES(1,1,$s)",("$s",sample.SnapshotJson())))cmd.ExecuteNonQuery();
         t.Commit();return new(1,sample);
     }
+    // A receipt is a random 128-bit secret, kept separate from the visible applicant ID.
+    // Only its hash is persisted. This table is additive; old records get no invented receipt.
+    private static string HashReceipt(string code)=>Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(code)));
+    public CandidateReceipt CreateCandidateAccess(string phone)
+    {
+        if(!RegistrationRules.IsDemoPhone(phone))throw new ArgumentException("Chỉ chọn số điện thoại mẫu.");
+        _=LoadOrCreate();
+        using var c=Open();using var t=c.BeginTransaction();
+        using(var limit=Command(c,t,"SELECT count(*) FROM candidate_access"))
+            if((long)limit.ExecuteScalar()!>=500)throw new InvalidOperationException("Kho thử nghiệm đã đạt giới hạn.");
+        string id="WEB-"+Convert.ToHexString(RandomNumberGenerator.GetBytes(10));
+        using var read=Command(c,t,"SELECT snapshot FROM workspace WHERE id=1");
+        var snapshot=AdmissionWorkspace.Restore((string)read.ExecuteScalar()!);
+        if(snapshot.Find(id) is not null)throw new InvalidOperationException("Không tạo được mã mới. Thử lại.");
+        string code=Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        using(var cmd=Command(c,t,"INSERT INTO candidate_access(applicant_id,phone,receipt_hash,created_utc) VALUES($i,$p,$h,$u)",("$i",id),("$p",phone),("$h",HashReceipt(code)),("$u",DateTimeOffset.UtcNow.ToString("O"))))cmd.ExecuteNonQuery();
+        t.Commit();
+        return new(new(id,phone),code);
+    }
+    public CandidateIdentity? ResolveCandidateAccess(string rawCode)
+    {
+        string code=rawCode.Trim().ToUpperInvariant();
+        if(code.Length!=32 || !code.All(Uri.IsHexDigit))return null;
+        _=LoadOrCreate();
+        using var c=Open();using var t=c.BeginTransaction();
+        using var cmd=Command(c,t,"SELECT applicant_id,phone FROM candidate_access WHERE receipt_hash=$h",("$h",HashReceipt(code)));
+        using var r=cmd.ExecuteReader();
+        CandidateIdentity? result=r.Read()?new(r.GetString(0),r.GetString(1)):null;
+        r.Close();t.Commit();return result;
+    }
+    public bool HasCandidateAccess(CandidateIdentity own)
+    {
+        _=LoadOrCreate();
+        using var c=Open();using var t=c.BeginTransaction();
+        using var cmd=Command(c,t,"SELECT count(*) FROM candidate_access WHERE applicant_id=$i AND phone=$p",("$i",own.ApplicantId),("$p",own.Phone));
+        bool result=(long)cmd.ExecuteScalar()! == 1;t.Commit();return result;
+    }
     private static string RequireVersion(SqliteConnection c, SqliteTransaction t,long version)
     {
         using var cmd=Command(c,t,"SELECT snapshot FROM workspace WHERE id=1 AND version=$v",("$v",version));
@@ -75,7 +120,7 @@ public sealed class SqliteWorkspaceStore
         _=AdmissionWorkspace.Restore(snapshot);
         using var c=Open();using var t=c.BeginTransaction();
         _=RequireVersion(c,t,expectedVersion);
-        if(reset){using var erase=Command(c,t,"DELETE FROM documents");erase.ExecuteNonQuery();}
+        if(reset){using var erase=Command(c,t,"DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
         using var cmd=Command(c,t,"UPDATE workspace SET version=version+1,snapshot=$s WHERE id=1 AND version=$v",("$s",snapshot),("$v",expectedVersion));
         if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("Xung đột phiên bản dữ liệu.");
         t.Commit();return checked(expectedVersion+1);

@@ -5,12 +5,18 @@ namespace TuyenSinh.Web.Services;
 public sealed record CandidateView(long Version, Applicant? Applicant, int? QueuePosition, List<ReviewRound> Rounds, List<AuditEntry> Timeline);
 
 /// <summary>Candidate-facing service: never returns the shared workspace or accepts an applicant ID
-/// from the browser. All operations bind to the authenticated account and validate the version.</summary>
+/// from the browser. Operations bind to a receipt-scoped session and validate the version.</summary>
 public sealed class CandidateWorkspace(SqliteWorkspaceStore store, DemoAccounts accounts)
 {
+    private CandidateIdentity RequireCurrentAccess(ClaimsPrincipal user)
+    {
+        var own=accounts.RequireCandidate(user);
+        if(!store.HasCandidateAccess(own))throw new UnauthorizedAccessException("Mã tra cứu không còn hiệu lực.");
+        return own;
+    }
     public CandidateView Load(ClaimsPrincipal user)
     {
-        var own=accounts.RequireCandidate(user);var saved=store.LoadOrCreate();
+        var own=RequireCurrentAccess(user);var saved=store.LoadOrCreate();
         return Project(saved,own.ApplicantId);
     }
     private static CandidateView Project(StoredWorkspace saved,string id)
@@ -25,22 +31,22 @@ public sealed class CandidateWorkspace(SqliteWorkspaceStore store, DemoAccounts 
     }
     public CandidateView Submit(ClaimsPrincipal user,long expected,Applicant proposed,DemoPhoneVerification otp)
     {
-        var own=accounts.RequireCandidate(user);
+        var own=RequireCurrentAccess(user);
         if(proposed.Id!=own.ApplicantId || proposed.Registration is not RegistrationDetails detail || detail.Phone!=own.Phone || detail.Form2026 is null)
-            throw new UnauthorizedAccessException("Phiếu phải thuộc đúng tài khoản và số điện thoại mẫu đã gán.");
+            throw new UnauthorizedAccessException("Phiếu phải thuộc đúng phiên hồ sơ và số điện thoại mẫu đã chọn.");
         var saved=AtVersion(expected);var existing=saved.Workspace.Find(own.ApplicantId);
         if(existing is not null && existing.Status!=FileStatus.NeedsCorrection)
             throw new InvalidOperationException("Chỉ sửa phiếu khi cán bộ yêu cầu bổ sung.");
         saved.Workspace.SubmitRegistration(proposed,otp,existing is not null);
-        accounts.RequireCandidate(user);
+        RequireCurrentAccess(user);
         long version=store.Save(saved.Workspace,expected);
         return Project(new(version,saved.Workspace),own.ApplicantId);
     }
     public CandidateView Supplement(ClaimsPrincipal user,long expected,string note)
     {
-        var own=accounts.RequireCandidate(user);var saved=AtVersion(expected);
+        var own=RequireCurrentAccess(user);var saved=AtVersion(expected);
         saved.Workspace.ResubmitEvidence(own.ApplicantId,note);
-        accounts.RequireCandidate(user);
+        RequireCurrentAccess(user);
         long version=store.Save(saved.Workspace,expected);
         return Project(new(version,saved.Workspace),own.ApplicantId);
     }

@@ -1,13 +1,13 @@
-@page "/candidate"
+@page "/candidate/ho-so"
 @attribute [Authorize(Roles = AdmissionRoles.Candidate)]
 @inject AuthenticationStateProvider AuthState
 @inject DemoAccounts Accounts
 @inject CandidateWorkspace Portal
 <PageTitle>Cổng thí sinh | Tuyển sinh mô phỏng</PageTitle>
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-<header class="top"><div class="identity"><span class="mark" aria-hidden="true">TS</span><div><strong>Cổng thí sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng</small></div></div><div class="session-tools"><span class="tag">@actor.Identity?.Name · Thí sinh</span><a href="/huong-dan.html#thi-sinh" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
+<header class="top"><div class="identity"><span class="mark" aria-hidden="true">TS</span><div><strong>Cổng thí sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng</small></div></div><div class="session-tools"><span class="tag">Phiên hồ sơ · Thí sinh</span><a href="/huong-dan.html#thi-sinh" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Kết thúc phiên</a></div></header>
 <main id="main-content" tabindex="-1" class="candidate-main">
-    <div class="heading"><div><p class="eyebrow">Hồ sơ cá nhân / Mô phỏng</p><h1>Hồ sơ dự tuyển của tôi</h1><p>Chỉ xem hồ sơ được gán cho tài khoản. Không nhập thông tin thật.</p></div><button class="secondary" @onclick="Refresh" disabled="@formOpen">Cập nhật tiến độ</button></div>
+    <div class="heading"><div><p class="eyebrow">Hồ sơ cá nhân / Mô phỏng</p><h1>Hồ sơ dự tuyển của tôi</h1><p>Không cần tài khoản. Mã tra cứu bí mật cho phép quay lại đúng hồ sơ. Không nhập thông tin thật.</p></div><button class="secondary" @onclick="Refresh" disabled="@formOpen">Cập nhật tiến độ</button></div>
     @if(!string.IsNullOrWhiteSpace(status)){<p class="notice" role="status">@status</p>}
     @if(view is not null && identity is not null)
     {
@@ -49,7 +49,7 @@
             <section class="panel" hidden="@(step != 1)"><h2>@(view.Applicant is null?"Nhập phiếu dự tuyển":"Chỉnh sửa phiếu")</h2><div class="fields form-columns"><label>Mã phiếu<input value="@identity.ApplicantId" readonly /></label><label>Họ tên mẫu<input @bind="name" maxlength="100" /></label><label>Ngày sinh (yyyy-MM-dd)<input @bind="birth" /></label><label>Nhóm xếp hạng mô phỏng<select @bind="group">@foreach(var g in Labels.Groups){<option value="@g">@g</option>}</select></label><label>Ưu tiên khai báo<select @bind="priority">@foreach(var p in RegistrationRules.Priorities){<option value="@p">@p</option>}</select></label><label>Điện thoại mẫu<input value="@identity.Phone" readonly /></label></div>
             @if(view.Applicant is null){<div class="actions"><button class="secondary" @onclick="FillSample">Điền mẫu</button><button class="secondary" @onclick="FillIncomplete">Mẫu thiếu điểm cả năm lớp 12</button></div>}</section>
             <ExamFormFields Form="exam" VisibleStep="step" />
-            <section class="panel" hidden="@(step != 5)"><h2>Rà soát và xác thực trước khi nộp</h2><dl class="facts"><dt>Họ tên</dt><dd>@name</dd><dt>Ngày sinh</dt><dd>@birth</dd><dt>Ngành</dt><dd>@exam.Major</dd><dt>Trường lớp 12</dt><dd>@exam.Years[2].School</dd><dt>Điểm cả năm lớp 12</dt><dd>@exam.Years[2].Period</dd><dt>Ưu tiên</dt><dd>@priority</dd></dl><p>Lớp 1: đã đăng nhập bằng mật khẩu tài khoản. Lớp 2: OTP điện thoại mô phỏng, không gửi SMS thật.</p><div class="fields"><button @onclick="RequestOtp">Gửi OTP mẫu</button>
+            <section class="panel" hidden="@(step != 5)"><h2>Rà soát và xác thực trước khi nộp</h2><dl class="facts"><dt>Họ tên</dt><dd>@name</dd><dt>Ngày sinh</dt><dd>@birth</dd><dt>Ngành</dt><dd>@exam.Major</dd><dt>Trường lớp 12</dt><dd>@exam.Years[2].School</dd><dt>Điểm cả năm lớp 12</dt><dd>@exam.Years[2].Period</dd><dt>Ưu tiên</dt><dd>@priority</dd></dl><p>Phiên hồ sơ đã được cấp bằng mã tra cứu bí mật. Xác thực nội dung phiếu bằng OTP điện thoại mô phỏng, không gửi SMS thật; không phải xác minh chủ số điện thoại thật.</p><div class="fields"><button @onclick="RequestOtp">Gửi OTP mẫu</button>
             @if(!string.IsNullOrEmpty(sms)){<div class="demo-sms"><strong>Hộp SMS giả lập</strong><p>@sms</p><small>Hiệu lực 3 phút, tối đa 5 lần sai, gửi lại sau 30 giây.</small></div>}
             <label>Mã OTP<input @bind="code" maxlength="6" inputmode="numeric" autocomplete="off" /></label><button class="secondary" @onclick="ConfirmOtp">Xác nhận OTP</button><p>@(DraftVerified()?"Đã xác thực":"Chưa xác thực hoặc hết hạn")</p><div class="actions"><button @onclick="Submit" disabled="@(!DraftVerified())">Nộp phiếu để thẩm định</button></div></div></section>
             @if(!string.IsNullOrWhiteSpace(status)){<p class="wizard-feedback">@status</p>}
@@ -87,8 +87,8 @@
     protected override async Task OnInitializedAsync(){actor=(await AuthState.GetAuthenticationStateAsync()).User;Refresh();}
     private void Refresh(){try{identity=Accounts.RequireCandidate(actor);view=Portal.Load(actor);CancelForm();status="Đã nạp tiến độ; dữ liệu nháp chưa nộp không được giữ.";}catch(Exception e){view=null;status=e.Message;}}
     private void CancelForm(){formOpen=false;step=1;otp=new();otpDraft=null;sms=code="";}
-    private void BeginNew(){if(view?.Applicant is not null)return;if(!Accounts.IsActive(actor)){status="Phiên hết hạn. Đăng nhập lại.";return;}exam=new();name=birth="";group="Nhóm A";priority=RegistrationRules.NoPriority;CancelForm();formOpen=true;}
-    private void BeginEdit(){if(view?.Applicant is not Applicant a || a.Status!=FileStatus.NeedsCorrection || a.Registration is not RegistrationDetails d)return;if(!Accounts.IsActive(actor)){status="Phiên hết hạn. Đăng nhập lại.";return;}name=a.Name;birth=d.BirthDate;group=a.Group;priority=d.Priority;exam=d.Form2026?.Copy()??new();CancelForm();formOpen=true;}
+    private void BeginNew(){if(view?.Applicant is not null)return;if(!Accounts.IsActive(actor)){status="Phiên hết hạn. Mở lại hồ sơ bằng mã tra cứu bí mật.";return;}exam=new();name=birth="";group="Nhóm A";priority=RegistrationRules.NoPriority;CancelForm();formOpen=true;}
+    private void BeginEdit(){if(view?.Applicant is not Applicant a || a.Status!=FileStatus.NeedsCorrection || a.Registration is not RegistrationDetails d)return;if(!Accounts.IsActive(actor)){status="Phiên hết hạn. Mở lại hồ sơ bằng mã tra cứu bí mật.";return;}name=a.Name;birth=d.BirthDate;group=a.Group;priority=d.Priority;exam=d.Form2026?.Copy()??new();CancelForm();formOpen=true;}
     private void FillSample(){if(identity is null||view?.Applicant is not null)return;name="Thí sinh giả lập "+identity.ApplicantId;birth="2008-01-01";exam=Exam2026.Sample();exam.Identity="CC-MAU-"+identity.ApplicantId;exam.ExamNumber="SBD-MAU-"+identity.ApplicantId;priority=RegistrationRules.NoPriority;}
     private void FillIncomplete(){FillSample();var y=exam.Years[2];y.Period=SchoolYear.FirstSemester;y.Academic=y.Conduct="";Array.Clear(y.Marks,0,y.Marks.Length);}
     private Applicant RegistrationDraft()

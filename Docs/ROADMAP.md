@@ -5,7 +5,8 @@ Mỗi bản có mục tiêu người dùng, phạm vi, kiểm thử và phần �
 | Bản dự kiến | Trọng tâm | Tiêu chí nghiệm thu |
 | --- | --- | --- |
 | V4.4 RC1 | Hướng dẫn theo vai trò, lối tắt, trạng thái hồ sơ dễ hiểu | CI build/test/HTTP xanh; thử thao tác mới trên 390px, 768px, 1440px; bàn phím và focus; không mất nháp khi mở hướng dẫn; 10 chức năng cũ còn hoạt động |
-| V4.5 | Hỗ trợ nhập phiếu: checklist, chỉ lỗi rõ, xác nhận trước khi rời nháp; thiết kế lưu nháp an toàn (chỉ thực thi sau rà soát) | Thử 5 bước, OTP, sửa và bổ sung; không rò rỉ dữ liệu hoặc mất dữ liệu đã nộp |
+| V4.5 RC1 | Trang chủ thí sinh không tài khoản, mã tra cứu riêng; cổng cán bộ/admin riêng | CI + thử truy cập ẩn danh, hai mã tra cứu, CSRF, truy cập chéo, khôi phục phiên, reset; OTP mẫu chỉ cục bộ |
+| V4.6 | Hỗ trợ nhập phiếu: checklist, chỉ lỗi rõ, xác nhận trước khi rời nháp; thiết kế lưu nháp an toàn | Thử 5 bước, OTP, sửa và bổ sung; không rò rỉ dữ liệu hoặc mất dữ liệu đã nộp |
 | V5.0 | Nghiệp vụ và kiến trúc, ERD, ma trận quyền; theo PR #3 và Issue #2 | Duyệt yêu cầu với giảng viên/đơn vị tuyển sinh; chốt DBMS và quy tắc nghiệp vụ |
 | V5.1 | SQL quan hệ chuẩn hóa, repository và migration có kiểm soát | PK/FK, transaction, concurrency, dữ liệu giả lập, đối chiếu trước/sau; backup/restore và rollback thử thành công |
 | V5.2 | Phòng thực hành liên môn CTDL + SQL (chỉ dữ liệu tổng hợp) | ERD trực quan, JOIN/GROUP BY, Index, Transaction; tách khỏi kho nghiệp vụ và không chạy SQL tùy ý trên kho thật |
