@@ -1,6 +1,6 @@
 # V5.0 — CSDL quan hệ đề xuất, cập nhật theo V4.8
 
-Trạng thái: mô hình logic chưa có DDL/migration chạy. PostgreSQL + EF Core ưu tiên xem xét, SQL Server là phương án so sánh. Tên bảng/cột dưới đây là hợp đồng thiết kế, không phải schema hiện hành. ID nội bộ UUID đề xuất, thời gian UTC, decimal/numeric cho điểm và NULL là chưa khai/chưa có, không thay bằng 0.
+Trạng thái: mô hình logic chưa có DDL/migration chạy. SQL Server + EF Core đã được chọn cho sandbox V5.1, PostgreSQL là phương án so sánh. Tên bảng/cột dưới đây là hợp đồng thiết kế, không phải schema hiện hành. ID nội bộ UUID đề xuất, thời gian UTC, decimal/numeric cho điểm và NULL là chưa khai/chưa có, không thay bằng 0.
 
 ## 1. ERD — chủ thể, phiếu, đợt và xác thực
 

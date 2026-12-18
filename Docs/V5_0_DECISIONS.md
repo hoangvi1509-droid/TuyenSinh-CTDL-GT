@@ -4,7 +4,7 @@ Ngày cập nhật: 18/12/2026. Đây là danh sách **đề xuất**, không ph
 
 | ID | Vấn đề | Đề xuất hiện tại / lựa chọn thay thế | Ai cần duyệt | Trạng thái |
 |---|---|---|---|---|
-| D01 | DBMS cho V5.1 | PostgreSQL + EF Core ưu tiên thử; SQL Server + EF Core là phương án nếu hạ tầng Microsoft được chọn; giữ SQLite snapshot demo đến khi parity. So sánh tương thích OS/Visual Studio, vận hành, chi phí/hạ tầng, migration và test concurrent | Trưởng nhóm + giảng viên/đơn vị IT | CHỜ |
+| D01 | DBMS cho V5.1 | SQL Server + EF Core được trưởng nhóm chọn cho V5.1 sandbox; SQLite vẫn là kho web hiện hành. Edition/hạ tầng pilot chưa chốt | Trưởng nhóm + giảng viên/đơn vị IT | ĐÃ CHỌN cho sandbox; pilot CHỜ |
 | D02 | Runtime | Giữ .NET 8 bản chạy; chọn runtime được hỗ trợ khi chuẩn bị pilot, lên phiên bản mới theo PR riêng | Trưởng nhóm + IT | CHỜ |
 | D03 | Định danh, số hồ sơ/nguyện vọng | Không tài khoản thí sinh (đã yêu cầu); xác định số hồ sơ theo đợt, kiểm tra trùng/lookup khi được phép, không coi số điện thoại là định danh | Chủ nghiệp vụ + phụ trách dữ liệu | CHỜ quy tắc |
 | D04 | Đợt/rule version | Đợt riêng, rule bất biến đã dùng; mốc mở/đóng, quy tắc bổ sung sau đóng và danh mục chính thức cần xác nhận | Chủ nghiệp vụ | CHỜ |
@@ -19,7 +19,7 @@ Ngày cập nhật: 18/12/2026. Đây là danh sách **đề xuất**, không ph
 
 ## Bảng lựa chọn DBMS (định tính, cần thử nghiệm)
 
-| Tiêu chí | PostgreSQL đề xuất | SQL Server phương án | SQLite hiện tại |
+| Tiêu chí | PostgreSQL phương án so sánh | SQL Server đã chọn cho sandbox | SQLite hiện tại |
 |---|---|---|---|
 | Đích thiết kế | CSDL quan hệ trên server | CSDL quan hệ trên server | Snapshot demo local |
 | Các việc cần chứng minh | Composite FK, partial uniqueness, transaction lock, EF mapping, import | Composite FK, unique/filtered index, transaction lock, EF mapping, import | Baseline existing 162 test, không coi là server multi-user |
@@ -30,10 +30,10 @@ Không khẳng định khả năng tương thích/chi phí của phiên bản c�
 
 ## Mẫu xác nhận trưởng nhóm
 
-- [ ] D01: PostgreSQL / SQL Server / yêu cầu khảo sát thêm.
+- [x] D01: SQL Server + EF Core (lựa chọn của trưởng nhóm cho V5.1 thử nghiệm).
 - [ ] G1: duyệt ERD logic, use cases, ma trận quyền để thử nghiệm **dữ liệu mô phỏng**.
 - [ ] Cho phép V5.1 dựng sandbox độc lập và migration dry-run (không đổi kho cũ).
 - [ ] Xác nhận danh sách 10 thành viên và scope nhiệm vụ; username GitHub cung cấp riêng, không đoán.
 - [ ] Điều kiện chưa rõ chuyển thành backlog; không chặn thao tác học tập không liên quan, nhưng chặn triển khai thật.
 
-Ngày/Người duyệt/ghi chú: **chưa có**.
+Ghi chú: 18/12/2026 trưởng nhóm chọn SQL Server; các mục G1 khác, quy chế và pilot chưa phê duyệt.

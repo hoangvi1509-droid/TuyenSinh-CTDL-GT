@@ -17,7 +17,7 @@ Chưa có nhiều đợt chạy thật, phân quyền theo đợt, SMS thật, q
 
 ## 2. ADR-001 — Modular monolith (đề xuất)
 
-Một ứng dụng ASP.NET Core/Blazor, chia module logic, không cần rewrite hoặc microservices ở giai đoạn này. UI V5 của nhóm giữ nguyên; adapter nghiệp vụ thay dần sau kiểm thử parity. PostgreSQL + EF Core là ứng viên ưu tiên, chưa chốt (xem [quyết định cần duyệt](V5_0_DECISIONS.md)). ASP.NET Core Identity cho cán bộ/điều hành là đề xuất; **không bắt buộc tài khoản thí sinh**. Mã tra cứu/phiên và OTP đi qua adapter riêng. Lựa chọn runtime và provider trước pilot, chưa cài package.
+Một ứng dụng ASP.NET Core/Blazor, chia module logic, không cần rewrite hoặc microservices ở giai đoạn này. UI V5 của nhóm giữ nguyên; adapter nghiệp vụ thay dần sau kiểm thử parity. SQL Server + EF Core đã được chọn cho sandbox V5.1 (xem [D01](V5_0_DECISIONS.md)); hạ tầng pilot chưa chốt. ASP.NET Core Identity cho cán bộ/điều hành là đề xuất; **không bắt buộc tài khoản thí sinh**. Mã tra cứu/phiên và OTP đi qua adapter riêng. Lựa chọn runtime và provider trước pilot, chưa cài package.
 
 ```mermaid
 flowchart TB
@@ -106,7 +106,7 @@ Không nhận applicant ID từ browser thí sinh để chọn chủ thể. Khô
 ## 6. Lộ trình và giới hạn
 
 - V5.0: đối chiếu nghiệp vụ, ERD, policy, migration plan, acceptance gate và phân công. CI baseline chỉ kiểm tra không hồi quy.
-- V5.1: sau duyệt DBMS + schema, dựng relational sandbox độc lập, migrations và integration test; parity trước cutover. Không thay kho SQLite nguồn.
+- V5.1: SQL Server relational sandbox độc lập sau chọn DBMS; schema nghiệp vụ đầy đủ vẫn chờ duyệt, migrations và integration test; parity trước cutover. Không thay kho SQLite nguồn.
 - V5.2: phòng học SQL trên dữ liệu tổng hợp; V5.3: scope/identity và hardening; V5.4: báo cáo/đợt, thử tải/UAT; V6.0 chỉ khi được Học viện phê duyệt.
 
 Chưa có phê duyệt biểu mẫu, hạ tầng, chính sách xét tuyển, xử lý dữ liệu, quy mô tải và SLA; không tự suy diễn. Xem [Database](V5_0_DATABASE.md), [Workflow và quyền](V5_0_WORKFLOW.md), [Migration & nghiệm thu](V5_0_MIGRATION_ACCEPTANCE.md), [Decision register](V5_0_DECISIONS.md).

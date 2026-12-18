@@ -11,13 +11,13 @@ Mỗi bản có mục tiêu người dùng, phạm vi, kiểm thử và phần �
 | V4.7 RC1 | Checklist theo bước, nhảy và focus đến mục lỗi, cảnh báo bổ sung, gợi ý chứng từ | Thử mẫu đầy đủ/thiếu, lỗi định dạng, mobile, OTP không bị bỏ qua, không tự xác nhận kết quả |
 | V4.8 RC1 | Phối hợp xử lý hồ sơ giữa nhiều cán bộ | Thiết kế nhận xử lý, giữ/nhả hồ sơ có hạn, chống hai người ghi kết quả đồng thời; giữ FIFO, audit và quyền |
 | V5.0 | [Thiết kế nghiệp vụ/ERD/ma trận quyền](V5_0_ARCHITECTURE.md), cập nhật PR #3 và Issue #2 theo V4.8 | G0 CI baseline; G1 duyệt [quyết định](V5_0_DECISIONS.md) với giảng viên/đơn vị tuyển sinh; chốt DBMS trước sandbox |
-| V5.1 | SQL quan hệ chuẩn hóa, repository và migration có kiểm soát | PK/FK, transaction, concurrency, dữ liệu giả lập, đối chiếu trước/sau; backup/restore và rollback thử thành công |
+| V5.1 RC1 | [SQL Server sandbox](V5_1_SQLSERVER_SANDBOX.md) – lát cắt quan hệ và migration fixture; repository nghiệp vụ tiếp theo | PK/FK, transaction, concurrency, dữ liệu giả lập, đối chiếu trước/sau; backup/restore và rollback thử thành công |
 | V5.2 | Phòng thực hành liên môn CTDL + SQL (chỉ dữ liệu tổng hợp) | ERD trực quan, JOIN/GROUP BY, Index, Transaction; tách khỏi kho nghiệp vụ và không chạy SQL tùy ý trên kho thật |
 | V5.3 | Bảo mật và quy trình nhiều cán bộ | Quyền theo hồ sơ, xác thực mạnh, kiểm thử truy cập chéo, nhật ký, quản lý chứng từ; không dùng OTP giả lập để vận hành thật |
 | V5.4 | Báo cáo/đợt tuyển sinh và triển khai thử nghiệm nội bộ | Thử tải, kiểm tra sao lưu/khôi phục, hướng dẫn vận hành, môi trường test riêng, cán bộ dùng thử và phản hồi |
 | V6.0 | Ứng viên thí điểm có kiểm soát | Được nhà trường phê duyệt quy trình, bảo mật, dữ liệu, hạ tầng, trách nhiệm vận hành và nghiệm thu người dùng; không tự ý chuyển production |
 
-Thứ tự có thể thay đổi sau phản hồi; bảo mật, quyền và dữ liệu luôn là điều kiện bắt buộc, không đợi đến V5.3 nếu phát hiện lỗi. Lựa chọn SQL Server/PostgreSQL chưa được chốt. Không thay thế SQLite trước khi có quyết định và phương án migration được duyệt.
+Thứ tự có thể thay đổi sau phản hồi; bảo mật, quyền và dữ liệu luôn là điều kiện bắt buộc, không đợi đến V5.3 nếu phát hiện lỗi. SQL Server + EF Core được chọn cho sandbox V5.1; chưa chốt edition/hạ tầng pilot. Không thay thế SQLite trước khi có quyết định và phương án migration được duyệt.
 
 ## Mẫu báo cáo mỗi phiên bản
 - Phiên bản / commit / PR:
