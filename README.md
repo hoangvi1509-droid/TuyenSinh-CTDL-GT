@@ -127,3 +127,8 @@ Xem `Docs/SQLITE_V2_1.md` để biết vị trí DB, giới hạn, hướng dẫ
 
 ## Kiểm tra V2.2
 `python Tools/check_v22.py` kiểm tra tĩnh/fixture/SQLite tham chiếu. `NGHIEM_THU.cmd` chạy build/test .NET. Sau khi chạy web, `python Tools/check_http_v22.py` kiểm tra HTTP/SSR phân quyền, CSRF và đăng xuất (không sửa hồ sơ). Kiểm tra tương tác theo Docs/AUTH_V2_2.md.
+
+
+### V5.1 RC3 — SQL Server native workflow sandbox
+
+Xem [thiết kế và phạm vi RC3](Docs/V5_1_RC3_SQL_WORKFLOW.md). Luồng ghi thử nghiệm giữ FIFO, lease cán bộ và revision/audit nguyên tử; chưa chuyển Web/SQLite sang SQL Server.

@@ -20,6 +20,7 @@ public sealed partial class SandboxContext(DbContextOptions<SandboxContext> opti
     protected override void OnModelCreating(ModelBuilder b)
     {
         ConfigureSqliteImport(b);
+        ConfigureWorkflow(b);
         b.Entity<AdmissionPeriod>(e =>
         {
             e.ToTable("AdmissionPeriods"); e.HasKey(x => x.Code);

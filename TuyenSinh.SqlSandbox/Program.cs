@@ -55,6 +55,7 @@ try
     if(args[0]=="--verify")
     {
         await RelationalChecks.RunAsync(open,source);
+        await NativeWorkflowChecks.RunAsync(open,source);
         // Chỉ DB được tạo ngẫu nhiên trong tiến trình này; không cho chọn DB bên ngoài.
         await using(var db=open())
         {
@@ -62,7 +63,7 @@ try
             var applied=await db.Database.GetAppliedMigrationsAsync();
             if(applied.Any())throw new InvalidOperationException("Migration DOWN chưa sạch.");
             await db.Database.MigrateAsync();
-            if(await db.Applications.AnyAsync())throw new InvalidOperationException("Migration UP lại không trống.");
+            if(await db.Applications.AnyAsync() || await db.Leases.AnyAsync() || await db.WorkflowEvents.AnyAsync() || await db.WorkflowResults.AnyAsync())throw new InvalidOperationException("Migration UP lại không trống.");
             await FixtureImporter.ImportAsync(db,fixture.Read());
             Console.WriteLine("PASS migration DOWN/UP lại và import lại trên sandbox");
         }
