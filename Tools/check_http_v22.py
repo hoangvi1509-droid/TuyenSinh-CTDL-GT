@@ -46,6 +46,8 @@ status,_,body=call(anon,'/huong-dan.html')
 assert status==200 and 'Hướng dẫn sử dụng' in body and 'Không nhập thông tin cá nhân thật' in body
 assert 'HS-TS01' not in body and 'HS-TS02' not in body
 assert call(anon,'/theme-v44.css')[0]==200
+assert call(anon,'/reconnect-v451.css')[0]==200
+status,_,script=call(anon,'/reconnect-v451.js');assert status==200 and 'Blazor.reconnect()' in script
 status,_,body=call(anon,'/login')
 assert status==200 and 'Đăng nhập cán bộ' in body and '/huong-dan.html' in body
 assert call(anon,'/login',{'username':'admin','password':'QuanTri!Demo22'})[0]==400
@@ -66,6 +68,7 @@ assert id1!=id2 and r1!=r2
 for o,own,other,receipt in [(one,id1,id2,r1),(two,id2,id1,r2)]:
     status,_,body=call(o,'/candidate/ho-so')
     assert status==200 and 'Hồ sơ dự tuyển của tôi' in body and 'Việc cần làm' in body
+    assert 'id="components-reconnect-modal"' in body and 'reconnect-v451.js' in body
     assert own in body and other not in body and receipt not in body
     redirect(call(o,'/staff'),'/denied')
     assert call(o,'/candidate/start',{'phone':'0900000001'})[0]==403
@@ -85,6 +88,7 @@ for username,password,is_admin in [('canbo','CanBo!Demo22',False),('admin','Quan
     o=login(username,password,'/staff');status,_,body=call(o,'/staff')
     assert status==200 and 'Quản lý hồ sơ tuyển sinh' in body
     assert 'Bạn muốn làm gì hôm nay?' in body and '/huong-dan.html' in body
+    assert 'id="components-reconnect-modal"' in body and 'reconnect-v451.js' in body
     assert ('Bắt đầu phiên trống' in body)==is_admin;assert ('Xuất JSON phiên làm việc' in body)==is_admin
     redirect(call(o,'/candidate/ho-so'),'/denied')
     assert call(o,'/candidate/access',{'receipt':r1})[0]==403

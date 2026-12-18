@@ -1,3 +1,33 @@
 <!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><base href="/"/><link rel="stylesheet" href="app.css"/><link rel="stylesheet" href="theme-v40.css"/><link rel="stylesheet" href="theme-v43.css"/><link rel="stylesheet" href="theme-v44.css"/><meta name="theme-color" content="#173c32"/><HeadOutlet /></head>
-<body><Routes @rendermode="InteractiveServer" /><script src="app.js"></script><script src="ui-v43.js"></script><script src="_framework/blazor.web.js"></script></body></html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><base href="/"/>
+    <link rel="stylesheet" href="app.css"/><link rel="stylesheet" href="theme-v40.css"/><link rel="stylesheet" href="theme-v43.css"/><link rel="stylesheet" href="theme-v44.css"/><link rel="stylesheet" href="reconnect-v451.css"/>
+    <meta name="theme-color" content="#173c32"/><HeadOutlet />
+</head>
+<body>
+    <div id="interactive-workspace"><Routes @rendermode="InteractiveServer" /></div>
+    <div id="components-reconnect-modal" class="components-reconnect-hide" role="dialog" aria-modal="true" aria-labelledby="reconnect-title">
+        <section class="connection-card">
+            <h2 id="reconnect-title" tabindex="-1">Kết nối với hệ thống</h2>
+            <div class="connection-pending" role="status">
+                <p><strong>Đang kết nối lại…</strong></p>
+                <p>Vui lòng chờ. Đừng đóng hoặc tải lại trang khi đang nhập hồ sơ.</p>
+            </div>
+            <div class="connection-failed" role="alert">
+                <p><strong>Chưa thể kết nối lại.</strong></p>
+                <p>Kiểm tra Visual Studio vẫn đang chạy, sau đó thử lại để giữ phiên nhập hiện tại nếu còn hiệu lực.</p>
+                <div class="actions"><button id="connection-retry" type="button">Thử kết nối lại</button><button class="secondary" type="button" data-reload-confirm>Tải lại trang</button></div>
+            </div>
+            <div class="connection-rejected" role="alert">
+                <p><strong>Phiên làm việc không còn khôi phục được.</strong></p>
+                <p>Máy chủ có thể đã khởi động lại hoặc phiên đã hết hiệu lực. Dữ liệu đã lưu không bị xóa; nội dung chưa lưu có thể mất nếu tải lại.</p>
+                <button type="button" data-reload-confirm>Tải lại trang</button>
+            </div>
+        </section>
+    </div>
+    <div id="blazor-error-ui" role="alert"><strong>Phiên làm việc gặp lỗi.</strong> Nội dung chưa lưu có thể mất. Kiểm tra Output của Visual Studio hoặc tải lại khi đã sẵn sàng. <button type="button" data-reload-confirm>Tải lại trang</button></div>
+    <script src="app.js"></script><script src="ui-v43.js"></script>
+    <script src="_framework/blazor.web.js" autostart="false"></script><script src="reconnect-v451.js"></script>
+</body>
+</html>

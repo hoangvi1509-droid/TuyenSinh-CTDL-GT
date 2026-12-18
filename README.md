@@ -1,8 +1,14 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V4.5 RC1
+# Hệ thống quản lý hồ sơ tuyển sinh — V4.5.1 RC1
 Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT, 10 thành viên. Sản phẩm mô phỏng độc lập, không phải cổng chính thức. Không nhập dữ liệu cá nhân thật. Mẫu phiếu, số điện thoại, điểm và diện ưu tiên đều giả lập.
 
 ## Chạy
 Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (134 phương thức kiểm thử, xem kết quả CI của PR hiện hành).
+
+## V4.5.1 RC1 — Khôi phục kết nối
+- Blazor/SignalR timeout hai phía 60 giây, keep-alive 15 giây, giữ circuit ngắt kết nối tối đa 5 phút (có giới hạn số circuit). Thử kết nối lại tối đa 20 lượt, cách nhau 3 giây chưa kể thời gian kết nối.
+- Thông báo tiếng Việt, nút thử lại; không tự reload hoặc nộp lại hồ sơ. Cảnh báo trước khi tải lại vì nháp chưa lưu có thể mất. Phiên xác thực 30 phút giữ nguyên.
+- Visual Studio: nếu gặp disconnect khi chạy debug, thử Ctrl+F5 và xem Output (ASP.NET Core Web Server/Debug) vào lúc xảy ra lỗi; không chia sẻ mã bí mật hoặc dữ liệu thật.
+- Xem [hướng dẫn chẩn đoán](Docs/V4_5_1_RECONNECT.md). Giữ nguyên Core, API, cơ sở dữ liệu và quyền.
 
 ## V4.5 RC1 — Thí sinh không cần tài khoản
 - Tại `http://localhost:5217/` hoặc `/candidate`, mở đăng ký trực tiếp. Chọn điện thoại mẫu, nhận mã tra cứu bí mật riêng, lưu mã, tiếp tục phiếu 5 bước và OTP mô phỏng. Quay lại bằng mã tra cứu (không cần tên tài khoản, mật khẩu).

@@ -1,13 +1,24 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 using TuyenSinh.Web.Components;
 using TuyenSinh.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+// Allow brief pauses in a local browser/Visual Studio without changing session lifetime.
+builder.Services.AddRazorComponents().AddInteractiveServerComponents(options =>
+{
+    options.DisconnectedCircuitRetentionPeriod=TimeSpan.FromMinutes(5);
+}).AddHubOptions(options =>
+{
+    options.ClientTimeoutInterval=TimeSpan.FromSeconds(60);
+    options.HandshakeTimeout=TimeSpan.FromSeconds(30);
+    options.KeepAliveInterval=TimeSpan.FromSeconds(15);
+});
+builder.Services.AddScoped<CircuitHandler, ConnectionDiagnostics>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddSingleton<DemoAccounts>();
 builder.Services.AddScoped<AuthenticationStateProvider, DemoRevalidatingStateProvider>();
