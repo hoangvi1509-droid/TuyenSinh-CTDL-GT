@@ -10,7 +10,7 @@ Mỗi bản có mục tiêu người dùng, phạm vi, kiểm thử và phần �
 | V4.6 RC1 | Lưu/khôi phục nháp SQLite, kiểm soát ghi đồng thời; giữ giao diện V5 của nhóm | Khôi phục sau reload, thu hồi/expiry, cách ly hai mã, OTP, xóa nháp nguyên tử, sáng/tối |
 | V4.7 RC1 | Checklist theo bước, nhảy và focus đến mục lỗi, cảnh báo bổ sung, gợi ý chứng từ | Thử mẫu đầy đủ/thiếu, lỗi định dạng, mobile, OTP không bị bỏ qua, không tự xác nhận kết quả |
 | V4.8 RC1 | Phối hợp xử lý hồ sơ giữa nhiều cán bộ | Thiết kế nhận xử lý, giữ/nhả hồ sơ có hạn, chống hai người ghi kết quả đồng thời; giữ FIFO, audit và quyền |
-| V5.0 | Nghiệp vụ và kiến trúc, ERD, ma trận quyền; theo PR #3 và Issue #2 | Duyệt yêu cầu với giảng viên/đơn vị tuyển sinh; chốt DBMS và quy tắc nghiệp vụ |
+| V5.0 | [Thiết kế nghiệp vụ/ERD/ma trận quyền](V5_0_ARCHITECTURE.md), cập nhật PR #3 và Issue #2 theo V4.8 | G0 CI baseline; G1 duyệt [quyết định](V5_0_DECISIONS.md) với giảng viên/đơn vị tuyển sinh; chốt DBMS trước sandbox |
 | V5.1 | SQL quan hệ chuẩn hóa, repository và migration có kiểm soát | PK/FK, transaction, concurrency, dữ liệu giả lập, đối chiếu trước/sau; backup/restore và rollback thử thành công |
 | V5.2 | Phòng thực hành liên môn CTDL + SQL (chỉ dữ liệu tổng hợp) | ERD trực quan, JOIN/GROUP BY, Index, Transaction; tách khỏi kho nghiệp vụ và không chạy SQL tùy ý trên kho thật |
 | V5.3 | Bảo mật và quy trình nhiều cán bộ | Quyền theo hồ sơ, xác thực mạnh, kiểm thử truy cập chéo, nhật ký, quản lý chứng từ; không dùng OTP giả lập để vận hành thật |

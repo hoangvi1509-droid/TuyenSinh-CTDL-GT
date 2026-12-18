@@ -4,6 +4,9 @@ Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT,
 ## Chạy
 Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (162 phương thức kiểm thử, xem kết quả CI của PR hiện hành).
 
+## V5.0 — Thiết kế kiến trúc (chờ duyệt)
+Ứng dụng chạy vẫn là V4.8 RC1; không đổi code/schema/theme. [Kiến trúc](Docs/V5_0_ARCHITECTURE.md) · [ERD](Docs/V5_0_DATABASE.md) · [Use case và quyền](Docs/V5_0_WORKFLOW.md) · [Migration/test](Docs/V5_0_MIGRATION_ACCEPTANCE.md) · [Quyết định cần duyệt](Docs/V5_0_DECISIONS.md) · [Phân công](Docs/V5_0_TEAM.md). DBMS chưa được chọn, V5.1 chỉ dựng sandbox sau duyệt.
+
 ## V4.8 RC1 — Phối hợp thẩm định nhiều cán bộ
 Nhận hồ sơ đầu FIFO, giữ tối đa 5 phút mỗi lần (gia hạn thủ công), nhả để chuyển giao, ghi kết quả và nhật ký phân công nguyên tử trong SQLite. Xem [hướng dẫn V4.8](Docs/V4_8_STAFF_WORKFLOW.md). Cần CI xanh và review trước khi merge.
 
