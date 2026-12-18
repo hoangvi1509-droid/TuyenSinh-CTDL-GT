@@ -1,0 +1,19 @@
+/* Focus only a visible field in the candidate wizard, without reading values or changing styles. */
+window.focusCandidateChecklistField = (label) => {
+    const main = document.querySelector('main.candidate-main');
+    if (!main) return;
+    const controls = main.querySelectorAll('section.panel:not([hidden]) input, section.panel:not([hidden]) select, section.panel:not([hidden]) textarea');
+    let target;
+    if (label) {
+        for (const el of controls) {
+            if (!el.getClientRects().length || el.disabled || el.readOnly || el.type === 'hidden') continue;
+            const associated = Array.from(el.labels || []).map(l =>
+                Array.from(l.childNodes).filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent).join(' ').trim());
+            if (el.getAttribute('aria-label') === label || associated.some(t => t === label || (label === 'Xác nhận thông tin khai báo mô phỏng' && t.startsWith(label)))) {
+                target = el; break;
+            }
+        }
+    }
+    target ||= document.getElementById('candidate-checklist-heading');
+    if (target) {target.focus({preventScroll:true});target.scrollIntoView({block:'center',inline:'nearest'});}
+};
