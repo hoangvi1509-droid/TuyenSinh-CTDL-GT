@@ -1,8 +1,15 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V4.5.1 RC1
+# Hệ thống quản lý hồ sơ tuyển sinh — V4.6 RC1 (giao diện V5 của nhóm)
 Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT, 10 thành viên. Sản phẩm mô phỏng độc lập, không phải cổng chính thức. Không nhập dữ liệu cá nhân thật. Mẫu phiếu, số điện thoại, điểm và diện ưu tiên đều giả lập.
 
 ## Chạy
-Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (134 phương thức kiểm thử, xem kết quả CI của PR hiện hành).
+Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (141 phương thức kiểm thử, xem kết quả CI của PR hiện hành).
+
+## V4.6 RC1 — Lưu nháp và khôi phục hồ sơ
+- Giữ giao diện V5 của nhóm (logo, màu sắc, sáng/tối); tích hợp cơ chế kết nối lại V4.5.1.
+- Bản nháp tự lưu SQLite khi có thay đổi đã truyền tới máy chủ (kiểm tra mỗi 2 giây, lưu khi chuyển bước), khôi phục đúng bước khi tải lại hoặc mở lại bằng mã tra cứu; hết hạn sau 7 ngày kể từ lần lưu cuối.
+- Không lưu OTP, mã bí mật hay chứng từ trong nháp; nộp vẫn cần OTP mẫu. Hủy có xác nhận; nộp thành công xóa nháp trong cùng transaction. ETag ngăn tab khác ghi đè.
+- Thêm bảng `candidate_drafts` có FK và giới hạn 64 KiB mỗi phiếu. Không thay đổi Core, đường dẫn API, bảng cũ. Chỉ dùng dữ liệu giả lập, vẫn chạy cục bộ.
+- Xem [thiết kế, nghiệm thu và đề xuất bản kế tiếp](Docs/V4_6_DRAFTS.md).
 
 ## V4.5.1 RC1 — Khôi phục kết nối
 - Blazor/SignalR timeout hai phía 60 giây, keep-alive 15 giây, giữ circuit ngắt kết nối tối đa 5 phút (có giới hạn số circuit). Thử kết nối lại tối đa 20 lượt, cách nhau 3 giây chưa kể thời gian kết nối.

@@ -19,6 +19,10 @@ public sealed class CandidateWorkspace(SqliteWorkspaceStore store, DemoAccounts 
         var own=RequireCurrentAccess(user);var saved=store.LoadOrCreate();
         return Project(saved,own.ApplicantId);
     }
+    public StoredCandidateDraft? LoadDraft(ClaimsPrincipal user)=>store.LoadDraft(RequireCurrentAccess(user));
+    public StoredCandidateDraft SaveDraft(ClaimsPrincipal user,int baseRevision,CandidateDraft draft,string? expectedTag)
+        =>store.SaveDraft(RequireCurrentAccess(user),baseRevision,draft,expectedTag);
+    public void DeleteDraft(ClaimsPrincipal user,string? expectedTag)=>store.DeleteDraft(RequireCurrentAccess(user),expectedTag);
     private static CandidateView Project(StoredWorkspace saved,string id)
     {
         var ws=saved.Workspace;var applicant=ws.Find(id);int? position=null;
@@ -29,7 +33,7 @@ public sealed class CandidateWorkspace(SqliteWorkspaceStore store, DemoAccounts 
     {
         var saved=store.LoadOrCreate();if(saved.Version!=expected)throw new InvalidOperationException("Kho đã thay đổi. Nạp lại tiến độ trước khi nộp hoặc bổ sung.");return saved;
     }
-    public CandidateView Submit(ClaimsPrincipal user,long expected,Applicant proposed,DemoPhoneVerification otp)
+    public CandidateView Submit(ClaimsPrincipal user,long expected,Applicant proposed,DemoPhoneVerification otp,string? draftTag=null)
     {
         var own=RequireCurrentAccess(user);
         if(proposed.Id!=own.ApplicantId || proposed.Registration is not RegistrationDetails detail || detail.Phone!=own.Phone || detail.Form2026 is null)
@@ -39,7 +43,7 @@ public sealed class CandidateWorkspace(SqliteWorkspaceStore store, DemoAccounts 
             throw new InvalidOperationException("Chỉ sửa phiếu khi cán bộ yêu cầu bổ sung.");
         saved.Workspace.SubmitRegistration(proposed,otp,existing is not null);
         RequireCurrentAccess(user);
-        long version=store.Save(saved.Workspace,expected);
+        long version=store.SaveCandidate(saved.Workspace,expected,own,draftTag);
         return Project(new(version,saved.Workspace),own.ApplicantId);
     }
     public CandidateView Supplement(ClaimsPrincipal user,long expected,string note)
@@ -47,7 +51,7 @@ public sealed class CandidateWorkspace(SqliteWorkspaceStore store, DemoAccounts 
         var own=RequireCurrentAccess(user);var saved=AtVersion(expected);
         saved.Workspace.ResubmitEvidence(own.ApplicantId,note);
         RequireCurrentAccess(user);
-        long version=store.Save(saved.Workspace,expected);
+        long version=store.SaveCandidate(saved.Workspace,expected,own,null);
         return Project(new(version,saved.Workspace),own.ApplicantId);
     }
 }

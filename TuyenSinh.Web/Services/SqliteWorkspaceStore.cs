@@ -13,7 +13,7 @@ public sealed record StoredOcr(string Text, string Tsv, string ReadUtc);
 
 /// <summary>Kho cục bộ cho một chiến dịch demo. Mỗi lần ghi là một giao dịch SQLite;
 /// version ngăn hai tab ghi đè bản chụp. Không dùng SQL để thay thế CTDL học phần.</summary>
-public sealed class SqliteWorkspaceStore
+public sealed partial class SqliteWorkspaceStore
 {
     public const int MaxDocumentBytes = 10 * 1024 * 1024;
     public const long MaxTotalBytes = 100L * 1024 * 1024;
@@ -45,6 +45,14 @@ public sealed class SqliteWorkspaceStore
             receipt_hash TEXT NOT NULL UNIQUE CHECK(length(receipt_hash)=64),
             created_utc TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS candidate_drafts (
+            applicant_id TEXT PRIMARY KEY REFERENCES candidate_access(applicant_id) ON DELETE CASCADE,
+            base_revision INTEGER NOT NULL CHECK(base_revision>=0),
+            etag TEXT NOT NULL CHECK(length(etag)=32),
+            saved_utc TEXT NOT NULL, expires_utc TEXT NOT NULL,
+            payload TEXT NOT NULL CHECK(length(CAST(payload AS BLOB))<=65536)
+        );
+        CREATE INDEX IF NOT EXISTS idx_candidate_drafts_expiry ON candidate_drafts(expires_utc);
         CREATE TABLE IF NOT EXISTS documents (
             id INTEGER PRIMARY KEY AUTOINCREMENT, applicant_id TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>=1),
             kind TEXT NOT NULL, filename TEXT NOT NULL, mime TEXT NOT NULL, uploaded_utc TEXT NOT NULL,
@@ -61,6 +69,7 @@ public sealed class SqliteWorkspaceStore
     {
         using var c=Open();using var t=c.BeginTransaction();
         using(var cmd=Command(c,t,Schema))cmd.ExecuteNonQuery();
+        PurgeExpiredDrafts(c,t);
         using(var cmd=Command(c,t,"SELECT version,snapshot FROM workspace WHERE id=1"))
         using(var reader=cmd.ExecuteReader())
         {
@@ -113,6 +122,10 @@ public sealed class SqliteWorkspaceStore
         return cmd.ExecuteScalar() as string ?? throw new InvalidOperationException("Dữ liệu đã thay đổi ở tab khác. Tải lại trang trước khi tiếp tục; xuất JSON nếu cần giữ thay đổi cục bộ.");
     }
     public long Save(AdmissionWorkspace workspace,long expectedVersion,bool reset=false)
+        => SaveCore(workspace,expectedVersion,reset,null,null);
+    internal long SaveCandidate(AdmissionWorkspace workspace,long expectedVersion,CandidateIdentity own,string? draftTag)
+        => SaveCore(workspace,expectedVersion,false,own,draftTag);
+    private long SaveCore(AdmissionWorkspace workspace,long expectedVersion,bool reset,CandidateIdentity? own,string? draftTag)
     {
         if(!workspace.CheckInvariant())throw new InvalidOperationException("Không lưu bản chụp vi phạm bất biến.");
         string snapshot=workspace.SnapshotJson();
@@ -120,6 +133,7 @@ public sealed class SqliteWorkspaceStore
         _=AdmissionWorkspace.Restore(snapshot);
         using var c=Open();using var t=c.BeginTransaction();
         _=RequireVersion(c,t,expectedVersion);
+        if(own is not null){RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);CheckDraftTag(c,t,own.ApplicantId,draftTag);EraseDraft(c,t,own.ApplicantId);}
         if(reset){using var erase=Command(c,t,"DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
         using var cmd=Command(c,t,"UPDATE workspace SET version=version+1,snapshot=$s WHERE id=1 AND version=$v",("$s",snapshot),("$v",expectedVersion));
         if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("Xung đột phiên bản dữ liệu.");

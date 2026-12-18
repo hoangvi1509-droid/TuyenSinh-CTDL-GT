@@ -82,4 +82,94 @@ public class AuthorizationTests
         Assert.ThrowsException<UnauthorizedAccessException>(()=>newAccounts.RequireDocument(resumed,id2));
         Assert.ThrowsException<UnauthorizedAccessException>(()=>newAccounts.RequireStaff(resumed));
     }
+
+    private static CandidateDraft Draft(string name="Tên mẫu",int step=2)
+        =>new(name,"2008-01-01","Nhóm A",RegistrationRules.NoPriority,Exam2026.Sample(),step);
+
+    [TestMethod] public void DraftSurvivesStoreReopenAndIsIsolated()
+    {
+        long v=Empty();var one=One();var two=Two();
+        var saved=portal.SaveDraft(one,0,Draft(),null);
+        var reopened=new SqliteWorkspaceStore(Path.Combine(dir,"demo.sqlite3"));
+        var freshAccounts=new DemoAccounts();
+        var freshPortal=new CandidateWorkspace(reopened,freshAccounts);
+        var renewed=freshAccounts.OpenCandidateSession(reopened.ResolveCandidateAccess(first.AccessCode)!)!;
+        var restored=freshPortal.LoadDraft(renewed)!;
+        Assert.AreEqual(saved.Tag,restored.Tag);Assert.AreEqual("Tên mẫu",restored.Data.Name);
+        Assert.AreEqual(2,restored.Data.Step);Assert.AreEqual(8.4m,restored.Data.Exam.Years[2].Marks[0]!.Value);
+        Assert.IsNull(portal.LoadDraft(two));Assert.AreEqual(v,reopened.LoadOrCreate().Version);
+        Assert.AreEqual(0,reopened.LoadOrCreate().Workspace.Pending().Length);
+    }
+
+    [TestMethod] public void DraftStaleTabCannotOverwriteDeleteOrSubmit()
+    {
+        long v=Empty();var one=One();var otherTab=One();
+        var firstSave=portal.SaveDraft(one,0,Draft(),null);
+        var latest=portal.SaveDraft(otherTab,0,Draft("Bản mới"),firstSave.Tag);
+        Assert.ThrowsException<InvalidOperationException>(()=>portal.SaveDraft(one,0,Draft("Bản cũ"),firstSave.Tag));
+        Assert.ThrowsException<InvalidOperationException>(()=>portal.DeleteDraft(one,firstSave.Tag));
+        Assert.ThrowsException<InvalidOperationException>(()=>portal.Submit(one,v,Form(id1,"0900000001"),Otp(id1,"0900000001"),firstSave.Tag));
+        Assert.AreEqual(latest.Tag,portal.LoadDraft(one)!.Tag);
+        Assert.AreEqual(0,store.LoadOrCreate().Workspace.Pending().Length);
+    }
+
+    [TestMethod] public void SubmittingDraftRequiresOtpAndAtomicallyRemovesDraft()
+    {
+        long v=Empty();var one=One();var draft=portal.SaveDraft(one,0,Draft(),null);
+        Assert.ThrowsException<InvalidOperationException>(()=>portal.Submit(one,v,Form(id1,"0900000001"),new(),draft.Tag));
+        Assert.AreEqual(draft.Tag,portal.LoadDraft(one)!.Tag);
+        var submitted=portal.Submit(one,v,Form(id1,"0900000001"),Otp(id1,"0900000001"),draft.Tag);
+        Assert.IsNull(portal.LoadDraft(one));Assert.AreEqual(FileStatus.Pending,submitted.Applicant!.Status);
+        Assert.ThrowsException<InvalidOperationException>(()=>portal.SaveDraft(one,0,Draft(),null));
+        CollectionAssert.AreEqual(new[]{id1},store.LoadOrCreate().Workspace.Pending());
+    }
+
+    [TestMethod] public void DraftDeleteAndResetRespectGrantAndOtherCandidates()
+    {
+        long v=Empty();var one=One();var two=Two();
+        var a=portal.SaveDraft(one,0,Draft(),null);var b=portal.SaveDraft(two,0,Draft(),null);
+        portal.DeleteDraft(one,a.Tag);Assert.IsNull(portal.LoadDraft(one));Assert.AreEqual(b.Tag,portal.LoadDraft(two)!.Tag);
+        store.Save(new AdmissionWorkspace(),v,true);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>portal.LoadDraft(two));
+        using var c=new SqliteConnection("Data Source="+Path.Combine(dir,"demo.sqlite3"));c.Open();
+        using var cmd=c.CreateCommand();cmd.CommandText="SELECT count(*) FROM candidate_drafts";
+        Assert.AreEqual(0L,(long)cmd.ExecuteScalar()!);
+    }
+
+    [TestMethod] public void ExpiredDraftIsPurgedAndStaleTagRejected()
+    {
+        Empty();var one=One();var saved=portal.SaveDraft(one,0,Draft(),null);
+        using(var c=new SqliteConnection("Data Source="+Path.Combine(dir,"demo.sqlite3")))
+        {
+            c.Open();using var cmd=c.CreateCommand();cmd.CommandText="UPDATE candidate_drafts SET expires_utc='2000-01-01T00:00:00.0000000+00:00'";
+            cmd.ExecuteNonQuery();
+        }
+        Assert.IsNull(portal.LoadDraft(one));
+        Assert.ThrowsException<InvalidOperationException>(()=>portal.SaveDraft(one,0,Draft(),saved.Tag));
+        Assert.IsNotNull(portal.SaveDraft(one,0,Draft(),null));
+    }
+
+    [TestMethod] public void DraftMustBeDemoBoundedAndCandidateAuthorized()
+    {
+        Empty();var one=One();var bad=Draft();bad.Exam.Identity="012345678901";
+        Assert.ThrowsException<ArgumentException>(()=>portal.SaveDraft(one,0,bad,null));
+        var huge=Draft();huge.Exam.Residence=new string('x',70000);
+        Assert.ThrowsException<ArgumentException>(()=>portal.SaveDraft(one,0,huge,null));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>portal.SaveDraft(Staff(),0,Draft(),null));
+        accounts.Revoke(one);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>portal.SaveDraft(one,0,Draft(),null));
+    }
+
+    [TestMethod] public void CorrectionDraftRequiresCurrentRevisionAndBlocksOtherTabSupplement()
+    {
+        long v=Empty();var one=One();
+        portal.Submit(one,v,Form(id1,"0900000001"),Otp(id1,"0900000001"));
+        var ws=store.LoadOrCreate();ws.Workspace.ReviewNext(new ReviewDocuments(null,null));v=store.Save(ws.Workspace,ws.Version);
+        Assert.ThrowsException<InvalidOperationException>(()=>portal.SaveDraft(one,0,Draft(),null));
+        var d=portal.SaveDraft(one,1,Draft(),null);
+        Assert.ThrowsException<InvalidOperationException>(()=>portal.Supplement(one,v,"Bổ sung mẫu"));
+        Assert.AreEqual(d.Tag,portal.LoadDraft(one)!.Tag);
+        var corrected=portal.Submit(one,v,Form(id1,"0900000001"),Otp(id1,"0900000001"),d.Tag);
+        Assert.AreEqual(2,corrected.Applicant!.Revision);Assert.IsNull(portal.LoadDraft(one));
+    }
 }
