@@ -1,8 +1,26 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V4.3 UI
+# Hệ thống quản lý hồ sơ tuyển sinh — V4.5.1 RC1
 Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT, 10 thành viên. Sản phẩm mô phỏng độc lập, không phải cổng chính thức. Không nhập dữ liệu cá nhân thật. Mẫu phiếu, số điện thoại, điểm và diện ưu tiên đều giả lập.
 
 ## Chạy
-Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (130 phương thức kiểm thử hiện có; chưa chạy trong môi trường đóng gói).
+Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (134 phương thức kiểm thử, xem kết quả CI của PR hiện hành).
+
+## V4.5.1 RC1 — Khôi phục kết nối
+- Blazor/SignalR timeout hai phía 60 giây, keep-alive 15 giây, giữ circuit ngắt kết nối tối đa 5 phút (có giới hạn số circuit). Thử kết nối lại tối đa 20 lượt, cách nhau 3 giây chưa kể thời gian kết nối.
+- Thông báo tiếng Việt, nút thử lại; không tự reload hoặc nộp lại hồ sơ. Cảnh báo trước khi tải lại vì nháp chưa lưu có thể mất. Phiên xác thực 30 phút giữ nguyên.
+- Visual Studio: nếu gặp disconnect khi chạy debug, thử Ctrl+F5 và xem Output (ASP.NET Core Web Server/Debug) vào lúc xảy ra lỗi; không chia sẻ mã bí mật hoặc dữ liệu thật.
+- Xem [hướng dẫn chẩn đoán](Docs/V4_5_1_RECONNECT.md). Giữ nguyên Core, API, cơ sở dữ liệu và quyền.
+
+## V4.5 RC1 — Thí sinh không cần tài khoản
+- Tại `http://localhost:5217/` hoặc `/candidate`, mở đăng ký trực tiếp. Chọn điện thoại mẫu, nhận mã tra cứu bí mật riêng, lưu mã, tiếp tục phiếu 5 bước và OTP mô phỏng. Quay lại bằng mã tra cứu (không cần tên tài khoản, mật khẩu).
+- `/login` chỉ nhận tài khoản cán bộ và quản trị; bàn nghiệp vụ chuyển tới `/staff`. Phiên hồ sơ riêng hết hạn sau 30 phút; mã tra cứu tồn tại trong SQLite cho đến khi reset demo.
+- Thêm bảng `candidate_access` (hash SHA-256 của mã ngẫu nhiên 128 bit), không ghi mã rõ vào snapshot/log, không tạo mã cho dữ liệu cũ. Giữ kho SQLite v22, tắt bản cũ trước khi chạy; reset admin xóa cả mã tra cứu. Không mở Internet, không có SMS thật/cấp lại mã mất.
+- Xem [thiết kế và giới hạn](Docs/V4_5_ACCOUNTLESS.md). Chưa đủ điều kiện triển khai tuyển sinh thật.  
+
+## V4.4 RC1 — Dễ tiếp cận
+- Hướng dẫn theo vai trò ngay tại màn hình đăng nhập, có thể mở trong tab mới từ khu thí sinh/cán bộ mà không rời phiếu đang nhập.
+- Cán bộ có lối tắt theo công việc; tên mục chính dễ hiểu. Thí sinh biết việc cần làm với từng trạng thái, tránh nhầm "đã kiểm tra" với "trúng tuyển".
+- Giữ nguyên chức năng, event handler, phân quyền, API, SQLite và thuật toán. Không mở kết nối Internet.
+- Xem [lộ trình phát triển và tiêu chí nghiệm thu](Docs/ROADMAP.md). RC1 cần CI và kiểm tra tương tác trên desktop/mobile trước khi phát hành.
 
 ## V4.3 — Thiết kế lại giao diện
 Bản chỉ thay đổi UI trên V4.2 RC1; giữ nguyên Core, API, phân quyền, SQLite, OTP, OCR, các kiểm thử C#. Xem `Docs/UI_V4_3.md` và `Results/V4_3_browser.txt`. Chưa nghiệm thu .NET; dùng `NGHIEM_THU_RC1.cmd` để chạy gate tích hợp.
@@ -33,16 +51,14 @@ Giữ nguyên tài khoản, quyền và đường dẫn kho SQLite `v22` của V
 Xem `Docs/PORTAL_V2_3.md`. Kiểm tra tĩnh/SQL và mẫu bố cục Chromium đã chạy; 92 MSTest mới/cũ chưa chạy do thiếu .NET SDK.
 
 ## V2.2 — Đăng nhập và phân quyền (nền tảng được giữ nguyên)
-Mở http://localhost:5217 (tự chuyển sang /login). Bốn tài khoản chỉ phục vụ demo:
+Mở http://localhost:5217 để vào cổng thí sinh (không tài khoản). Cán bộ/quản trị mở http://localhost:5217/login. Hai tài khoản chỉ phục vụ demo:
 
 | Tài khoản | Mật khẩu demo | Vai trò |
 |---|---|---|
-| thisinh01 | ThiSinh01!Demo | Thí sinh, mã HS-TS01, điện thoại 0900000001 |
-| thisinh02 | ThiSinh02!Demo | Thí sinh, mã HS-TS02, điện thoại 0900000002 |
 | canbo | CanBo!Demo22 | Cán bộ tuyển sinh |
 | admin | QuanTri!Demo22 | Quản trị viên |
 
-Thí sinh đăng nhập, nộp phiếu 2026 với OTP mẫu, tải chứng từ, xem tiến độ/lịch sử riêng, sửa phiếu khi cần bổ sung và nộp lại. Cán bộ sử dụng 9 mục nghiệp vụ cũ để thẩm định FIFO/OCR, quản lý hồ sơ, xếp hạng và thống kê. Quản trị viên có thêm xuất toàn bộ JSON và đặt lại kho (xác nhận trước khi xóa). Không sửa phiếu đã gán tài khoản thí sinh từ cổng cán bộ. Cán bộ có thể tiếp nhận hồ sơ mẫu ngoài hai mã dành riêng.
+Thí sinh mở trang web và dùng mã tra cứu bí mật để quay lại hồ sơ, nộp phiếu 2026 với OTP mẫu, tải chứng từ, xem tiến độ/lịch sử riêng, sửa phiếu khi cần bổ sung và nộp lại. Cán bộ sử dụng 9 mục nghiệp vụ cũ để thẩm định FIFO/OCR, quản lý hồ sơ, xếp hạng và thống kê. Quản trị viên có thêm xuất toàn bộ JSON và đặt lại kho (xác nhận trước khi xóa). Không sửa phiếu do thí sinh nộp từ cổng cán bộ. Cán bộ có thể tiếp nhận hồ sơ mẫu ngoài miền mã WEB- và hai mã lịch sử dành riêng.
 
 **Kho V2.2 là kho SQLite riêng:** `%LOCALAPPDATA%/TuyenSinhBTL/v22/admissions.sqlite3`. Khi chạy lần đầu tạo 36 hồ sơ demo; kho V2.1 không tự di trú, không ghi đè. Chọn `admin` → Bắt đầu phiên trống nếu muốn demo hai thí sinh mà không có hàng đợi mẫu trước. Thoát đăng nhập để đổi tài khoản; dùng các profile/trình duyệt khác nhau nếu demo đồng thời. Nạp lại dữ liệu sau khi tài khoản khác cập nhật.
 

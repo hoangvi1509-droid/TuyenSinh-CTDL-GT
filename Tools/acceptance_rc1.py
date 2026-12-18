@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[1]
 STAMP=datetime.datetime.now().strftime('%Y%m%d_%H%M%S_%f')
 OUT=ROOT/'Results'/('RC1_'+STAMP)
-EXPECTED=130
+EXPECTED=134
 
 def main():
     OUT.mkdir(parents=True,exist_ok=False)
@@ -65,6 +65,8 @@ def main():
                         time.sleep(.5)
                     else:raise RuntimeError('Web server not ready within timeout')
                     run('http',[sys.executable,str(ROOT/'Tools/check_http_v22.py'),base],timeout=180,env=env)
+                    if env.get('TUYENSINH_BROWSER_RECONNECT')=='1':
+                        run('reconnect_browser',[sys.executable,str(ROOT/'Tools/check_reconnect_browser.py'),base],timeout=180,env=env)
                     if proc.poll() is not None or not db.is_file():raise RuntimeError('Isolated SQLite database missing or server stopped')
                     record('isolated SQLite','PASS','test database exists; normal v22 path unused by runner')
                 finally:
@@ -72,7 +74,7 @@ def main():
                         proc.terminate()
                         try:proc.wait(timeout=15)
                         except subprocess.TimeoutExpired:proc.kill();proc.wait()
-        record('AUTOMATED GATE','PASS','Build + MSTest + HTTP/SSR; manual Blazor and OCR checklist still required')
+        record('AUTOMATED GATE','PASS','Build + MSTest + HTTP/SSR; reconnect browser when enabled; broader manual Blazor and OCR checklist still required')
         return 0
     except Exception as exc:
         record('AUTOMATED GATE','NOT PASSED',str(exc));return 1
