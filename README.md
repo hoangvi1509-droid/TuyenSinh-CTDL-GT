@@ -1,8 +1,14 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V4.3 UI
+# Hệ thống quản lý hồ sơ tuyển sinh — V4.4 RC1
 Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT, 10 thành viên. Sản phẩm mô phỏng độc lập, không phải cổng chính thức. Không nhập dữ liệu cá nhân thật. Mẫu phiếu, số điện thoại, điểm và diện ưu tiên đều giả lập.
 
 ## Chạy
 Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (130 phương thức kiểm thử hiện có; chưa chạy trong môi trường đóng gói).
+
+## V4.4 RC1 — Dễ tiếp cận
+- Hướng dẫn theo vai trò ngay tại màn hình đăng nhập, có thể mở trong tab mới từ khu thí sinh/cán bộ mà không rời phiếu đang nhập.
+- Cán bộ có lối tắt theo công việc; tên mục chính dễ hiểu. Thí sinh biết việc cần làm với từng trạng thái, tránh nhầm "đã kiểm tra" với "trúng tuyển".
+- Giữ nguyên chức năng, event handler, phân quyền, API, SQLite và thuật toán. Không mở kết nối Internet.
+- Xem [lộ trình phát triển và tiêu chí nghiệm thu](Docs/ROADMAP.md). RC1 cần CI và kiểm tra tương tác trên desktop/mobile trước khi phát hành.
 
 ## V4.3 — Thiết kế lại giao diện
 Bản chỉ thay đổi UI trên V4.2 RC1; giữ nguyên Core, API, phân quyền, SQLite, OTP, OCR, các kiểm thử C#. Xem `Docs/UI_V4_3.md` và `Results/V4_3_browser.txt`. Chưa nghiệm thu .NET; dùng `NGHIEM_THU_RC1.cmd` để chạy gate tích hợp.
