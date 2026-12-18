@@ -1,8 +1,11 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V4.7 RC1 (giao diện V5 của nhóm)
+# Hệ thống quản lý hồ sơ tuyển sinh — V4.8 RC1 (giao diện V5 của nhóm)
 Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT, 10 thành viên. Sản phẩm mô phỏng độc lập, không phải cổng chính thức. Không nhập dữ liệu cá nhân thật. Mẫu phiếu, số điện thoại, điểm và diện ưu tiên đều giả lập.
 
 ## Chạy
-Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (152 phương thức kiểm thử, xem kết quả CI của PR hiện hành).
+Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (162 phương thức kiểm thử, xem kết quả CI của PR hiện hành).
+
+## V4.8 RC1 — Phối hợp thẩm định nhiều cán bộ
+Nhận hồ sơ đầu FIFO, giữ tối đa 5 phút mỗi lần (gia hạn thủ công), nhả để chuyển giao, ghi kết quả và nhật ký phân công nguyên tử trong SQLite. Xem [hướng dẫn V4.8](Docs/V4_8_STAFF_WORKFLOW.md). Cần CI xanh và review trước khi merge.
 
 ## V4.7 RC1 — Checklist và hướng dẫn sửa phiếu
 - Kiểm tra nhiều trường cùng lúc, nhóm theo bốn bước nhập phiếu, chỉ rõ trường và cách sửa; nút Sửa/Xem chuyển bước, đưa tiêu điểm về ô tương ứng nếu có.
@@ -70,6 +73,7 @@ Mở http://localhost:5217 để vào cổng thí sinh (không tài khoản). C�
 | Tài khoản | Mật khẩu demo | Vai trò |
 |---|---|---|
 | canbo | CanBo!Demo22 | Cán bộ tuyển sinh |
+| canbo2 | CanBo2!Demo22 | Cán bộ tuyển sinh thứ hai (mẫu) |
 | admin | QuanTri!Demo22 | Quản trị viên |
 
 Thí sinh mở trang web và dùng mã tra cứu bí mật để quay lại hồ sơ, nộp phiếu 2026 với OTP mẫu, tải chứng từ, xem tiến độ/lịch sử riêng, sửa phiếu khi cần bổ sung và nộp lại. Cán bộ sử dụng 9 mục nghiệp vụ cũ để thẩm định FIFO/OCR, quản lý hồ sơ, xếp hạng và thống kê. Quản trị viên có thêm xuất toàn bộ JSON và đặt lại kho (xác nhận trước khi xóa). Không sửa phiếu do thí sinh nộp từ cổng cán bộ. Cán bộ có thể tiếp nhận hồ sơ mẫu ngoài miền mã WEB- và hai mã lịch sử dành riêng.

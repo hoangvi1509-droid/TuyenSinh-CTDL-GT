@@ -30,6 +30,7 @@ public sealed class DemoAccounts
     {
         this.clock = clock;
         Add("canbo", AdmissionRoles.Staff, "CanBo!Demo22");
+        Add("canbo2", AdmissionRoles.Staff, "CanBo2!Demo22");
         Add("admin", AdmissionRoles.Admin, "QuanTri!Demo22");
     }
     private static byte[] Derive(string password, byte[] salt) => Rfc2898DeriveBytes.Pbkdf2(password, salt, 210_000, HashAlgorithmName.SHA256, 32);

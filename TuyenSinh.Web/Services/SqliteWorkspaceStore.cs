@@ -20,8 +20,10 @@ public sealed partial class SqliteWorkspaceStore
     public const int MaxDocuments = 200;
     public static readonly string[] Kinds = ["Bìa học bạ", "Học bạ lớp 10", "Học bạ lớp 11", "Học bạ lớp 12", "Chứng nhận gia đình liệt sĩ", "Danh sách thân nhân", "Bằng Tổ quốc ghi công", "IELTS", "Chứng từ khác"];
     private readonly string connectionString;
-    public SqliteWorkspaceStore(string path)
+    private readonly TimeProvider reviewClock;
+    public SqliteWorkspaceStore(string path, TimeProvider? reviewClock=null)
     {
+        this.reviewClock=reviewClock??TimeProvider.System;
         var full = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         connectionString = new SqliteConnectionStringBuilder { DataSource=full, ForeignKeys=true, DefaultTimeout=5 }.ToString();
@@ -53,6 +55,14 @@ public sealed partial class SqliteWorkspaceStore
             payload TEXT NOT NULL CHECK(length(CAST(payload AS BLOB))<=65536)
         );
         CREATE INDEX IF NOT EXISTS idx_candidate_drafts_expiry ON candidate_drafts(expires_utc);
+        CREATE TABLE IF NOT EXISTS review_hold (
+            id INTEGER PRIMARY KEY CHECK(id=1), applicant_id TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>=1),
+            officer TEXT NOT NULL, session_id TEXT NOT NULL, token TEXT NOT NULL CHECK(length(token)=64), until_utc INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS review_activity (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, applicant_id TEXT NOT NULL, revision INTEGER NOT NULL,
+            officer TEXT NOT NULL, action TEXT NOT NULL, utc INTEGER NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS documents (
             id INTEGER PRIMARY KEY AUTOINCREMENT, applicant_id TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>=1),
             kind TEXT NOT NULL, filename TEXT NOT NULL, mime TEXT NOT NULL, uploaded_utc TEXT NOT NULL,
@@ -134,7 +144,8 @@ public sealed partial class SqliteWorkspaceStore
         using var c=Open();using var t=c.BeginTransaction();
         _=RequireVersion(c,t,expectedVersion);
         if(own is not null){RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);CheckDraftTag(c,t,own.ApplicantId,draftTag);EraseDraft(c,t,own.ApplicantId);}
-        if(reset){using var erase=Command(c,t,"DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
+        if(reset){using var erase=Command(c,t,"DELETE FROM review_hold; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
+        else ProtectHeldHead(c,t,workspace);
         using var cmd=Command(c,t,"UPDATE workspace SET version=version+1,snapshot=$s WHERE id=1 AND version=$v",("$s",snapshot),("$v",expectedVersion));
         if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("Xung đột phiên bản dữ liệu.");
         t.Commit();return checked(expectedVersion+1);

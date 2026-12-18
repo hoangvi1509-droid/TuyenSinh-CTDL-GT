@@ -54,6 +54,7 @@ if(!string.IsNullOrWhiteSpace(acceptancePath))
 }
 builder.Services.AddSingleton(new SqliteWorkspaceStore(storePath));
 builder.Services.AddSingleton<CandidateWorkspace>();
+builder.Services.AddSingleton<StaffReviewWorkflow>();
 var app = builder.Build();
 app.Use(async (context,next) => {
     var ip=context.Connection.RemoteIpAddress;
