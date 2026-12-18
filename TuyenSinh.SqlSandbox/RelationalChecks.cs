@@ -15,7 +15,7 @@ internal static class RelationalChecks
         throw new InvalidOperationException("Đối chiếu lỗi: ràng buộc SQL không từ chối ghi sai.");
     }
 
-    public static async Task RunAsync(Func<SandboxContext> open)
+    public static async Task RunAsync(Func<SandboxContext> open,SourceBundle source)
     {
         string period=FixtureImporter.PeriodCode;
         await using(var db=open())
@@ -73,7 +73,26 @@ internal static class RelationalChecks
             Require((await db.Periods.SingleAsync(x=>x.Code=="CONCURRENCY-DEMO")).NextSequence==2,"giữ bản ghi đã commit");
         Console.WriteLine("PASS hai context đồng thời: từ chối stale rowversion");
         await using(var db=open())
-            await FixtureImporter.ReconcileAsync(db,FixtureImporter.CreateFixture(),true);
+            {
+            await FixtureImporter.ReconcileAsync(db,source.Workspace,true);
+            await SqliteArchive.ReconcileAsync(db,source);
+            var repo=new SqlAdmissionRepository(db,period);
+            var rows=await repo.ListAsync(0,100);
+            var expected=source.Workspace.All().OrderBy(x=>x.Id,StringComparer.Ordinal).ToList();
+            Require(rows.Count==expected.Count && rows.Select(x=>x.Code).SequenceEqual(expected.Select(x=>x.Id)),"repository list");
+            var page=await repo.ListAsync(0,5);Require(page.Count==5 && page.Select(x=>x.Code).SequenceEqual(rows.Take(5).Select(x=>x.Code)),"repository paging");
+            foreach(var app in expected)
+            {
+                var row=await repo.FindAsync(app.Id);Require(row is not null && row.Revision==app.Revision && row.Name==app.Name && row.State==app.Status.ToString() && row.HasRankingScores==app.HasRankingScores,"repository find");
+            }
+            var queue=await repo.PendingAsync();Require(queue.Select(x=>x.Code).SequenceEqual(source.Workspace.Pending()),"repository FIFO");
+            var doc=source.Documents[0];var copied=await repo.GetDocumentAsync(doc.Code,doc.Id);
+            Require(copied is not null && copied.Content.SequenceEqual(doc.Content) && copied.Sha256==SqliteArchive.Sha(doc.Content),"repository BLOB");
+            Require(await repo.GetDocumentAsync("OTHER",doc.Id) is null,"repository cross-app deny");
+            var other=new SqlAdmissionRepository(db,"OTHER-PERIOD");
+            Require((await other.ListAsync(0,5)).Count==0 && (await other.PendingAsync()).Count==0 && await other.FindAsync(expected[0].Id) is null && await other.GetDocumentAsync(doc.Code,doc.Id) is null,"repository cross-period isolation");
+            Console.WriteLine("PASS repository: pagination, find, FIFO, document bytes and period/app scope");
+        }
         Console.WriteLine("PASS không thay dữ liệu nhập sau kiểm thử lỗi");
     }
 }

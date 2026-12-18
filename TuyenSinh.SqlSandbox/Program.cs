@@ -23,22 +23,38 @@ try
     await SandboxConnection.WaitAsync(settings.Master);
     var options=new DbContextOptionsBuilder<SandboxContext>().UseSqlServer(settings.Target).Options;
     Func<SandboxContext> open=()=>new(options);
+    using var fixture=SqliteFixture.Create();
+    var source=fixture.Read();
+    Console.WriteLine($"PASS SQLite read-only fixture: v{source.Version}; {source.Access.Count} access metadata, {source.Drafts.Count} draft, {source.Documents.Count} documents, {source.Ocr.Count} OCR, {source.Activity.Count} activity");
     await using(var db=open())
     {
         await db.Database.MigrateAsync();
         Console.WriteLine("PASS SQL Server migration UP: "+settings.Database);
-        var result=await FixtureImporter.ImportAsync(db);
+        if(args[0]=="--verify")
+        {
+            try {await FixtureImporter.ImportAsync(db,source,true);throw new InvalidOperationException("Đối chiếu lỗi: thiếu lỗi giả lập.");}
+            catch(FixtureImporter.InjectedFailure) { }
+            db.ChangeTracker.Clear();
+            if(await db.Applications.AnyAsync() || await db.Batches.AnyAsync() || await db.SqliteManifests.AnyAsync() ||
+               await db.ImportedDocuments.AnyAsync() || await db.ImportedDrafts.AnyAsync() || await db.ImportedSnapshots.AnyAsync() ||
+               await db.ImportedAccessRows.AnyAsync() || await db.ImportedOcrRows.AnyAsync() || await db.ImportedActivities.AnyAsync() ||
+               await db.Periods.AnyAsync() || await db.Subjects.AnyAsync() || await db.Versions.AnyAsync() || await db.Years.AnyAsync() ||
+               await db.Scores.AnyAsync() || await db.Queue.AnyAsync() || await db.Reviews.AnyAsync() || await db.Checks.AnyAsync() || await db.Audit.AnyAsync())
+                throw new InvalidOperationException("Đối chiếu lỗi: import rollback không nguyên tử.");
+            Console.WriteLine("PASS injected fault after BLOB/archive: entire import rolled back (18 tables)");
+        }
+        var result=await FixtureImporter.ImportAsync(db,source);
         Console.WriteLine($"PASS import: {result.Applications} hồ sơ, {result.Queue} FIFO, {result.Scores} ô điểm (gồm NULL), {result.Reviews} review, {result.Audit} audit, thiếu snapshot lịch sử={result.MissingReviewSnapshots}");
     }
     await using(var db=open())
     {
-        var replay=await FixtureImporter.ImportAsync(db);
+        var replay=await FixtureImporter.ImportAsync(db,fixture.Read());
         if(!replay.Replayed || replay.MissingReviewSnapshots==0)throw new InvalidOperationException("Replay/legacy fixture chưa đạt.");
-        Console.WriteLine("PASS replay idempotent và đối chiếu từng dòng");
+        Console.WriteLine("PASS replay idempotent; full source archive, BLOB SHA256, OCR and journal matched");
     }
     if(args[0]=="--verify")
     {
-        await RelationalChecks.RunAsync(open);
+        await RelationalChecks.RunAsync(open,source);
         // Chỉ DB được tạo ngẫu nhiên trong tiến trình này; không cho chọn DB bên ngoài.
         await using(var db=open())
         {
@@ -47,10 +63,12 @@ try
             if(applied.Any())throw new InvalidOperationException("Migration DOWN chưa sạch.");
             await db.Database.MigrateAsync();
             if(await db.Applications.AnyAsync())throw new InvalidOperationException("Migration UP lại không trống.");
-            await FixtureImporter.ImportAsync(db);
+            await FixtureImporter.ImportAsync(db,fixture.Read());
             Console.WriteLine("PASS migration DOWN/UP lại và import lại trên sandbox");
         }
     }
+    fixture.AssertUnchanged();
+    Console.WriteLine("PASS SQLite source file SHA-256 unchanged; no live store opened");
     Console.WriteLine("SQL SANDBOX PASS; bản web V4.8 và kho SQLite không thay đổi.");
     return 0;
 }

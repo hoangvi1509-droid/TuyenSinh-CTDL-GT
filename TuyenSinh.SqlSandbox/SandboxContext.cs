@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace TuyenSinh.SqlSandbox;
 
 /// <summary>Mô hình quan hệ cho lát cắt đầu tiên. Không đăng ký vào TuyenSinh.Web.</summary>
-public sealed class SandboxContext(DbContextOptions<SandboxContext> options) : DbContext(options)
+public sealed partial class SandboxContext(DbContextOptions<SandboxContext> options) : DbContext(options)
 {
     public DbSet<AdmissionPeriod> Periods => Set<AdmissionPeriod>();
     public DbSet<Application> Applications => Set<Application>();
@@ -19,6 +19,7 @@ public sealed class SandboxContext(DbContextOptions<SandboxContext> options) : D
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        ConfigureSqliteImport(b);
         b.Entity<AdmissionPeriod>(e =>
         {
             e.ToTable("AdmissionPeriods"); e.HasKey(x => x.Code);

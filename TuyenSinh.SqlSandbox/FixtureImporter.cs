@@ -9,7 +9,7 @@ namespace TuyenSinh.SqlSandbox;
 
 public sealed record ImportResult(int Applications,int Queue,int Scores,int Reviews,int Audit,int MissingReviewSnapshots,bool Replayed);
 
-/// <summary>Chỉ nhận fixture sinh trong tiến trình này. Không đọc SQLite thường, file JSON ngoài hoặc dữ liệu thật.</summary>
+/// <summary>Chỉ nhập bundle đọc từ SQLite fixture riêng sinh trong tiến trình này.</summary>
 public static class FixtureImporter
 {
     public const string PeriodCode = "IMPORT-DEMO";
@@ -46,9 +46,10 @@ public static class FixtureImporter
 
     private static string Digest(AdmissionWorkspace ws)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ws.SnapshotJson())));
 
-    public static async Task<ImportResult> ImportAsync(SandboxContext db)
+    internal sealed class InjectedFailure : Exception { }
+    internal static async Task<ImportResult> ImportAsync(SandboxContext db,SourceBundle source,bool failBeforeCommit=false)
     {
-        var ws=CreateFixture();
+        var ws=source.Workspace;
         var apps=ws.All();var queue=ws.Pending();var reviews=ws.ReviewHistory();var audit=ws.Logs();
         var hash=Digest(ws);
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
@@ -56,7 +57,7 @@ public static class FixtureImporter
         if(old is not null)
         {
             if(old.SourceSha256!=hash)throw new InvalidOperationException("Digest khác batch đã nhập; không ghi đè.");
-            var replay=await ReconcileAsync(db,ws,true);await tx.CommitAsync();return replay;
+            var replay=await ReconcileAsync(db,ws,true);await SqliteArchive.ReconcileAsync(db,source);await tx.CommitAsync();return replay;
         }
         if(await db.Periods.AnyAsync(p=>p.Code==PeriodCode))throw new InvalidOperationException("Đợt demo tồn tại nhưng không có batch hợp lệ.");
         db.Periods.Add(new(){Code=PeriodCode,Name="Đợt dữ liệu tổng hợp",NextSequence=queue.Length+1L});
@@ -100,7 +101,10 @@ public static class FixtureImporter
         var count=apps.Count(x=>x.Registration?.Form2026 is not null)*3*4*Exam2026.Subjects.Length;
         db.Batches.Add(new(){PeriodCode=PeriodCode,SourceSha256=hash,ApplicationCount=apps.Count,QueueCount=queue.Length,ScoreCount=count,ReviewCount=reviews.Count,AuditCount=audit.Count});
         await db.SaveChangesAsync();
-        var result=await ReconcileAsync(db,ws,false);await tx.CommitAsync();return result;
+        var result=await ReconcileAsync(db,ws,false);
+        await SqliteArchive.InsertAsync(db,source);
+        if(failBeforeCommit)throw new InjectedFailure();
+        await tx.CommitAsync();return result;
     }
 
     private static (string Term,decimal?[] Values)[] Terms(SchoolYear y)=>

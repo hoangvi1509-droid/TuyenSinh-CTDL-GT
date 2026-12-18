@@ -1,5 +1,7 @@
 # V5.1 RC1 — SQL Server relational sandbox
 
+> Đây là tài liệu baseline RC1. Với code mới, quy trình chạy nâng lên [V5.1 RC2](V5_1_RC2_SQLITE_IMPORT.md), tự sinh và đọc SQLite fixture riêng.
+
 ## Quyết định và phạm vi
 Trưởng nhóm chọn SQL Server + Entity Framework Core. RC1 triển khai lát cắt **độc lập** dùng .NET 8 và provider Microsoft.EntityFrameworkCore.SqlServer 8.0.22 (cùng nhánh phiên bản với ứng dụng); SQL Server 2022 Developer container cho CI, không chốt edition production. Tham khảo [provider EF](https://learn.microsoft.com/en-us/ef/core/providers/sql-server/) và [SQL Server container](https://learn.microsoft.com/en-us/sql/linux/install-upgrade/quickstart-install-docker).
 
