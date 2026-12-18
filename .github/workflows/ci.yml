@@ -38,8 +38,10 @@ jobs:
           if ! command -v google-chrome; then python -m playwright install --with-deps chromium; fi
       - name: Validate acceptance scripts
         run: python -m py_compile Tools/acceptance_rc1.py Tools/check_http_v22.py Tools/check_reconnect_browser.py
-      - name: Validate reconnect JavaScript syntax
-        run: node --check TuyenSinh.Web/wwwroot/reconnect-v451.js
+      - name: Validate interaction JavaScript syntax
+        run: |
+          node --check TuyenSinh.Web/wwwroot/reconnect-v451.js
+          node --check TuyenSinh.Web/wwwroot/checklist-v47.js
       - name: Run acceptance gate
         env:
           TUYENSINH_BROWSER_RECONNECT: '1'

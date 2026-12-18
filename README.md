@@ -1,8 +1,15 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V4.6 RC1 (giao diện V5 của nhóm)
+# Hệ thống quản lý hồ sơ tuyển sinh — V4.7 RC1 (giao diện V5 của nhóm)
 Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT, 10 thành viên. Sản phẩm mô phỏng độc lập, không phải cổng chính thức. Không nhập dữ liệu cá nhân thật. Mẫu phiếu, số điện thoại, điểm và diện ưu tiên đều giả lập.
 
 ## Chạy
-Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (141 phương thức kiểm thử, xem kết quả CI của PR hiện hành).
+Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (152 phương thức kiểm thử, xem kết quả CI của PR hiện hành).
+
+## V4.7 RC1 — Checklist và hướng dẫn sửa phiếu
+- Kiểm tra nhiều trường cùng lúc, nhóm theo bốn bước nhập phiếu, chỉ rõ trường và cách sửa; nút Sửa/Xem chuyển bước, đưa tiêu điểm về ô tương ứng nếu có.
+- Phân biệt lỗi phải sửa trước bước OTP và lưu ý được bổ sung sau (ví dụ lớp 12 mới có HK I). Chưa kết luận đủ điều kiện hay trúng tuyển. Kiểm tra nghiệp vụ Core và OTP vẫn có hiệu lực.
+- Danh sách chứng từ gợi ý theo ưu tiên, chứng chỉ, tình trạng học bạ; dùng chung quy tắc với kho chứng từ sau khi nộp.
+- Giữ giao diện V5, các tệp CSS/logo, API, SQLite và thuật toán. Chỉ chỉnh BMI xem trước để không làm lỗi phiên khi nhập số quá lớn hoặc quá nhỏ.
+- Xem [phạm vi, kiểm thử và đề xuất phiên bản tiếp theo](Docs/V4_7_CHECKLIST.md).
 
 ## V4.6 RC1 — Lưu nháp và khôi phục hồ sơ
 - Giữ giao diện V5 của nhóm (logo, màu sắc, sáng/tối); tích hợp cơ chế kết nối lại V4.5.1.
