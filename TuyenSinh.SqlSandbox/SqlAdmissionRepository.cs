@@ -10,19 +10,25 @@ public sealed record DocumentSummary(long Id,string Code,int OriginalRevision,st
 /// This is NOT an authorization service and must not be injected into Web before policy integration.</summary>
 public sealed class SqlAdmissionRepository(SandboxContext db,string periodCode)
 {
-    private IQueryable<ApplicantSummary> Submitted =>
-        from app in db.Applications.AsNoTracking()
-        join rev in db.Versions.AsNoTracking()
-            on new { app.PeriodCode,app.Code,Revision=app.CurrentRevision }
-            equals new { rev.PeriodCode,rev.Code,Revision=(int?)rev.Revision }
-        where app.PeriodCode==periodCode
-        select new ApplicantSummary(app.Code,rev.Revision,rev.Name,app.State,rev.HasRankingScores);
+    public Task<ApplicantSummary?> FindAsync(string code)=>
+        (from app in db.Applications.AsNoTracking()
+         join rev in db.Versions.AsNoTracking()
+             on new { app.PeriodCode,app.Code,Revision=app.CurrentRevision }
+             equals new { rev.PeriodCode,rev.Code,Revision=(int?)rev.Revision }
+         where app.PeriodCode==periodCode && app.Code==code
+         select new ApplicantSummary(app.Code,rev.Revision,rev.Name,app.State,rev.HasRankingScores)).SingleOrDefaultAsync();
 
-    public Task<ApplicantSummary?> FindAsync(string code)=>Submitted.SingleOrDefaultAsync(x=>x.Code==code);
     public Task<List<ApplicantSummary>> ListAsync(int skip,int take)
     {
         if(skip<0 || take is <1 or >100)throw new ArgumentOutOfRangeException(nameof(take));
-        return Submitted.OrderBy(x=>x.Code).Skip(skip).Take(take).ToListAsync();
+        var query=from app in db.Applications.AsNoTracking()
+                  join rev in db.Versions.AsNoTracking()
+                    on new { app.PeriodCode,app.Code,Revision=app.CurrentRevision }
+                    equals new { rev.PeriodCode,rev.Code,Revision=(int?)rev.Revision }
+                  where app.PeriodCode==periodCode
+                  orderby app.Code
+                  select new {app.Code,rev.Revision,rev.Name,app.State,rev.HasRankingScores};
+        return query.Skip(skip).Take(take).Select(x=>new ApplicantSummary(x.Code,x.Revision,x.Name,x.State,x.HasRankingScores)).ToListAsync();
     }
     public Task<List<QueueSummary>> PendingAsync()=>db.Queue.AsNoTracking()
         .Where(x=>x.PeriodCode==periodCode && x.Active).OrderBy(x=>x.Sequence)
