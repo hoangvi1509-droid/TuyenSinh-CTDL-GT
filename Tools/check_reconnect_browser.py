@@ -26,6 +26,7 @@ with sync_playwright() as p:
         expect(page.get_by_text("Phiếu đăng ký · Bước 1/5",exact=True)).to_be_visible(timeout=15000)
         page.get_by_role("button",name="Điền mẫu",exact=True).click()
         name=page.get_by_label("Họ tên mẫu",exact=True)
+        expect(name).to_have_value(re.compile(r"^Thí sinh giả lập WEB-"))
         name.fill("Thí sinh thử kết nối")
         name.press("Tab")
         expect(name).to_have_value("Thí sinh thử kết nối")
