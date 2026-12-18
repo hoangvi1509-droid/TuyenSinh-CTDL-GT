@@ -33,14 +33,22 @@ def redirect(result,target):
 def login(username,password,destination):
     o=client();d=token(o,'/login');d.update(username=username,password=password);redirect(call(o,'/login',d),destination);return o
 anon=client();redirect(call(anon,'/'),'/login');redirect(call(anon,'/candidate'),'/login')
+status,_,body=call(anon,'/huong-dan.html')
+assert status==200 and 'Hướng dẫn sử dụng' in body and 'Không nhập thông tin cá nhân thật' in body
+assert 'HS-TS01' not in body and 'HS-TS02' not in body
+assert call(anon,'/theme-v44.css')[0]==200
+status,_,body=call(anon,'/login')
+assert status==200 and '/huong-dan.html' in body
 assert call(anon,'/login',{'username':'admin','password':'QuanTri!Demo22'})[0]==400
 for username,password in [('thisinh01','ThiSinh01!Demo'),('thisinh02','ThiSinh02!Demo')]:
     o=login(username,password,'/candidate');status,_,body=call(o,'/candidate');assert status==200 and 'Hồ sơ dự tuyển của tôi' in body
+    assert 'Việc cần làm' in body and '/huong-dan.html#thi-sinh' in body
     own='HS-TS01' if username=='thisinh01' else 'HS-TS02';other='HS-TS02' if own=='HS-TS01' else 'HS-TS01';assert own in body and other not in body
     redirect(call(o,'/'),'/denied');assert call(o,'/logout',{})[0]==400
     d=token(o,'/logout');redirect(call(o,'/logout',d),'/login');redirect(call(o,'/candidate'),'/login')
 for username,password,is_admin in [('canbo','CanBo!Demo22',False),('admin','QuanTri!Demo22',True)]:
     o=login(username,password,'/');status,_,body=call(o,'/');assert status==200 and 'Quản lý hồ sơ tuyển sinh' in body
+    assert 'Bạn muốn làm gì hôm nay?' in body and '/huong-dan.html' in body
     assert ('Bắt đầu phiên trống' in body)==is_admin;assert ('Xuất JSON phiên làm việc' in body)==is_admin
     redirect(call(o,'/candidate'),'/denied');d=token(o,'/logout');redirect(call(o,'/logout',d),'/login')
-print('HTTP/SSR: anonymous denial, CSRF, two candidate accounts, role routes, admin controls, logout: PASS')
+print('HTTP/SSR: anonymous denial, CSRF, two candidate accounts, role routes, admin controls, logout, V4.4 guide and shortcuts: PASS')
