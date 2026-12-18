@@ -59,7 +59,7 @@ with sync_playwright() as p:
         expect(page.get_by_text(re.compile(r"Đã lưu nháp lúc"))).to_be_visible(timeout=10000)
         page.reload()
         expect(page.get_by_text("Phiếu đăng ký · Bước 2/5",exact=True)).to_be_visible(timeout=15000)
-        expect(page.get_by_text("Đã khôi phục phiếu nháp từ SQLite.",exact=True)).to_be_visible()
+        expect(page.locator(".notice").filter(has_text="Đã khôi phục phiếu nháp từ SQLite.")).to_be_visible()
         page.wait_for_timeout(1400)
         page.get_by_role("button",name="Quay lại",exact=True).click()
         expect(page.get_by_text("Phiếu đăng ký · Bước 1/5",exact=True)).to_be_visible(timeout=15000)
