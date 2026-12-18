@@ -32,9 +32,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install browser test dependency
+        run: |
+          python -m pip install playwright==1.57.0
+          if ! command -v google-chrome; then python -m playwright install --with-deps chromium; fi
       - name: Validate acceptance scripts
-        run: python -m py_compile Tools/acceptance_rc1.py Tools/check_http_v22.py
+        run: python -m py_compile Tools/acceptance_rc1.py Tools/check_http_v22.py Tools/check_reconnect_browser.py
+      - name: Validate reconnect JavaScript syntax
+        run: node --check TuyenSinh.Web/wwwroot/reconnect-v451.js
       - name: Run acceptance gate
+        env:
+          TUYENSINH_BROWSER_RECONNECT: '1'
         run: python Tools/acceptance_rc1.py
       - name: Preserve evidence
         if: always()

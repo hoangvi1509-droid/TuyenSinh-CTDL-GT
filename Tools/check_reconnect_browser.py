@@ -1,0 +1,76 @@
+"""Real local Blazor browser smoke. Uses only synthetic data; never submit admission records.
+Run on isolated acceptance server after HTTP/SSR gate. Playwright >=1.48.
+"""
+import re, sys, shutil
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright, expect
+
+base=sys.argv[1].rstrip("/")
+url=urlparse(base)
+assert url.scheme=="http" and url.hostname=="127.0.0.1" and url.port and not url.path
+with sync_playwright() as p:
+    browser=p.chromium.launch(channel="chrome" if shutil.which("google-chrome") else None)
+    try:
+        page=browser.new_page(viewport={"width":390,"height":844})
+        sockets=[]
+        def route(ws):
+            server=ws.connect_to_server()
+            sockets.append((ws,server))
+        page.route_web_socket(re.compile(r"/_blazor(?:\?|$)"),route)
+        page.goto(base+"/")
+        page.locator(".theme-toggle").click()
+        expect(page.locator("html")).to_have_attribute("data-theme","dark")
+        page.get_by_role("button",name="Bắt đầu đăng ký",exact=True).click()
+        page.get_by_role("link",name="Tiếp tục nhập phiếu").click()
+        expect(page.get_by_role("heading",name="Hồ sơ dự tuyển của tôi")).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("data-theme","dark")
+        page.locator(".theme-toggle").click()
+        expect(page.locator("html")).to_have_attribute("data-theme","light")
+        page.wait_for_timeout(1400)
+        page.get_by_role("button",name="Bắt đầu đăng ký",exact=True).click()
+        expect(page.get_by_text("Phiếu đăng ký · Bước 1/5",exact=True)).to_be_visible(timeout=15000)
+        page.get_by_role("button",name="Điền mẫu",exact=True).click()
+        name=page.get_by_label("Họ tên mẫu",exact=True)
+        expect(name).to_have_value(re.compile(r"^Thí sinh giả lập WEB-"))
+        name.fill("Thí sinh thử kết nối")
+        name.press("Tab")
+        expect(name).to_have_value("Thí sinh thử kết nối")
+        assert sockets,"No WebSocket connected to Blazor"
+        page.evaluate("""() => {
+            const modal=document.getElementById("components-reconnect-modal");
+            window.__reconnectTrace=[];
+            new MutationObserver(()=>window.__reconnectTrace.push({
+                cls:modal.className, visible:getComputedStyle(modal).display!=="none"
+            })).observe(modal,{attributes:true,attributeFilter:["class"]});
+        }""")
+        previous=len(sockets)
+        client,server=sockets[-1]
+        # Force one real transport disconnect. The next socket is allowed through unchanged.
+        client.close(code=1012,reason="synthetic reconnect test")
+        try: server.close(code=1012,reason="synthetic reconnect test")
+        except Exception: pass # first close may already have propagated
+        page.wait_for_function("window.__reconnectTrace?.some(x=>x.cls.includes('components-reconnect-show') && x.visible)",timeout=20000)
+        page.wait_for_function("window.__reconnectTrace?.some(x=>x.cls.includes('components-reconnect-hide') && !x.visible)",timeout=40000)
+        assert len(sockets)>previous,"No replacement WebSocket after interruption"
+        expect(name).to_have_value("Thí sinh thử kết nối")
+        page.get_by_role("button",name="Tiếp tục",exact=True).click()
+        expect(page.get_by_text("Phiếu đăng ký · Bước 2/5",exact=True)).to_be_visible(timeout=15000)
+        assert page.evaluate("Array.isArray(window.__reconnectTrace)"),"Page was reloaded"
+        expect(page.get_by_text(re.compile(r"Đã lưu nháp lúc"))).to_be_visible(timeout=10000)
+        page.reload()
+        expect(page.get_by_text("Phiếu đăng ký · Bước 2/5",exact=True)).to_be_visible(timeout=15000)
+        expect(page.locator(".notice").filter(has_text="Đã khôi phục phiếu nháp từ SQLite.")).to_be_visible()
+        page.wait_for_timeout(1400)
+        page.get_by_role("button",name="Quay lại",exact=True).click()
+        expect(page.get_by_text("Phiếu đăng ký · Bước 1/5",exact=True)).to_be_visible(timeout=15000)
+        expect(name).to_have_value("Thí sinh thử kết nối")
+        # Explicit cancellation removes the SQLite draft, not just the browser fields.
+        page.once("dialog",lambda dialog: dialog.accept())
+        page.get_by_role("button",name="Hủy phiếu nháp",exact=True).click()
+        expect(page.get_by_text("Đã xóa phiếu nháp.",exact=True)).to_be_visible()
+        page.reload()
+        expect(page.get_by_role("button",name="Bắt đầu đăng ký",exact=True)).to_be_enabled()
+        print("Chromium 390px: theme toggle, draft reload, cancel/reload: PASS")
+        print("Chromium 390px: forced WebSocket close, modal shown, automatic reconnect, same draft and next step, no reload: PASS")
+    finally:
+        browser.close()

@@ -1,13 +1,24 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 using TuyenSinh.Web.Components;
 using TuyenSinh.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+// Allow brief pauses in a local browser/Visual Studio without changing session lifetime.
+builder.Services.AddRazorComponents().AddInteractiveServerComponents(options =>
+{
+    options.DisconnectedCircuitRetentionPeriod=TimeSpan.FromMinutes(5);
+}).AddHubOptions(options =>
+{
+    options.ClientTimeoutInterval=TimeSpan.FromSeconds(60);
+    options.HandshakeTimeout=TimeSpan.FromSeconds(30);
+    options.KeepAliveInterval=TimeSpan.FromSeconds(15);
+});
+builder.Services.AddScoped<CircuitHandler, ConnectionDiagnostics>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddSingleton<DemoAccounts>();
 builder.Services.AddScoped<AuthenticationStateProvider, DemoRevalidatingStateProvider>();
@@ -17,6 +28,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     options.Cookie.SameSite=SameSiteMode.Strict;
     options.Cookie.SecurePolicy=CookieSecurePolicy.SameAsRequest; // HTTP loopback demo only
     options.LoginPath="/login";options.AccessDeniedPath="/denied";
+    options.Events.OnRedirectToLogin=context=> { context.Response.Redirect(context.Request.Path.StartsWithSegments("/candidate/ho-so")?"/":context.RedirectUri);return Task.CompletedTask; };
     options.ExpireTimeSpan=DemoAccounts.SessionDuration;options.SlidingExpiration=false;
     options.Events.OnValidatePrincipal=async context=>{
         var accounts=context.HttpContext.RequestServices.GetRequiredService<DemoAccounts>();
@@ -27,6 +39,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(options=>{
     options.RejectionStatusCode=429;
     options.AddFixedWindowLimiter("demo-login",o=>{o.PermitLimit=12;o.Window=TimeSpan.FromMinutes(1);o.QueueLimit=0;});
+    options.AddFixedWindowLimiter("candidate-access",o=>{o.PermitLimit=12;o.Window=TimeSpan.FromMinutes(1);o.QueueLimit=0;});
 });
 builder.Services.AddSingleton<LocalOcrService>();
 // Separate store so an old V2.1 process cannot accidentally open the same demo file.
@@ -54,6 +67,10 @@ app.Use(async (context,next) => {
     await next(context);
 });
 app.UseStaticFiles();app.UseRouting();app.UseAuthentication();app.UseAuthorization();app.UseRateLimiter();app.UseAntiforgery();
+app.MapGet("/", AuthPages.CandidateLanding).AllowAnonymous();
+app.MapGet("/candidate", AuthPages.CandidateLanding).AllowAnonymous();
+app.MapPost("/candidate/start", AuthPages.StartCandidate).AllowAnonymous().RequireRateLimiting("candidate-access");
+app.MapPost("/candidate/access", AuthPages.AccessCandidate).AllowAnonymous().RequireRateLimiting("candidate-access");
 app.MapGet("/login", AuthPages.Login).AllowAnonymous();
 app.MapPost("/login", AuthPages.SignIn).AllowAnonymous().RequireRateLimiting("demo-login");
 app.MapGet("/logout", AuthPages.Logout).RequireAuthorization();
