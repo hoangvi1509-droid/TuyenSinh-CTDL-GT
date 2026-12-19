@@ -38,7 +38,20 @@ public sealed class Exam2026
     public string Sex {get;set;}="";
     public decimal? Height {get;set;}
     public decimal? Weight {get;set;}
-    public decimal? BMI=>Height is >0 && Weight is >0 ? Math.Round(Weight.Value/(Height.Value*Height.Value/10000m),1):null;
+    public decimal? BMI
+    {
+        get
+        {
+            // The preview must not crash a Blazor circuit while an invalid number is being typed.
+            if(Height is not decimal h||Weight is not decimal w||h<=0||h>300||w<=0||w>500)return null;
+            try
+            {
+                decimal area=h*h/10000m;
+                return area>0?Math.Round(w/area,1):null;
+            }
+            catch(OverflowException){return null;}
+        }
+    }
     public string Birthplace {get;set;}="";
     public string Ethnicity {get;set;}="";
     public string Identity {get;set;}="";
