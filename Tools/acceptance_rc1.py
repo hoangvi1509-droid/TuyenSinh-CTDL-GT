@@ -21,7 +21,9 @@ def main():
     def run(name,args,timeout=600,env=None):
         with (OUT/(name+'.log')).open('wb') as log:
             result=subprocess.run(args,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,timeout=timeout,env=env)
-        if result.returncode!=0:raise RuntimeError(f'{name} exit {result.returncode}; see {name}.log')
+        if result.returncode!=0:
+            if name=='reconnect_browser':print((OUT/(name+'.log')).read_text(encoding='utf-8',errors='replace')[-8000:],flush=True)
+            raise RuntimeError(f'{name} exit {result.returncode}; see {name}.log')
         record(name,'PASS')
     dotnet=shutil.which('dotnet')
     if not dotnet:

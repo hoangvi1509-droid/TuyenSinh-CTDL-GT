@@ -172,6 +172,9 @@ with sync_playwright() as p:
         expect(admin.get_by_text("Đã tạo kho demo trống và xóa chứng từ cũ.",exact=True)).to_be_visible(timeout=15000)
         print("Browser: isolated admin reset: PASS")
         candidate=browser.new_page(viewport={"width":390,"height":844})
+        # HTTP gate and the first browser use the existing candidate-access limiter.
+        # Leave the application protection untouched; wait out one complete window.
+        candidate.wait_for_timeout(61000)
         candidate.goto(base+"/")
         candidate.get_by_role("button",name="Bắt đầu đăng ký",exact=True).click()
         candidate.get_by_role("link",name="Tiếp tục nhập phiếu").click()
