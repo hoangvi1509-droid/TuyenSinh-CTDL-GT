@@ -142,3 +142,8 @@ Xem [phiếu chi tiết, nháp, OTP, chứng từ và OCR RC4](Docs/V5_1_RC4_DET
 ### V5.1 RC5 — SQL Server Web demo
 
 [Hướng dẫn chạy SQL Server với Visual Studio/SSMS](Docs/V5_1_RC5_WEB_SQL_SERVER.md). SQLite mặc định; SQL Server opt-in độc lập, không tự chuyển dữ liệu. Mô hình quan hệ RC4 và Web compatibility store còn riêng.
+
+
+### V5.1 RC6 — Web SQL relational storage
+
+[Xem thiết kế, nâng cấp RC5 và truy vấn SSMS](Docs/V5_1_RC6_RELATIONAL_WEB.md). Các bảng quan hệ dựng lại Core, JSON đối chứng; SQLite mặc định không thay đổi.

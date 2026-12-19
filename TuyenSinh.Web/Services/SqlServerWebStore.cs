@@ -90,7 +90,7 @@ public sealed partial class SqliteWorkspaceStore
                 page int NOT NULL CHECK(page BETWEEN 1 AND 30), [text] nvarchar(max) NOT NULL,
                 tsv nvarchar(max) NOT NULL, read_utc nvarchar(40) NOT NULL, PRIMARY KEY(document_id,page));
         END
-        IF NOT EXISTS(SELECT 1 FROM dbo.ts_web_marker WHERE id=1 AND schema_version=1)
+        IF NOT EXISTS(SELECT 1 FROM dbo.ts_web_marker WHERE id=1 AND schema_version IN (1,2))
             THROW 51001,N'Phiên bản kho SQL không hỗ trợ.',1;
         """;
 }

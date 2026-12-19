@@ -45,8 +45,7 @@ public sealed partial class SqliteWorkspaceStore
     }
     private static int? EditableRevision(DbConnection c,DbTransaction t,string id)
     {
-        using var cmd=Command(c,t,"SELECT snapshot FROM workspace WHERE id=1");
-        var a=AdmissionWorkspace.Restore((string)cmd.ExecuteScalar()!).Find(id);
+        var a=ReadWorkspace(c,t).Workspace.Find(id);
         return a is null?0:a.Status==FileStatus.NeedsCorrection?a.Revision:null;
     }
     private static void CheckDraftTag(DbConnection c,DbTransaction t,string id,string? expected)

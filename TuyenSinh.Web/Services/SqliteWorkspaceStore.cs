@@ -91,14 +91,25 @@ public sealed partial class SqliteWorkspaceStore
         using var c=Open();using var t=BeginStore(c);
         using(var cmd=Command(c,t,sqlServer?SqlServerSchema:Schema))cmd.ExecuteNonQuery();
         PurgeExpiredDrafts(c,t);
+        StoredWorkspace? stored=null;
         using(var cmd=Command(c,t,"SELECT version,snapshot FROM workspace WHERE id=1"))
         using(var reader=cmd.ExecuteReader())
         {
-            if(reader.Read()) {var result=new StoredWorkspace(reader.GetInt64(0),AdmissionWorkspace.Restore(reader.GetString(1)));reader.Close();t.Commit();return result;}
+            if(reader.Read())stored=new(reader.GetInt64(0),AdmissionWorkspace.Restore(reader.GetString(1)));
         }
-        var sample=AdmissionWorkspace.Sample();
-        using(var cmd=Command(c,t,"INSERT INTO workspace(id,version,snapshot) VALUES(1,1,$s)",("$s",sample.SnapshotJson())))cmd.ExecuteNonQuery();
-        t.Commit();return new(1,sample);
+        if(stored is null)
+        {
+            if(sqlServer && SchemaVersion(c,t)==2)throw new InvalidOperationException("Kho SQL v2 thiếu workspace.");
+            var sample=AdmissionWorkspace.Sample();
+            using(var cmd=Command(c,t,"INSERT INTO workspace(id,version,snapshot) VALUES(1,1,$s)",("$s",sample.SnapshotJson())))cmd.ExecuteNonQuery();
+            stored=new(1,sample);
+        }
+        if(sqlServer)
+        {
+            if(SchemaVersion(c,t)==1)UpgradeRelational(c,t,stored.Workspace);
+            stored=ReadWorkspace(c,t);
+        }
+        t.Commit();return stored;
     }
     // A receipt is a random 128-bit secret, kept separate from the visible applicant ID.
     // Only its hash is persisted. This table is additive; old records get no invented receipt.
@@ -111,8 +122,7 @@ public sealed partial class SqliteWorkspaceStore
         using(var limit=Command(c,t,"SELECT "+(sqlServer?"COUNT_BIG(*)":"count(*)")+" FROM candidate_access"))
             if((long)limit.ExecuteScalar()!>=500)throw new InvalidOperationException("Kho thử nghiệm đã đạt giới hạn.");
         string id="WEB-"+Convert.ToHexString(RandomNumberGenerator.GetBytes(10));
-        using var read=Command(c,t,"SELECT snapshot FROM workspace WHERE id=1");
-        var snapshot=AdmissionWorkspace.Restore((string)read.ExecuteScalar()!);
+        var snapshot=ReadWorkspace(c,t).Workspace;
         if(snapshot.Find(id) is not null)throw new InvalidOperationException("Không tạo được mã mới. Thử lại.");
         string code=Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
         using(var cmd=Command(c,t,"INSERT INTO candidate_access(applicant_id,phone,receipt_hash,created_utc) VALUES($i,$p,$h,$u)",("$i",id),("$p",phone),("$h",HashReceipt(code)),("$u",DateTimeOffset.UtcNow.ToString("O"))))cmd.ExecuteNonQuery();
@@ -139,8 +149,9 @@ public sealed partial class SqliteWorkspaceStore
     }
     private static string RequireVersion(DbConnection c, DbTransaction t,long version)
     {
-        using var cmd=Command(c,t,"SELECT snapshot FROM workspace WHERE id=1 AND version=$v",("$v",version));
-        return cmd.ExecuteScalar() as string ?? throw new InvalidOperationException("Dữ liệu đã thay đổi ở tab khác. Tải lại trang trước khi tiếp tục; xuất JSON nếu cần giữ thay đổi cục bộ.");
+        var saved=ReadWorkspace(c,t);
+        if(saved.Version!=version)throw new InvalidOperationException("Dữ liệu đã thay đổi ở tab khác. Tải lại trang trước khi tiếp tục; xuất JSON nếu cần giữ thay đổi cục bộ.");
+        return saved.Workspace.SnapshotJson();
     }
     public long Save(AdmissionWorkspace workspace,long expectedVersion,bool reset=false)
         => SaveCore(workspace,expectedVersion,reset,null,null);
@@ -159,6 +170,7 @@ public sealed partial class SqliteWorkspaceStore
         else ProtectHeldHead(c,t,workspace);
         using var cmd=Command(c,t,"UPDATE workspace SET version=version+1,snapshot=$s WHERE id=1 AND version=$v",("$s",snapshot),("$v",expectedVersion));
         if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("Xung đột phiên bản dữ liệu.");
+        if(sqlServer)WriteRelational(c,t,workspace,reset);
         t.Commit();return checked(expectedVersion+1);
     }
     private static Applicant RequireApplicant(DbConnection c,DbTransaction t,long version,string id)

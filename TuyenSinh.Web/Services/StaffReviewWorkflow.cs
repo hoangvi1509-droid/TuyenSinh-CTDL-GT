@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Data.Common;
+using Microsoft.Data.SqlClient;
 using System.Text;
 using TuyenSinh.Core;
 
@@ -45,10 +46,14 @@ public sealed partial class SqliteWorkspaceStore
     }
     private static StoredWorkspace ReadWorkspace(DbConnection c,DbTransaction t)
     {
-        using var cmd=Command(c,t,"SELECT version,snapshot FROM workspace WHERE id=1");
-        using var r=cmd.ExecuteReader();
-        if(!r.Read())throw new InvalidOperationException("Kho chưa được khởi tạo.");
-        return new(r.GetInt64(0),AdmissionWorkspace.Restore(r.GetString(1)));
+        long version;string snapshot;
+        using(var cmd=Command(c,t,"SELECT version,snapshot FROM workspace WHERE id=1"))
+        using(var r=cmd.ExecuteReader())
+        {
+            if(!r.Read())throw new InvalidOperationException("Kho chưa được khởi tạo.");
+            version=r.GetInt64(0);snapshot=r.GetString(1);
+        }
+        return new(version,c is SqlConnection?ReadRelational(c,t,snapshot):AdmissionWorkspace.Restore(snapshot));
     }
     private static bool MatchesHead(AdmissionWorkspace ws,string id,int revision)
     {
@@ -130,6 +135,7 @@ public sealed partial class SqliteWorkspaceStore
         string snapshot=ws.SnapshotJson();_=AdmissionWorkspace.Restore(snapshot);
         using(var cmd=Command(c,t,"UPDATE workspace SET version=version+1,snapshot=$s WHERE id=1 AND version=$v",("$s",snapshot),("$v",version)))
             if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("Xung đột phiên bản.");
+        if(sqlServer)WriteRelational(c,t,ws,false);
         Activity(c,t,lease.Hold,"Ghi kết quả: "+Labels.Status(result.Status),now);
         RemoveLease(c,t);t.Commit();return new(new(checked(version+1),ws),result);
     }
