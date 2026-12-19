@@ -12,15 +12,15 @@ class AdmissionDocumentPreview extends HTMLElement {
         this.clear();
         const note=document.createElement('p');
         note.setAttribute('role','status');note.style.cssText='font:14px system-ui;color:#465d69;overflow-wrap:anywhere';
-        if(!file || !['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type) || file.size<=0 || file.size>10*1024*1024){note.textContent='Chọn ảnh/PDF mẫu hợp lệ, tối đa 10 MB.';this.shadowRoot.append(note);return;}
+        if(!file || !['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type) || file.size<=0 || file.size>10*1024*1024){note.textContent='Hãy chọn ảnh hoặc PDF, tối đa 10 MB.';this.shadowRoot.append(note);return;}
         this.url=URL.createObjectURL(file);
-        note.textContent='Xem cục bộ: '+file.name;
-        const link=document.createElement('a');link.href=this.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Mở chứng từ ở kích thước đầy đủ';link.style.cssText='display:block;margin:8px 0;color:#086b65;font:600 14px system-ui';
+        note.textContent='Đang xem trên máy: '+file.name;
+        const link=document.createElement('a');link.href=this.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Mở tệp ở kích thước đầy đủ';link.style.cssText='display:block;margin:8px 0;color:#086b65;font:600 14px system-ui';
         this.shadowRoot.append(note,link);
         if(file.type!=='application/pdf'){
-            const img=document.createElement('img');img.src=this.url;img.alt='Ảnh chứng từ mẫu đã chọn';img.style.cssText='display:block;max-width:100%;height:auto;max-height:65vh;object-fit:contain;border:1px solid #ccd8dc;border-radius:6px';this.shadowRoot.append(img);
+            const img=document.createElement('img');img.src=this.url;img.alt='Ảnh giấy tờ đã chọn';img.style.cssText='display:block;max-width:100%;height:auto;max-height:65vh;object-fit:contain;border:1px solid #ccd8dc;border-radius:6px';this.shadowRoot.append(img);
         }else{
-            const help=document.createElement('p');help.textContent='PDF mở bằng trình xem của trình duyệt ở thẻ mới. Chọn đúng số trang OCR trong biểu mẫu.';help.style.cssText='font:14px system-ui;color:#465d69';this.shadowRoot.append(help);
+            const help=document.createElement('p');help.textContent='Tệp PDF sẽ mở trong thẻ mới của trình duyệt. Hãy chọn đúng số trang cần đọc trong biểu mẫu.';help.style.cssText='font:14px system-ui;color:#465d69';this.shadowRoot.append(help);
         }
     }
 }

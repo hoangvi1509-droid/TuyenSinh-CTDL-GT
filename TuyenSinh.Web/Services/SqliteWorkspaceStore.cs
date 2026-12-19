@@ -7,6 +7,9 @@ public sealed record StoredWorkspace(long Version, AdmissionWorkspace Workspace)
 public sealed record StoredDocument(long Id, string ApplicantId, int Revision, string Kind, string Name, string Mime, long Bytes, string UploadedUtc);
 public sealed record DocumentContent(StoredDocument Info, byte[] Data);
 public sealed record StoredOcr(string Text, string Tsv, string ReadUtc);
+/// <summary>An account created at run time: a candidate who signed up, or staff created by an admin.
+/// Only a salted PBKDF2 hash is stored, never the password.</summary>
+public sealed record StoredAccount(string Name, string Role, string DisplayName, byte[] Salt, byte[] Hash, string? ApplicantId, string? Phone, string CreatedUtc, bool Active);
 
 /// <summary>Kho cục bộ cho một chiến dịch demo. Mỗi lần ghi là một giao dịch SQLite;
 /// version ngăn hai tab ghi đè bản chụp. Không dùng SQL để thay thế CTDL học phần.</summary>
@@ -48,7 +51,46 @@ public sealed class SqliteWorkspaceStore
             page INTEGER NOT NULL CHECK(page BETWEEN 1 AND 30), text TEXT NOT NULL, tsv TEXT NOT NULL, read_utc TEXT NOT NULL,
             PRIMARY KEY(document_id,page)
         );
+        CREATE TABLE IF NOT EXISTS accounts (
+            name TEXT PRIMARY KEY CHECK(length(name) BETWEEN 3 AND 32),
+            role TEXT NOT NULL CHECK(role IN ('Candidate','Staff')),
+            display_name TEXT NOT NULL CHECK(length(display_name) BETWEEN 1 AND 100),
+            salt BLOB NOT NULL, hash BLOB NOT NULL,
+            applicant_id TEXT UNIQUE, phone TEXT,
+            created_utc TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1))
+        );
         """;
+    // ---- Accounts (sign-up and admin-created staff). Not touched by a workspace reset.
+    public List<StoredAccount> LoadAccounts()
+    {
+        using var c=Open();using var t=c.BeginTransaction();
+        using(var cmd=Command(c,t,Schema))cmd.ExecuteNonQuery();
+        var result=new List<StoredAccount>();
+        using(var cmd=Command(c,t,"SELECT name,role,display_name,salt,hash,applicant_id,phone,created_utc,active FROM accounts ORDER BY created_utc,name"))
+        using(var r=cmd.ExecuteReader())
+            while(r.Read())result.Add(new(r.GetString(0),r.GetString(1),r.GetString(2),(byte[])r[3],(byte[])r[4],r.IsDBNull(5)?null:r.GetString(5),r.IsDBNull(6)?null:r.GetString(6),r.GetString(7),r.GetInt64(8)==1));
+        t.Commit();return result;
+    }
+    public void AddAccount(StoredAccount a)
+    {
+        using var c=Open();using var t=c.BeginTransaction();
+        using(var cmd=Command(c,t,Schema))cmd.ExecuteNonQuery();
+        using(var cmd=Command(c,t,"INSERT INTO accounts(name,role,display_name,salt,hash,applicant_id,phone,created_utc,active) VALUES($n,$r,$d,$s,$h,$a,$p,$c,$v)",
+            ("$n",a.Name),("$r",a.Role),("$d",a.DisplayName),("$s",a.Salt),("$h",a.Hash),("$a",(object?)a.ApplicantId??DBNull.Value),("$p",(object?)a.Phone??DBNull.Value),("$c",a.CreatedUtc),("$v",a.Active?1:0)))
+        {
+            try{cmd.ExecuteNonQuery();}
+            catch(SqliteException e) when(e.SqliteErrorCode==19){throw new InvalidOperationException("Tên đăng nhập hoặc mã hồ sơ đã có người dùng.");}
+        }
+        t.Commit();
+    }
+    public void SetAccountActive(string name,bool active)
+    {
+        using var c=Open();using var t=c.BeginTransaction();
+        using(var cmd=Command(c,t,Schema))cmd.ExecuteNonQuery();
+        using(var cmd=Command(c,t,"UPDATE accounts SET active=$v WHERE name=$n",("$v",active?1:0),("$n",name)))
+            if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("Không tìm thấy tài khoản.");
+        t.Commit();
+    }
     public StoredWorkspace LoadOrCreate()
     {
         using var c=Open();using var t=c.BeginTransaction();

@@ -7,45 +7,45 @@
     <h3>@Title</h3>
     <div class="ocr-workspace">
     <div class="ocr-source">
-    <h4>01 · Chứng từ gốc</h4>
-    <label>Chọn ảnh/PDF mẫu <InputFile OnChange="Choose" accept=".jpg,.jpeg,.png,.webp,.pdf" disabled="@busy" /></label>
-    <button type="button" class="secondary" data-ocr-preview="true">Xem chứng từ đã chọn</button>
+    <h4>1. Chọn giấy tờ</h4>
+    <label>Ảnh hoặc PDF <InputFile OnChange="Choose" accept=".jpg,.jpeg,.png,.webp,.pdf" disabled="@busy" /></label>
+    <button type="button" class="secondary" data-ocr-preview="true">Xem tệp đã chọn</button>
     <document-preview></document-preview>
-    <p class="muted">Chỉ dùng chứng từ đã ẩn danh. Tệp chỉ gửi tới máy chạy Blazor khi nhấn Đọc OCR; không gửi dịch vụ bên ngoài.</p>
+    <p class="muted">Chỉ dùng giấy tờ đã che thông tin cá nhân. Tệp chỉ được đọc trên máy chạy ứng dụng khi bấm Đọc chữ, không gửi ra ngoài.</p>
     @if (file is not null && file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
     {
-        <label>Trang PDF (1–30)<input type="number" min="1" max="30" @bind="pdfPage" @bind:after="PageChanged" disabled="@busy" /></label>
+        <label>Trang số (1–30)<input type="number" min="1" max="30" @bind="pdfPage" @bind:after="PageChanged" disabled="@busy" /></label>
     }
-    <div class="actions"><button type="button" disabled="@(busy || file is null)" @onclick="Read">@(busy ? "Đang đọc…" : "Đọc OCR")</button><button type="button" class="secondary" disabled="@busy" @onclick="Clear">Xóa văn bản và gợi ý</button></div>
+    <div class="actions"><button type="button" disabled="@(busy || file is null)" @onclick="Read">@(busy ? "Đang đọc…" : "Đọc chữ")</button><button type="button" class="secondary" disabled="@busy" @onclick="Clear">Xóa kết quả</button></div>
     <p role="status">@status</p>
     </div>
     <div class="ocr-fields">
-    <h4>02 · Gợi ý và so sánh phiếu khai</h4>
-    <label>Văn bản nhận dạng / nhập thủ công<textarea rows="6" maxlength="40000" @bind="raw" @bind:event="oninput" @bind:after="RawChanged" disabled="@busy" placeholder="Văn bản OCR sẽ xuất hiện tại đây. Có thể dán nội dung mẫu để thử bộ trích xuất."></textarea></label>
+    <h4>2. So với phiếu</h4>
+    <label>Chữ đọc được (có thể sửa hoặc tự nhập)<textarea rows="6" maxlength="40000" @bind="raw" @bind:event="oninput" @bind:after="RawChanged" disabled="@busy" placeholder="Chữ đọc từ ảnh sẽ hiện ở đây. Bạn cũng có thể dán chữ vào để thử."></textarea></label>
     @if (Year is not null)
     {
-        <label>Kiểu dòng điểm cần trích xuất<select @bind="gradeMode" @bind:after="Invalidate" disabled="@busy"><option value="annual-table">Học bạ cả năm (tự tìm 3 cột từ ảnh)</option><option value="year">Tên môn + HK I + HK II + cả năm (đã chuẩn hóa)</option><option value="term1">Tên môn + điểm trung bình HK I (đã chuẩn hóa)</option><option value="report">Phiếu HK I có ĐĐGtx / ĐĐGgk / ĐĐGck / ĐTBmhk (tự tìm cột)</option></select></label>
-        <p class="muted">Ví dụ: Toán 7.0 8.0 7.7 (cả năm); hoặc Toán 8.4 (HK I). Chọn Phiếu HK I để tự tìm cột ĐTBmhk từ tọa độ OCR. Với học bạ cả năm, thử tự tìm 3 cột từ ảnh. Nếu không nhận ra tiêu đề, chọn dòng chuẩn hóa (3 điểm hoặc dấu | phân cột; giữ ô trống đúng vị trí). Không suy ra điểm cả năm từ HK I.</p>
+        <label>Loại bảng điểm<select @bind="gradeMode" @bind:after="Invalidate" disabled="@busy"><option value="annual-table">Học bạ cả năm (tự nhận cột)</option><option value="year">Mỗi dòng: tên môn, điểm HK I, HK II, cả năm</option><option value="term1">Mỗi dòng: tên môn, điểm trung bình HK I</option><option value="report">Phiếu điểm HK I (tự nhận cột điểm trung bình)</option></select></label>
+        <p class="muted">Ví dụ một dòng: Toán 7.0 8.0 7.7 (cả năm) hoặc Toán 8.4 (HK I). Nếu hệ thống không nhận ra bảng, hãy chọn kiểu “Mỗi dòng…” và gõ lại điểm; có thể dùng dấu | để ngăn cột và để trống ô không có điểm. Điểm cả năm không được suy ra từ điểm HK I.</p>
     }
-    <button type="button" class="secondary" disabled="@(busy || (string.IsNullOrWhiteSpace(raw) && tsv.Length == 0))" @onclick="Suggest">Tạo gợi ý đối chiếu</button>
+    <button type="button" class="secondary" disabled="@(busy || (string.IsNullOrWhiteSpace(raw) && tsv.Length == 0))" @onclick="Suggest">Tách thông tin</button>
     @if (suggestions.Count > 0)
     {
-        <p>Đối chiếu từng dòng với giấy gốc. Các gợi ý mặc định chưa được chọn.</p>
-        <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Chọn</th><th>Trường</th><th>Giá trị OCR</th><th>Phiếu khai</th><th>So sánh sơ bộ</th></tr></thead><tbody>
+        <p>So từng dòng với giấy tờ gốc rồi đánh dấu những dòng đúng.</p>
+        <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Chọn</th><th>Thông tin</th><th>Đọc được</th><th>Trên phiếu</th><th>So sánh</th></tr></thead><tbody>
         @foreach (var row in suggestions)
         {
             var declared = DeclaredValue(row.Item);
             bool? matches = PreliminaryMatch(row.Item, declared);
-            <tr @key="row" class="@(matches == false ? "ocr-difference" : "")"><td><input type="checkbox" aria-label="@($"Chọn {row.Item.Label}")" @bind="row.Selected" /></td><td>@row.Item.Label</td><td>@row.Item.Value</td><td>@(declared ?? "—")</td><td class="@(matches == false ? "check-fail" : matches == true ? "integrity" : "muted")">@(matches == true ? "Khớp sơ bộ" : matches == false ? "Cần đối chiếu" : "Không so sánh trực tiếp")</td></tr>
+            <tr @key="row" class="@(matches == false ? "ocr-difference" : "")"><td><input type="checkbox" aria-label="@($"Chọn {row.Item.Label}")" @bind="row.Selected" /></td><td>@row.Item.Label</td><td>@row.Item.Value</td><td>@(declared ?? "—")</td><td class="@(matches == false ? "check-fail" : matches == true ? "integrity" : "muted")">@(matches == true ? "Có vẻ khớp" : matches == false ? "Cần kiểm tra" : "Không so được")</td></tr>
         }
         </tbody></table></div>
-        <button type="button" @onclick="Apply" disabled="@busy">Áp dụng các dòng đã chọn</button>
+        <button type="button" @onclick="Apply" disabled="@busy">Điền các dòng đã chọn</button>
     }
     </div></div>
-    <p class="muted">OCR có thể sai, nhất là chữ viết tay, dấu mộc, bảng nhiều cột. Không tự xác nhận giấy tờ, không tự duyệt hồ sơ.</p>
+    <p class="muted">Đọc chữ tự động có thể sai, nhất là chữ viết tay, con dấu và bảng nhiều cột. Hệ thống không tự xác nhận giấy tờ hay tự duyệt hồ sơ.</p>
 </section>
 @code {
-    [Parameter] public string Title { get; set; } = "OCR chứng từ mẫu";
+    [Parameter] public string Title { get; set; } = "Đọc chữ từ giấy tờ";
     [Parameter] public string Mode { get; set; } = "cover";
     [Parameter] public ExtendedEvidence? Evidence { get; set; }
     [Parameter] public SchoolYear? Year { get; set; }
@@ -61,20 +61,20 @@
     private sealed class Choice(OcrSuggestion item) { public OcrSuggestion Item {get;}=item; public bool Selected {get;set;} }
     private List<Choice> suggestions=new();
     protected override void OnInitialized(){if(Year?.Period==SchoolYear.FirstSemester || DeclaredYear?.Period==SchoolYear.FirstSemester)gradeMode="report";}
-    private void Choose(InputFileChangeEventArgs e) {file=e.File;pdfPage=1;Clear();status="Đã chọn tệp. Nhấn Đọc OCR để xử lý.";}
+    private void Choose(InputFileChangeEventArgs e) {file=e.File;pdfPage=1;Clear();status="Đã chọn tệp. Bấm Đọc chữ để bắt đầu.";}
     private void Clear(){raw="";tsv="";suggestions.Clear();status="";}
-    private void RawChanged(){tsv="";Invalidate();status="Đã sửa văn bản: tọa độ OCR cũ không còn dùng được. Chọn chế độ dòng chuẩn hóa hoặc đọc OCR lại.";}
+    private void RawChanged(){tsv="";Invalidate();status="Bạn đã sửa chữ nên hệ thống không tự nhận cột được nữa. Chọn kiểu “Mỗi dòng…” hoặc bấm Đọc chữ lại.";}
     private void Invalidate()=>suggestions.Clear();
-    private void PageChanged(){Clear();status="Đã đổi trang PDF. Nhấn Đọc OCR để tạo gợi ý mới.";}
+    private void PageChanged(){Clear();status="Đã đổi trang. Bấm Đọc chữ để đọc trang mới.";}
     private async Task Read()
     {
         if(file is null || busy)return;
-        busy=true;Clear();status="Đang đọc tệp mẫu…";
+        busy=true;Clear();status="Đang đọc tệp…";
         try {var read=await Ocr.ReadAsync(file,pdfPage,lifetime.Token);raw=read.Text;tsv=read.Tsv;Suggest();}
-        catch(OperationCanceledException){status="Đã hủy OCR.";}
+        catch(OperationCanceledException){status="Đã dừng đọc chữ.";}
         catch(InvalidOperationException e){status=e.Message;}
-        catch(IOException){status="Không đọc được tệp mẫu.";}
-        catch(Exception){status="Không xử lý được tệp. Kiểm tra công cụ OCR và chọn lại tệp.";}
+        catch(IOException){status="Không đọc được tệp.";}
+        catch(Exception){status="Không đọc được chữ trong tệp. Kiểm tra công cụ đọc chữ trên máy rồi chọn lại tệp.";}
         finally{busy=false;}
     }
     private void Suggest()
@@ -83,7 +83,7 @@
         if(raw.Length>40000){status="Văn bản quá dài.";return;}
         var extracted=Year is not null && gradeMode=="report" ? GradeTableOcr.ExtractSemesterReport(tsv) : Year is not null && gradeMode=="annual-table" ? GradeTableOcr.ExtractAnnualTable(tsv) : OcrEvidenceParser.Extract(raw,Year is null?Mode:gradeMode);
         foreach(var s in extracted)suggestions.Add(new(s));
-        status=suggestions.Count==0?"Chưa tìm được trường rõ ràng. Kiểm tra kiểu bảng, đọc lại ảnh rõ hoặc chọn chế độ dòng chuẩn hóa rồi nhập thủ công.":$"Có {suggestions.Count} gợi ý; chưa áp dụng.";
+        status=suggestions.Count==0?"Chưa tách được thông tin nào. Thử chọn đúng loại bảng điểm, dùng ảnh rõ hơn, hoặc gõ lại theo kiểu “Mỗi dòng…”.":$"Tách được {suggestions.Count} thông tin. Hãy kiểm tra rồi chọn dòng cần điền.";
     }
     private string? DeclaredValue(OcrSuggestion suggestion)
     {
@@ -135,7 +135,7 @@
             }
         }
         if(Mode=="ielts" && Evidence is not null && family is not null && given is not null){Evidence.IeltsName=family+" "+given;count++;}
-        status=$"Đã áp dụng {count} trường. Trường không phù hợp kỳ dữ liệu hoặc họ tên IELTS thiếu một phần được bỏ qua. Tiếp tục kiểm tra thủ công trước khi ghi kết quả.";
+        status=$"Đã điền {count} thông tin. Những dòng không hợp lệ được bỏ qua. Hãy tự kiểm tra lại trước khi ghi kết quả.";
         suggestions.Clear();await OnApplied.InvokeAsync();
     }
     public void Dispose(){if(disposed)return;disposed=true;lifetime.Cancel();lifetime.Dispose();}

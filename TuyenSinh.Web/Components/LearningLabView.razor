@@ -1,6 +1,6 @@
 <section class="panel learning-lab" aria-labelledby="learning-title">
     <div class="lab-intro">
-        <div><p class="eyebrow">PHÒNG HỌC · V3.0</p><h2 id="learning-title">Trực quan hóa cấu trúc dữ liệu và giải thuật</h2><p>Quan sát từng thao tác bằng dữ liệu mẫu riêng. Không thay đổi hồ sơ, hàng đợi nghiệp vụ hoặc SQLite.</p></div>
+        <div><p class="eyebrow">Phòng học thuật toán</p><h2 id="learning-title">Xem từng bước cấu trúc dữ liệu và giải thuật</h2><p>Chạy trên dữ liệu mẫu riêng, không ảnh hưởng đến hồ sơ thật trong hệ thống.</p></div>
         <span class="lab-badge">10 chuyên đề</span>
     </div>
     <div class="lab-topics" role="group" aria-label="Chọn chuyên đề">
@@ -37,14 +37,14 @@
                     @if (topic.Id == "binary") { <label>Mã cần tìm (số)<input type="number" min="0" max="99" @bind="target" @bind:after="ClearRun" /></label> }
                     @if (topic.Id == "topk") { <label>Chỉ tiêu K<input type="number" min="0" max="10000" @bind="quota" @bind:after="ClearRun" /></label> }
                 }
-                <div class="actions"><button @onclick="Generate">Chạy mô phỏng</button><button class="secondary" @onclick="ResetTopic">Dữ liệu mặc định</button></div>
+                <div class="actions"><button @onclick="Generate">Chạy từng bước</button><button class="secondary" @onclick="ResetTopic">Dùng lại dữ liệu mặc định</button></div>
                 @if (error.Length > 0) { <p class="lab-error" role="alert">@error</p> }
             </div>
             @if (run is not null)
             {
                 var frame = run.Frames[step];
                 <div class="lab-playback">
-                    <div class="lab-step-heading"><div><small>BƯỚC @(step + 1) / @run.Frames.Length</small><h3>@frame.Title</h3></div><span class="lab-badge">@(step == run.Frames.Length-1 ? "Kết thúc" : "Đang quan sát")</span></div>
+                    <div class="lab-step-heading"><div><small>Bước @(step + 1) / @run.Frames.Length</small><h3>@frame.Title</h3></div><span class="lab-badge">@(step == run.Frames.Length-1 ? "Kết thúc" : "Đang quan sát")</span></div>
                     <progress value="@(step + 1)" max="@run.Frames.Length" aria-label="Tiến độ mô phỏng"></progress>
                     <p class="lab-explain" aria-live="polite">@frame.Explanation</p>
                     @if (frame.Tree is not null)

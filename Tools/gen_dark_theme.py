@@ -30,7 +30,7 @@ TOKENS = {
     # V5 emblem palette
     "--seal": "#3b78d8", "--seal-deep": "#08162f", "--seal-soft": "#172a4a", "--seal-hover": "#4f8ae6",
     "--seal-ink": "#dce7fb", "--seal-text": "#a9c8f7", "--seal-soft-hover": "#203a63", "--danger": "#f59a9a", "--danger-bg": "#3b1b20", "--danger-hover": "#4f222a", "--on-star": "#0b2350", "--emblem-bg": "#ffffff", "--nav-bg": "rgb(19 28 43 / .92)",
-    "--ribbon": "#d4323f", "--star": "#f0b323", "--line-strong": "#3a4d6e",
+    "--ribbon": "#d4323f", "--ribbon-hover": "#b8222f", "--star": "#f0b323", "--line-strong": "#3a4d6e",
     "--st-pending": "#6ea2f0", "--st-pending-bg": "#16284a",
     "--st-ok": "#4fc08d", "--st-ok-bg": "#12301f",
     "--st-fix": "#f0787a", "--st-fix-bg": "#3a1a1e",

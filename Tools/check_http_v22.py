@@ -41,6 +41,6 @@ for username,password in [('thisinh01','ThiSinh01!Demo'),('thisinh02','ThiSinh02
     d=token(o,'/logout');redirect(call(o,'/logout',d),'/login');redirect(call(o,'/candidate'),'/login')
 for username,password,is_admin in [('canbo','CanBo!Demo22',False),('admin','QuanTri!Demo22',True)]:
     o=login(username,password,'/');status,_,body=call(o,'/');assert status==200 and 'Quản lý hồ sơ tuyển sinh' in body
-    assert ('Bắt đầu phiên trống' in body)==is_admin;assert ('Xuất JSON phiên làm việc' in body)==is_admin
+    assert ('Xóa toàn bộ dữ liệu mẫu' in body)==is_admin;assert ('Tải bản sao lưu' in body)==is_admin
     redirect(call(o,'/candidate'),'/denied');d=token(o,'/logout');redirect(call(o,'/logout',d),'/login')
 print('HTTP/SSR: anonymous denial, CSRF, two candidate accounts, role routes, admin controls, logout: PASS')

@@ -9,7 +9,8 @@ using TuyenSinh.Web.Services;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddCascadingAuthenticationState();
-builder.Services.AddSingleton<DemoAccounts>();
+// Accounts created at run time (candidate sign-up, admin-created staff) are kept in the same SQLite file.
+builder.Services.AddSingleton(sp=>new DemoAccounts(TimeProvider.System,sp.GetRequiredService<SqliteWorkspaceStore>()));
 builder.Services.AddScoped<AuthenticationStateProvider, DemoRevalidatingStateProvider>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options => {
     options.Cookie.Name="TuyenSinhBTL.V22.Session";
@@ -27,6 +28,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(options=>{
     options.RejectionStatusCode=429;
     options.AddFixedWindowLimiter("demo-login",o=>{o.PermitLimit=12;o.Window=TimeSpan.FromMinutes(1);o.QueueLimit=0;});
+    options.AddFixedWindowLimiter("demo-register",o=>{o.PermitLimit=6;o.Window=TimeSpan.FromMinutes(10);o.QueueLimit=0;});
 });
 builder.Services.AddSingleton<LocalOcrService>();
 // Separate store so an old V2.1 process cannot accidentally open the same demo file.
@@ -56,6 +58,8 @@ app.Use(async (context,next) => {
 app.UseStaticFiles();app.UseRouting();app.UseAuthentication();app.UseAuthorization();app.UseRateLimiter();app.UseAntiforgery();
 app.MapGet("/login", AuthPages.Login).AllowAnonymous();
 app.MapPost("/login", AuthPages.SignIn).AllowAnonymous().RequireRateLimiting("demo-login");
+app.MapGet("/register", AuthPages.Register).AllowAnonymous();
+app.MapPost("/register", AuthPages.SignUp).AllowAnonymous().RequireRateLimiting("demo-register");
 app.MapGet("/logout", AuthPages.Logout).RequireAuthorization();
 app.MapPost("/logout", AuthPages.SignOut).RequireAuthorization();
 app.MapGet("/denied", AuthPages.Denied).AllowAnonymous();

@@ -1,8 +1,15 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V4.3 UI
+# Hệ thống quản lý hồ sơ tuyển sinh — V5.0
 Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT, 10 thành viên. Sản phẩm mô phỏng độc lập, không phải cổng chính thức. Không nhập dữ liệu cá nhân thật. Mẫu phiếu, số điện thoại, điểm và diện ưu tiên đều giả lập.
 
 ## Chạy
-Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (130 phương thức kiểm thử hiện có; chưa chạy trong môi trường đóng gói).
+Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (138 phương thức kiểm thử).
+
+## V5.0 — Giao diện mới, đăng ký thí sinh, tài khoản cán bộ
+- **Giao diện:** màu theo huy hiệu Học viện (`wwwroot/theme-v50.css`), chế độ sáng/tối (`theme-dark.css`, `theme-toggle.js`; sinh lại bằng `python Tools/gen_dark_theme.py TuyenSinh.Web/wwwroot TuyenSinh.Web/wwwroot/theme-dark.css`). Câu chữ viết lại bằng lời dễ hiểu; thuật ngữ CTDL&GT hiện thành nhãn nhỏ cạnh chữ.
+- **Thí sinh tự đăng ký:** trang `/register` (liên kết ở trang đăng nhập). Mỗi tài khoản mới được cấp mã hồ sơ riêng `HS-TS003`, `HS-TS004`… và số điện thoại mô phỏng `0900000003`; không thu số điện thoại thật. Đăng ký xong được đăng nhập ngay.
+- **Tài khoản cán bộ:** cán bộ không tự đăng ký. Quản trị viên vào tab **Tài khoản** để tạo tài khoản cán bộ (có nút tạo mật khẩu ngẫu nhiên), xem danh sách và khóa/mở khóa tài khoản. Tài khoản bị khóa bị đăng xuất ngay; hồ sơ vẫn giữ. Bốn tài khoản mẫu bên dưới không khóa được.
+- **Lưu trữ:** bảng `accounts` trong cùng tệp SQLite, chỉ lưu muối + băm PBKDF2-SHA256 (210.000 vòng), không lưu mật khẩu. "Xóa toàn bộ dữ liệu mẫu" không xóa tài khoản. Tên đăng nhập 3–32 ký tự (chữ thường không dấu, số, `. _ -`); mật khẩu ≥ 8 ký tự, có chữ và số, không chứa tên đăng nhập. Trang đăng ký giới hạn 6 lần gửi / 10 phút, tối đa 500 tài khoản.
+- **Kiểm thử:** thêm `TuyenSinh.Tests/AccountTests.cs` (8 phương thức). `Tools/check_http_v22.py` cập nhật theo nhãn nút mới ("Tải bản sao lưu", "Xóa toàn bộ dữ liệu mẫu").
 
 ## V4.3 — Thiết kế lại giao diện
 Bản chỉ thay đổi UI trên V4.2 RC1; giữ nguyên Core, API, phân quyền, SQLite, OTP, OCR, các kiểm thử C#. Xem `Docs/UI_V4_3.md` và `Results/V4_3_browser.txt`. Chưa nghiệm thu .NET; dùng `NGHIEM_THU_RC1.cmd` để chạy gate tích hợp.
@@ -41,6 +48,8 @@ Mở http://localhost:5217 (tự chuyển sang /login). Bốn tài khoản chỉ
 | thisinh02 | ThiSinh02!Demo | Thí sinh, mã HS-TS02, điện thoại 0900000002 |
 | canbo | CanBo!Demo22 | Cán bộ tuyển sinh |
 | admin | QuanTri!Demo22 | Quản trị viên |
+
+Ngoài bốn tài khoản mẫu, thí sinh có thể tự tạo tài khoản tại `/register`; tài khoản cán bộ do quản trị viên tạo trong tab **Tài khoản** (xem V5.0).
 
 Thí sinh đăng nhập, nộp phiếu 2026 với OTP mẫu, tải chứng từ, xem tiến độ/lịch sử riêng, sửa phiếu khi cần bổ sung và nộp lại. Cán bộ sử dụng 9 mục nghiệp vụ cũ để thẩm định FIFO/OCR, quản lý hồ sơ, xếp hạng và thống kê. Quản trị viên có thêm xuất toàn bộ JSON và đặt lại kho (xác nhận trước khi xóa). Không sửa phiếu đã gán tài khoản thí sinh từ cổng cán bộ. Cán bộ có thể tiếp nhận hồ sơ mẫu ngoài hai mã dành riêng.
 
