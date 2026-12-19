@@ -12,14 +12,14 @@
 <header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V4.8 RC1 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
 @if (!loaded)
 {
-    <main id="main-content" tabindex="-1"><section class="panel"><h1>Không mở được kho SQLite</h1><p role="alert">@storageStatus</p><p>Dữ liệu cũ không bị tự động ghi đè. Kiểm tra thư mục lưu và quyền truy cập; tải lại trang.</p><button @onclick="Reload">Tải lại</button></section></main>
+    <main id="main-content" tabindex="-1"><section class="panel"><h1>Không mở được kho @StorageLabel</h1><p role="alert">@storageStatus</p><p>Dữ liệu cũ không bị tự động ghi đè. Kiểm tra cấu hình kết nối, thư mục lưu và quyền truy cập; tải lại trang.</p><button @onclick="Reload">Tải lại</button></section></main>
 }
 else
 {
 <div class="nav-shell"><nav aria-label="Chức năng" class="nav"><button class="@TabClass(0)" aria-current="@(tab == 0 ? "page" : null)" @onclick="Overview"><span class="nav-label">Tổng quan</span></button><button class="@TabClass(7)" aria-current="@(tab == 7 ? "page" : null)" @onclick="NewRegistration"><span class="nav-label">Nhập phiếu</span></button><button class="@TabClass(1)" aria-current="@(tab == 1 ? "page" : null)" @onclick="Records"><span class="nav-label">Hồ sơ</span></button><button class="@TabClass(2)" aria-current="@(tab == 2 ? "page" : null)" @onclick="Review"><span class="nav-label">Thẩm định</span></button><button class="@TabClass(8)" aria-current="@(tab == 8 ? "page" : null)" @onclick="TrackReviews"><span class="nav-label">Bổ sung &amp; tiến độ</span></button><button class="@TabClass(3)" aria-current="@(tab == 3 ? "page" : null)" @onclick="Ranking"><span class="nav-label">Xếp hạng mẫu</span></button><button class="@TabClass(4)" aria-current="@(tab == 4 ? "page" : null)" @onclick="Statistics"><span class="nav-label">Thống kê</span></button><button class="@TabClass(5)" aria-current="@(tab == 5 ? "page" : null)" @onclick="Logs"><span class="nav-label">Nhật ký</span></button><button class="@TabClass(6)" aria-current="@(tab == 6 ? "page" : null)" @onclick="Lab"><span class="nav-label">CTDL &amp; GT</span></button><button class="@TabClass(9)" aria-current="@(tab == 9 ? "page" : null)" @onclick="Experiments"><span class="nav-label">Thực nghiệm</span></button></nav></div>
 <main id="main-content" tabindex="-1">
 <div class="heading"><div><p class="eyebrow">Nghiệp vụ tuyển sinh / Mô phỏng</p><h1>@Title</h1><p>Không phải cổng tuyển sinh chính thức. Không nhập dữ liệu cá nhân thật.</p></div>@if(Accounts.IsAdmin(actor)){<button class="secondary" @onclick="Export">Xuất JSON phiên làm việc</button>}</div>
-<section class="panel storage-strip"><div class="storage-copy"><strong>Kho SQLite cục bộ · bản lưu @storeVersion</strong><p role="status">@storageStatus</p></div><div class="actions">@if(dirty){<button @onclick="RetrySave">Thử lưu lại</button>}<button class="secondary" @onclick="AskReload">Nạp lại từ SQLite</button></div>@if(askReload){<div class="storage-confirm"><p>Nạp lại sẽ bỏ các thay đổi chưa lưu và phiếu đang nhập.</p><button @onclick="Reload">Xác nhận nạp lại</button><button class="secondary" @onclick="CancelReload">Hủy</button></div>}</section>
+<section class="panel storage-strip"><div class="storage-copy"><strong>Kho @StorageLabel cục bộ · bản lưu @storeVersion</strong><p role="status">@storageStatus</p></div><div class="actions">@if(dirty){<button @onclick="RetrySave">Thử lưu lại</button>}<button class="secondary" @onclick="AskReload">Nạp lại từ @StorageLabel</button></div>@if(askReload){<div class="storage-confirm"><p>Nạp lại sẽ bỏ các thay đổi chưa lưu và phiếu đang nhập.</p><button @onclick="Reload">Xác nhận nạp lại</button><button class="secondary" @onclick="CancelReload">Hủy</button></div>}</section>
 @if (!string.IsNullOrEmpty(message)) { <div role="status" class="notice">@message <button class="small" @onclick="ClearMessage">Đóng</button></div> }
 @if (tab == 0)
 {
@@ -36,9 +36,9 @@ else
 </div>
 @if(Accounts.IsAdmin(actor))
 {
-    <section class="panel admin-center"><h2>Trung tâm quản trị</h2><p>Kho SQLite phiên bản @storeVersion · @(dirty ? "Có thay đổi chưa lưu" : "Không có thay đổi chưa lưu trong phiên này")</p><p>Quản trị viên có quyền xuất JSON nghiệp vụ và đặt lại kho demo. JSON không bao gồm tệp gốc hoặc OCR; sao lưu database riêng trước khi đặt lại.</p><div class="actions"><button class="secondary" @onclick="Export">Xuất JSON</button><button class="secondary" @onclick="Statistics">Thống kê</button><button class="secondary" @onclick="Logs">Nhật ký AVL</button></div></section>
+    <section class="panel admin-center"><h2>Trung tâm quản trị</h2><p>Kho @StorageLabel phiên bản @storeVersion · @(dirty ? "Có thay đổi chưa lưu" : "Không có thay đổi chưa lưu trong phiên này")</p><p>Quản trị viên có quyền xuất JSON nghiệp vụ và đặt lại kho demo. JSON không bao gồm tệp gốc hoặc OCR; sao lưu database riêng trước khi đặt lại.</p><div class="actions"><button class="secondary" @onclick="Export">Xuất JSON</button><button class="secondary" @onclick="Statistics">Thống kê</button><button class="secondary" @onclick="Logs">Nhật ký AVL</button></div></section>
 }
-<div class="grid"><section class="panel"><h2>Quy trình mô phỏng</h2><ol class="steps"><li>Nhập phiếu và xác thực mật khẩu + OTP mô phỏng.</li><li>Tiếp nhận bằng danh sách liên kết, chống trùng bằng bảng băm và đưa vào FIFO.</li><li>Đối chiếu học bạ, chứng nhận ưu tiên; yêu cầu bổ sung khi sai lệch.</li><li>Xếp hạng điểm mẫu bằng Max-Heap, giới hạn theo chỉ tiêu giả lập.</li><li>Tra cứu, thống kê và ghi nhật ký AVL.</li></ol><div class="actions"><button @onclick="NewRegistration">Nhập phiếu đăng ký dự thi</button>@if(Accounts.IsAdmin(actor)){<button class="secondary" @onclick="AskEmpty">Bắt đầu phiên trống</button>}</div>@if(askEmpty){<p>Xóa toàn bộ hồ sơ, lịch sử, chứng từ, OCR và mã tra cứu trong kho SQLite demo. Xuất JSON trước nếu cần (JSON không chứa tệp). Xác nhận?</p><div class="actions"><button @onclick="StartEmpty">Xác nhận</button><button class="secondary" @onclick="CancelEmpty">Hủy</button></div>}</section><section class="panel"><h2>Toàn vẹn dữ liệu</h2><p class="integrity">@(workspace.CheckInvariant() ? "Đạt kiểm tra nội bộ" : "Phát hiện bất nhất")</p><p>Hồ sơ chờ phải xuất hiện đúng một lần trong hàng đợi; hồ sơ khác không được xuất hiện. Lịch sử thẩm định vẫn được lưu khi nộp lại phiếu.</p><p>Dữ liệu nghiệp vụ được tự lưu sau mỗi thay đổi thành công. Phiếu đang nhập, OTP và dữ liệu đối chiếu chưa ghi kết quả chỉ tồn tại trong phiên.</p></section></div>
+<div class="grid"><section class="panel"><h2>Quy trình mô phỏng</h2><ol class="steps"><li>Nhập phiếu và xác thực mật khẩu + OTP mô phỏng.</li><li>Tiếp nhận bằng danh sách liên kết, chống trùng bằng bảng băm và đưa vào FIFO.</li><li>Đối chiếu học bạ, chứng nhận ưu tiên; yêu cầu bổ sung khi sai lệch.</li><li>Xếp hạng điểm mẫu bằng Max-Heap, giới hạn theo chỉ tiêu giả lập.</li><li>Tra cứu, thống kê và ghi nhật ký AVL.</li></ol><div class="actions"><button @onclick="NewRegistration">Nhập phiếu đăng ký dự thi</button>@if(Accounts.IsAdmin(actor)){<button class="secondary" @onclick="AskEmpty">Bắt đầu phiên trống</button>}</div>@if(askEmpty){<p>Xóa toàn bộ hồ sơ, lịch sử, chứng từ, OCR và mã tra cứu trong kho @StorageLabel demo. Xuất JSON trước nếu cần (JSON không chứa tệp). Xác nhận?</p><div class="actions"><button @onclick="StartEmpty">Xác nhận</button><button class="secondary" @onclick="CancelEmpty">Hủy</button></div>}</section><section class="panel"><h2>Toàn vẹn dữ liệu</h2><p class="integrity">@(workspace.CheckInvariant() ? "Đạt kiểm tra nội bộ" : "Phát hiện bất nhất")</p><p>Hồ sơ chờ phải xuất hiện đúng một lần trong hàng đợi; hồ sơ khác không được xuất hiện. Lịch sử thẩm định vẫn được lưu khi nộp lại phiếu.</p><p>Dữ liệu nghiệp vụ được tự lưu sau mỗi thay đổi thành công. Phiếu đang nhập, OTP và dữ liệu đối chiếu chưa ghi kết quả chỉ tồn tại trong phiên.</p></section></div>
 }
 else if (tab == 1)
 {
@@ -173,10 +173,11 @@ else
 </main><footer>Đề tài CTDL&amp;GT · Bản mô phỏng độc lập · Không sử dụng cho quyết định tuyển sinh thật</footer>
 }
 @code {
+private string StorageLabel => Store.Provider == "SqlServer" ? "SQL Server" : "SQLite";
 private AdmissionWorkspace workspace = new();
 private bool loaded,dirty,askReload;
 private long storeVersion;
-private string storageStatus="Đang mở kho SQLite…";
+private string storageStatus="Đang mở kho dữ liệu…";
 private ClaimsPrincipal actor = new(new ClaimsIdentity());
 private string? reviewToken;
 private ReviewHold? reviewHold;
@@ -192,7 +193,7 @@ private void RefreshReview()
         workspace=view.Saved.Workspace;storeVersion=view.Saved.Version;
         reviewHold=view.Hold;ownsReview=view.OwnsHold;reviewActivity=view.Activity;
         if(!ownsReview)reviewToken=null;
-        storageStatus="Đã cập nhật dữ liệu SQLite.";
+        storageStatus=$"Đã cập nhật dữ liệu {StorageLabel}.";
     }
     catch(Exception e) { message=e.Message; }
 }
@@ -220,13 +221,13 @@ private void ReleaseReview()
 protected override async Task OnInitializedAsync()
 {
     actor=(await AuthState.GetAuthenticationStateAsync()).User;
-    try {Accounts.RequireStaff(actor);var saved=Store.LoadOrCreate();workspace=saved.Workspace;storeVersion=saved.Version;loaded=true;storageStatus="Đã nạp dữ liệu SQLite.";}
-    catch(Exception e) {storageStatus="Không mở được SQLite: "+e.Message;}
+    try {Accounts.RequireStaff(actor);var saved=Store.LoadOrCreate();workspace=saved.Workspace;storeVersion=saved.Version;loaded=true;storageStatus=$"Đã nạp dữ liệu {StorageLabel}.";}
+    catch(Exception e) {storageStatus=$"Không mở được {StorageLabel}: "+e.Message;}
 }
 private void Persist()
 {
     dirty=true;
-    try{Accounts.RequireStaff(actor);storeVersion=Store.Save(workspace,storeVersion);dirty=false;storageStatus="Đã lưu dữ liệu và lịch sử vào SQLite.";}
+    try{Accounts.RequireStaff(actor);storeVersion=Store.Save(workspace,storeVersion);dirty=false;storageStatus=$"Đã lưu dữ liệu và lịch sử vào {StorageLabel}.";}
     catch(Exception e){storageStatus="CHƯA LƯU — "+e.Message;}
 }
 private void RetrySave()=>Persist();
@@ -253,14 +254,14 @@ private string QueueLabel(string key){var ids=workspace.Pending();for(int i=0;i<
 private ReviewRound? LatestRound(string key){var history=workspace.ReviewHistory(key);return history.Count==0?null:history[^1];}
 private void SelectTracked(string key){trackedId=key;supplementNote="";message="";}
 private void EditTracked(Applicant a){Go(1);BeginEdit(a);}
-private void ResubmitTracked(){if(Tracked is not Applicant a)return;try{Accounts.RequireStaff(actor);workspace.ResubmitEvidence(a.Id,supplementNote);Persist();supplementNote="";trackerFilter="all";message=(dirty?"CHƯA lưu SQLite; trong phiên đã đưa hồ sơ ":"Đã ghi nhận bổ sung và đưa hồ sơ ")+a.Id+" về cuối FIFO. Chưa thẩm định lại.";}catch(Exception e) when(e is ArgumentException or InvalidOperationException or UnauthorizedAccessException){message=e.Message;}}
+private void ResubmitTracked(){if(Tracked is not Applicant a)return;try{Accounts.RequireStaff(actor);workspace.ResubmitEvidence(a.Id,supplementNote);Persist();supplementNote="";trackerFilter="all";message=(dirty?$"CHƯA lưu {StorageLabel}; trong phiên đã đưa hồ sơ ":"Đã ghi nhận bổ sung và đưa hồ sơ ")+a.Id+" về cuối FIFO. Chưa thẩm định lại.";}catch(Exception e) when(e is ArgumentException or InvalidOperationException or UnauthorizedAccessException){message=e.Message;}}
 
 private void AskEmpty()=>askEmpty=true;
 private void CancelEmpty()=>askEmpty=false;
 private void StartEmpty(){try{Accounts.RequireAdmin(actor);var empty=new AdmissionWorkspace();storeVersion=Store.Save(empty,storeVersion,reset:true);workspace=empty;dirty=false;storageStatus="Đã tạo kho demo trống và xóa chứng từ cũ.";}catch(Exception e){storageStatus="Không xóa được kho: "+e.Message;return;}trackedId=null;supplementNote=reviewNote="";askEmpty=false;ResetForm();ResetRegistration();ClearEvidence();lastCheck=null;Go(0);message="Đã bắt đầu phiên trống.";}
 private void ClearMessage()=>message="";
 private void ResetForm(){id="";name="";group="Nhóm A";score1=score2=score3=0;docs=true;editing=false;}
-private void Save(){if(!Accounts.IsActive(actor))return;if(!editing){NewRegistration();return;}try{var a=new Applicant(id,name,group,score1,score2,score3,docs);if(editing)workspace.Edit(a);else workspace.Add(a);Persist();message=(dirty?"Đã cập nhật trong phiên, CHƯA lưu SQLite: ":"Đã lưu hồ sơ ")+AdmissionWorkspace.NormalizeId(id);ResetForm();}catch(ArgumentException e){message=e.Message;}catch(InvalidOperationException e){message=e.Message;}}
+private void Save(){if(!Accounts.IsActive(actor))return;if(!editing){NewRegistration();return;}try{var a=new Applicant(id,name,group,score1,score2,score3,docs);if(editing)workspace.Edit(a);else workspace.Add(a);Persist();message=(dirty?$"Đã cập nhật trong phiên, CHƯA lưu {StorageLabel}: ":"Đã lưu hồ sơ ")+AdmissionWorkspace.NormalizeId(id);ResetForm();}catch(ArgumentException e){message=e.Message;}catch(InvalidOperationException e){message=e.Message;}}
 private void BeginEdit(Applicant a){if(AdmissionRoles.IsReservedId(a.Id)){message="Phiếu do thí sinh nộp phải do chính thí sinh sửa.";return;}if(a.Registration is not null){EditRegistration(a);return;}editing=true;id=a.Id;name=a.Name;group=a.Group;score1=a.Score1;score2=a.Score2;score3=a.Score3;docs=a.HasDocuments;message="Đang chỉnh sửa "+a.Id;}
 private void AskArchive(string key)=>archiveId=key;
 private void CancelArchive()=>archiveId=null;
@@ -305,7 +306,7 @@ private void FillIncompleteRegistration(){if(registrationEditing)return;FillRegi
 private void EditRegistration(Applicant a){ResetForm();ResetRegistration();var d=a.Registration!;registrationEditing=true;rId=a.Id;rName=a.Name;rBirth=d.BirthDate;rSchool=d.School;rGroup=a.Group;rPriority=d.Priority;rPhone=d.Phone;r1=a.Score1;r2=a.Score2;r3=a.Score3;exam=d.Form2026?.Copy()??new Exam2026();if(d.Form2026 is null){exam.Years[2].School=d.School;exam.Years[2].Marks[0]=a.Score1;exam.Years[2].Marks[1]=a.Score2;exam.Years[2].Marks[2]=a.Score3;}Go(7);}
 private void RequestOtp(){try{Accounts.RequireStaff(actor);var draft=RegistrationDraft();RegistrationRules.Validate(draft.Registration!);if(string.IsNullOrWhiteSpace(draft.Name)||string.IsNullOrWhiteSpace(draft.Id)||AdmissionRoles.IsReservedId(draft.Id))throw new ArgumentException("Nhập mã và họ tên mẫu hợp lệ trước khi lấy OTP.");demoSms=verification.Issue(password,rId,rPhone);otpDraft=DraftKey(draft);otpInput="";message="Mật khẩu đúng; đã tạo mã SMS mô phỏng.";}catch(Exception e) when(e is ArgumentException or InvalidOperationException or UnauthorizedAccessException){message=e.Message;}finally{password="";}}
 private void ConfirmOtp(){bool ok=verification.Confirm(otpInput,rId,rPhone);message=ok?"OTP hợp lệ. Có thể nộp phiếu.":"OTP không hợp lệ, hết hạn hoặc quá số lần thử.";otpInput="";if(ok)demoSms="";}
-private void SubmitRegistration(){try{Accounts.RequireStaff(actor);if(AdmissionRoles.IsReservedId(rId))throw new InvalidOperationException("Mã dành riêng cho hồ sơ thí sinh; đăng ký tại cổng thí sinh.");var a=RegistrationDraft();if(otpDraft!=DraftKey(a))throw new InvalidOperationException("Phiếu đã thay đổi sau khi yêu cầu OTP. Xác thực lại nội dung mới.");workspace.SubmitRegistration(a,verification,registrationEditing);Persist();ResetRegistration();Go(1);message=dirty?"Phiếu đã vào FIFO trong phiên nhưng CHƯA lưu SQLite.":"Đã nộp phiếu và đưa vào hàng chờ FIFO.";}catch(Exception e) when(e is ArgumentException or InvalidOperationException or UnauthorizedAccessException){message=e.Message;}}
+private void SubmitRegistration(){try{Accounts.RequireStaff(actor);if(AdmissionRoles.IsReservedId(rId))throw new InvalidOperationException("Mã dành riêng cho hồ sơ thí sinh; đăng ký tại cổng thí sinh.");var a=RegistrationDraft();if(otpDraft!=DraftKey(a))throw new InvalidOperationException("Phiếu đã thay đổi sau khi yêu cầu OTP. Xác thực lại nội dung mới.");workspace.SubmitRegistration(a,verification,registrationEditing);Persist();ResetRegistration();Go(1);message=dirty?$"Phiếu đã vào FIFO trong phiên nhưng CHƯA lưu {StorageLabel}.":"Đã nộp phiếu và đưa vào hàng chờ FIFO.";}catch(Exception e) when(e is ArgumentException or InvalidOperationException or UnauthorizedAccessException){message=e.Message;}}
 
 private Applicant[] Visible(){List<Applicant> rows;if(searchMode=="trie")rows=workspace.SearchPrefix(query);else if(searchMode=="hash"||searchMode=="binary"){rows=new();var a=searchMode=="hash"?workspace.Find(query):workspace.FindBinary(query);if(a is not null)rows.Add(a);}else rows=workspace.All();return ApplicantAlgorithms.MergeSort(rows,sortMode=="score"?ApplicantAlgorithms.CompareScore:ApplicantAlgorithms.CompareId);}
 private async Task Export(){try{Accounts.RequireAdmin(actor);await JS.InvokeVoidAsync("exportAdmission",workspace.ExportJson());message="Đã xuất bản chụp dữ liệu mô phỏng.";}catch(Exception e) when(e is JSException or UnauthorizedAccessException){message="Không xuất được dữ liệu: "+e.Message;}}

@@ -1,5 +1,8 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V4.8 RC1 (giao diện V5 của nhóm)
+# Hệ thống quản lý hồ sơ tuyển sinh — V5.1 Final (bản demo, chờ nghiệm thu PR)
 Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT, 10 thành viên. Sản phẩm mô phỏng độc lập, không phải cổng chính thức. Không nhập dữ liệu cá nhân thật. Mẫu phiếu, số điện thoại, điểm và diện ưu tiên đều giả lập.
+
+## Bàn giao V5.1
+[Hướng dẫn nghiệm thu và bàn giao Final](Docs/V5_1_FINAL_HANDOVER.md) · [Kết quả RC7](Docs/V5_1_RC7_ACCEPTANCE.md) · [Chạy Web SQL Server](Docs/V5_1_RC5_WEB_SQL_SERVER.md). Hai provider SQLite / SQL Server, mặc định SQLite; kiểm thử cả hai trên CI. Không tự chuyển kho thật. Các mục phiên bản bên dưới là lịch sử phát triển.
 
 ## Chạy
 Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (162 phương thức kiểm thử, xem kết quả CI của PR hiện hành).

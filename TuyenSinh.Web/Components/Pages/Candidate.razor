@@ -3,6 +3,7 @@
 @inject AuthenticationStateProvider AuthState
 @inject DemoAccounts Accounts
 @inject CandidateWorkspace Portal
+@inject SqliteWorkspaceStore Store
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 <PageTitle>Cổng thí sinh | Tuyển sinh mô phỏng</PageTitle>
@@ -114,6 +115,7 @@
     }
 </main><footer>Đề tài CTDL&amp;GT · Cổng thí sinh mô phỏng · Không nhập dữ liệu cá nhân thật</footer>
 @code {
+    private string StorageLabel => Store.Provider == "SqlServer" ? "SQL Server" : "SQLite";
     private ClaimsPrincipal actor=new(new ClaimsIdentity());
     private CandidateIdentity? identity;
     private CandidateView? view;
@@ -247,7 +249,7 @@
                 var d=saved.Data;name=d.Name;birth=d.Birth;group=d.Group;priority=d.Priority;exam=d.Exam;step=d.Step;
                 draftRevision=saved.BaseRevision;draftTag=saved.Tag;observedDraftJson=savedDraftJson=SqliteWorkspaceStore.SerializeDraft(d);formOpen=true;
                 draftStatus="Đã khôi phục phiếu nháp. Xác thực OTP lại trước khi nộp.";
-                status="Đã khôi phục phiếu nháp từ SQLite.";
+                status=$"Đã khôi phục phiếu nháp từ {StorageLabel}.";
             }
             else status="Đã nạp tiến độ.";
         }
@@ -296,6 +298,6 @@
     private bool DraftVerified(){try{return identity is not null && otp.IsVerified(identity.ApplicantId,identity.Phone)&&otpDraft==DraftKey(RegistrationDraft());}catch(ArgumentException){return false;}catch(UnauthorizedAccessException){return false;}}
     private void RequestOtp(){if(!formOpen||step!=5)return;try{if(!ReviewReady())return;var own=Accounts.RequireCandidate(actor);var draft=RegistrationDraft();sms=otp.Issue("Demo@12345",own.ApplicantId,own.Phone);otpDraft=DraftKey(draft);code="";status="Đã tạo OTP điện thoại mô phỏng.";}catch(Exception e){status=e.Message;}}
     private void ConfirmOtp(){if(!formOpen||step!=5)return;try{var own=Accounts.RequireCandidate(actor);bool ok=otp.Confirm(code,own.ApplicantId,own.Phone);code="";if(ok)sms="";status=ok?"OTP hợp lệ.":"OTP sai, hết hạn hoặc quá số lần thử.";}catch(Exception e){status=e.Message;}}
-    private void Submit(){if(view is null||!formOpen||step!=5)return;try{if(!ReviewReady())return;var a=RegistrationDraft();if(!DraftVerified())throw new InvalidOperationException("Phiếu đã thay đổi hoặc OTP hết hiệu lực. Xác thực lại nội dung mới.");if(!PersistDraft())throw new InvalidOperationException("Không thể lưu phiếu nháp hiện tại. Kiểm tra thông báo trên phiếu.");var latest=Portal.Load(actor);if((latest.Applicant?.Revision??0)!=draftRevision||latest.Applicant?.Status!=view.Applicant?.Status)throw new InvalidOperationException("Trạng thái hồ sơ đã thay đổi. Tải lại trang.");view=Portal.Submit(actor,latest.Version,a,otp,draftTag);ResetForm();status="Đã lưu phiếu vào SQLite và đưa vào cuối FIFO.";}catch(Exception e){status=e.Message;}}
+    private void Submit(){if(view is null||!formOpen||step!=5)return;try{if(!ReviewReady())return;var a=RegistrationDraft();if(!DraftVerified())throw new InvalidOperationException("Phiếu đã thay đổi hoặc OTP hết hiệu lực. Xác thực lại nội dung mới.");if(!PersistDraft())throw new InvalidOperationException("Không thể lưu phiếu nháp hiện tại. Kiểm tra thông báo trên phiếu.");var latest=Portal.Load(actor);if((latest.Applicant?.Revision??0)!=draftRevision||latest.Applicant?.Status!=view.Applicant?.Status)throw new InvalidOperationException("Trạng thái hồ sơ đã thay đổi. Tải lại trang.");view=Portal.Submit(actor,latest.Version,a,otp,draftTag);ResetForm();status=$"Đã lưu phiếu vào {StorageLabel} và đưa vào cuối FIFO.";}catch(Exception e){status=e.Message;}}
     private void Supplement(){if(view is null)return;try{view=Portal.Supplement(actor,view.Version,note);note="";ResetForm();status="Đã ghi nhận bổ sung và đưa lại vào FIFO.";}catch(Exception e){status=e.Message;}}
 }

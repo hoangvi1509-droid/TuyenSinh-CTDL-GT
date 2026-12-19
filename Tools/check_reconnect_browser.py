@@ -1,11 +1,21 @@
-"""Real local Blazor browser smoke. Uses only synthetic data; never submit admission records.
+"""Real local Blazor browser smoke. Uses only synthetic data; never submit real admission records.
 Run on isolated acceptance server after HTTP/SSR gate. Playwright >=1.48.
 """
-import re, sys, shutil
+import re, sys, shutil, os, base64
+from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
 
 base=sys.argv[1].rstrip("/")
+provider=sys.argv[2] if len(sys.argv)>2 else "SQLite"
+assert provider in ("SQLite","SQL Server")
+# Reset is allowed only on a disposable acceptance database.
+if provider=="SQL Server":
+    assert os.environ.get("TUYENSINH_STORE_PROVIDER")=="SqlServer"
+    assert re.search(r"(?:^|;)Database=TuyenSinhWebDemo_[0-9a-f]{32};",os.environ.get("TUYENSINH_WEB_SQLSERVER",""))
+else:
+    db=Path(os.environ.get("TUYENSINH_ACCEPTANCE_DB",""))
+    assert db.is_absolute() and db.name=="acceptance.sqlite3" and db.parent.name.startswith("tuyensinh-rc1-")
 url=urlparse(base)
 assert url.scheme=="http" and url.hostname=="127.0.0.1" and url.port and not url.path
 with sync_playwright() as p:
@@ -59,7 +69,7 @@ with sync_playwright() as p:
         expect(page.get_by_text(re.compile(r"Đã lưu nháp lúc"))).to_be_visible(timeout=10000)
         page.reload()
         expect(page.get_by_text("Phiếu đăng ký · Bước 2/5",exact=True)).to_be_visible(timeout=15000)
-        expect(page.locator(".notice").filter(has_text="Đã khôi phục phiếu nháp từ SQLite.")).to_be_visible()
+        expect(page.locator(".notice").filter(has_text=f"Đã khôi phục phiếu nháp từ {provider}.")).to_be_visible()
         page.wait_for_timeout(1400)
         page.get_by_role("button",name="Quay lại",exact=True).click()
         expect(page.get_by_text("Phiếu đăng ký · Bước 1/5",exact=True)).to_be_visible(timeout=15000)
@@ -111,7 +121,7 @@ with sync_playwright() as p:
             expect(page.get_by_text(f"Phiếu đăng ký · Bước {next_step}/5",exact=True)).to_be_visible()
         expect(page.get_by_role("button",name="Nộp phiếu để thẩm định",exact=True)).to_be_disabled()
         print("Chromium 390px: multi-step checklist, focus, conditional documents, partial year, OTP reset: PASS")
-        # Explicit cancellation removes the SQLite draft, not just the browser fields.
+        # Explicit cancellation removes the persisted draft, not just the browser fields.
         page.once("dialog",lambda dialog: dialog.accept())
         page.get_by_role("button",name="Hủy phiếu nháp",exact=True).click()
         expect(page.get_by_text("Đã xóa phiếu nháp.",exact=True)).to_be_visible()
@@ -149,5 +159,64 @@ with sync_playwright() as p:
         officer2.get_by_role("button",name="Nhả hồ sơ").click()
         expect(officer2.get_by_role("button",name="Nhận hồ sơ đầu hàng")).to_be_visible()
         print("Chromium 390px: two officers, exclusive FIFO hold, release, handoff, renewal: PASS")
+        # Reset the isolated fixture after the original staff handoff regression.
+        admin=browser.new_page(viewport={"width":1280,"height":900})
+        admin.goto(base+"/login")
+        admin.get_by_label("Tài khoản",exact=True).fill("admin")
+        admin.get_by_label("Mật khẩu",exact=True).fill("QuanTri!Demo22")
+        admin.get_by_role("button",name="Đăng nhập",exact=True).click()
+        expect(admin.get_by_role("button",name="Bắt đầu phiên trống",exact=True)).to_be_visible()
+        admin.wait_for_timeout(1400)
+        admin.get_by_role("button",name="Bắt đầu phiên trống",exact=True).click()
+        admin.get_by_role("button",name="Xác nhận",exact=True).click()
+        expect(admin.get_by_text("Đã tạo kho demo trống và xóa chứng từ cũ.",exact=True)).to_be_visible(timeout=15000)
+        print("Browser: isolated admin reset: PASS")
+        candidate=browser.new_page(viewport={"width":390,"height":844})
+        candidate.goto(base+"/")
+        candidate.get_by_role("button",name="Bắt đầu đăng ký",exact=True).click()
+        candidate.get_by_role("link",name="Tiếp tục nhập phiếu").click()
+        expect(candidate.get_by_role("heading",name="Hồ sơ dự tuyển của tôi")).to_be_visible()
+        candidate.wait_for_timeout(1400)
+        candidate.get_by_role("button",name="Bắt đầu đăng ký",exact=True).click()
+        expect(candidate.get_by_text("Phiếu đăng ký · Bước 1/5",exact=True)).to_be_visible()
+        candidate.get_by_role("button",name="Điền mẫu",exact=True).click()
+        for step in (2,3,4,5):
+            candidate.get_by_role("button",name="Tiếp tục",exact=True).click()
+            expect(candidate.get_by_text(f"Phiếu đăng ký · Bước {step}/5",exact=True)).to_be_visible()
+        candidate.get_by_role("button",name="Gửi OTP mẫu",exact=True).click()
+        sms=candidate.locator(".demo-sms p")
+        expect(sms).to_have_text(re.compile(r"^[0-9]{6}$"))
+        candidate.get_by_label("Mã OTP",exact=True).fill(sms.inner_text())
+        candidate.get_by_role("button",name="Xác nhận OTP",exact=True).click()
+        expect(candidate.get_by_text("Đã xác thực",exact=True)).to_be_visible()
+        candidate.get_by_role("button",name="Nộp phiếu để thẩm định",exact=True).click()
+        expect(candidate.locator(".notice").filter(has_text=f"Đã lưu phiếu vào {provider} và đưa vào cuối FIFO.")).to_be_visible(timeout=15000)
+        expect(candidate.locator(".portal-track [aria-current=step]")).to_have_text("Thẩm định")
+        candidate.reload()
+        expect(candidate.locator(".portal-track [aria-current=step]")).to_have_text("Thẩm định")
+        candidate.wait_for_timeout(1400)
+        archive=candidate.locator(".document-archive")
+        png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==")
+        archive.locator("input[type=file]").set_input_files({"name":"hocba-mau.png","mimeType":"image/png","buffer":png})
+        archive.get_by_role("button",name=f"Lưu chứng từ vào {provider}",exact=True).click()
+        expect(archive.get_by_text("hocba-mau.png",exact=True)).to_be_visible(timeout=15000)
+        candidate.reload()
+        expect(archive.get_by_text("hocba-mau.png",exact=True)).to_be_visible(timeout=15000)
+        print("Browser: candidate submission, OTP, persistent FIFO state and document upload/reload: PASS")
+        officer=staff_page("canbo","CanBo!Demo22")
+        officer.get_by_role("button",name="Nhận hồ sơ đầu hàng").click()
+        expect(officer.get_by_role("button",name="Nhả hồ sơ")).to_be_visible()
+        officer.get_by_role("button",name="Ghi kết quả kiểm tra",exact=True).click()
+        expect(officer.locator(".notice").filter(has_text="Đã lưu kết quả:")).to_be_visible(timeout=15000)
+        candidate.reload()
+        expect(candidate.locator(".portal-track [aria-current=step]")).to_have_text("Bổ sung nếu cần")
+        candidate.wait_for_timeout(1400)
+        candidate.get_by_label("Nội dung bổ sung",exact=True).fill("Bổ sung chứng từ giả lập")
+        candidate.get_by_role("button",name="Gửi yêu cầu thẩm định lại",exact=True).click()
+        expect(candidate.locator(".notice").filter(has_text="Đã ghi nhận bổ sung và đưa lại vào FIFO.")).to_be_visible(timeout=15000)
+        expect(candidate.locator(".portal-track [aria-current=step]")).to_have_text("Thẩm định")
+        candidate.reload()
+        expect(candidate.locator(".portal-track [aria-current=step]")).to_have_text("Thẩm định")
+        print("Browser: recorded review, candidate correction and resubmission, persistent FIFO state: PASS")
     finally:
         browser.close()
