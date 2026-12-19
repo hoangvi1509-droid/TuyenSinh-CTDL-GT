@@ -21,7 +21,7 @@ public static class AuthPages
     {
         if(c.User.Identity?.IsAuthenticated==true)return Results.Redirect(c.User.IsInRole(AdmissionRoles.Candidate)?"/candidate":"/");
         string error=c.Request.Query.ContainsKey("error")?"<p class=\"notice\" role=\"alert\">Không đăng nhập được. Kiểm tra lại tên đăng nhập và mật khẩu, hoặc thử lại sau ít phút.</p>":"";
-        return Page(c,"Đăng nhập",error+"<p>Dùng tài khoản thử nghiệm dành cho cán bộ hoặc thí sinh.</p><form class=\"fields\" method=\"post\" action=\"/login\">"+Token(c,csrf)+"<label>Tên đăng nhập<input name=\"username\" autocomplete=\"username\" required maxlength=\"64\"></label><label>Mật khẩu<input type=\"password\" name=\"password\" autocomplete=\"current-password\" required maxlength=\"128\"></label><button type=\"submit\">Đăng nhập</button></form><p class=\"auth-switch\">Chưa có tài khoản? <a href=\"/register\">Đăng ký tài khoản thí sinh</a></p><p class=\"muted\">Tài khoản cán bộ do quản trị viên cấp. Tài khoản thử nghiệm có sẵn được liệt kê trong tệp README của dự án.</p>");
+        return Page(c,"Đăng nhập",error+"<p>Dành cho thí sinh và cán bộ tuyển sinh.</p><form class=\"fields\" method=\"post\" action=\"/login\">"+Token(c,csrf)+"<label>Tên đăng nhập<input name=\"username\" autocomplete=\"username\" required maxlength=\"64\"></label><label>Mật khẩu<input type=\"password\" name=\"password\" autocomplete=\"current-password\" required maxlength=\"128\"></label><button type=\"submit\">Đăng nhập</button></form><p class=\"auth-switch\">Chưa có tài khoản? <a href=\"/register\">Đăng ký tài khoản thí sinh</a></p><p class=\"muted\">Tài khoản cán bộ do quản trị viên cấp. Tài khoản mẫu có trong tệp README.</p>");
     }
     public static async Task<IResult> SignIn(HttpContext c,IAntiforgery csrf,DemoAccounts accounts)
     {
@@ -43,17 +43,15 @@ public static class AuthPages
     private static IResult RegisterPage(HttpContext c,IAntiforgery csrf,string error,string username,string displayName,int status)
     {
         string alert=error.Length>0?"<p class=\"notice\" role=\"alert\">"+WebUtility.HtmlEncode(error)+"</p>":"";
-        return Page(c,"Đăng ký tài khoản thí sinh",alert+"<p>Tạo tài khoản để nộp phiếu đăng ký và theo dõi hồ sơ của bạn. Chỉ nhập thông tin giả.</p>"
-            +"<form class=\"fields\" method=\"post\" action=\"/register\">"+Token(c,csrf)
+        return Page(c,"Đăng ký tài khoản thí sinh",alert+"<p>Tạo tài khoản để nộp phiếu và theo dõi hồ sơ. Chỉ nhập thông tin giả.</p>"
+            +"<form class=\"fields register-form\" method=\"post\" action=\"/register\">"+Token(c,csrf)
             +"<label>Họ tên<input name=\"display_name\" autocomplete=\"name\" required minlength=\"2\" maxlength=\"100\" value=\""+WebUtility.HtmlEncode(displayName)+"\"></label>"
-            +"<label>Tên đăng nhập<input name=\"username\" autocomplete=\"username\" required minlength=\"3\" maxlength=\"32\" pattern=\"[a-zA-Z0-9][a-zA-Z0-9._\\-]{2,31}\" aria-describedby=\"username-hint\" value=\""+WebUtility.HtmlEncode(username)+"\"></label>"
-            +"<p id=\"username-hint\" class=\"muted\">3–32 ký tự: chữ không dấu, số và các dấu . _ -</p>"
-            +"<label>Mật khẩu<input type=\"password\" name=\"password\" autocomplete=\"new-password\" required minlength=\"8\" maxlength=\"128\" aria-describedby=\"password-hint\"></label>"
-            +"<p id=\"password-hint\" class=\"muted\">Ít nhất 8 ký tự, có cả chữ và số.</p>"
+            +"<label>Tên đăng nhập<input name=\"username\" autocomplete=\"username\" required minlength=\"3\" maxlength=\"32\" pattern=\"[a-zA-Z0-9][a-zA-Z0-9._\\-]{2,31}\" aria-describedby=\"username-hint\" value=\""+WebUtility.HtmlEncode(username)+"\"><small id=\"username-hint\" class=\"field-hint\">3–32 ký tự: chữ không dấu, số, dấu . _ -</small></label>"
+            +"<label>Mật khẩu<input type=\"password\" name=\"password\" autocomplete=\"new-password\" required minlength=\"8\" maxlength=\"128\" aria-describedby=\"password-hint\"><small id=\"password-hint\" class=\"field-hint\">Ít nhất 8 ký tự, có cả chữ và số.</small></label>"
             +"<label>Nhập lại mật khẩu<input type=\"password\" name=\"confirm\" autocomplete=\"new-password\" required minlength=\"8\" maxlength=\"128\"></label>"
             +"<label class=\"check\"><input type=\"checkbox\" name=\"agree\" value=\"yes\" required> Tôi hiểu đây là bản mô phỏng học tập và chỉ nhập thông tin giả.</label>"
             +"<button type=\"submit\">Tạo tài khoản</button></form>"
-            +"<p class=\"auth-switch\">Đã có tài khoản? <a href=\"/login\">Đăng nhập</a></p><p class=\"muted\">Cán bộ tuyển sinh không tự đăng ký; quản trị viên sẽ cấp tài khoản.</p>",status);
+            +"<p class=\"auth-switch\">Đã có tài khoản? <a href=\"/login\">Đăng nhập</a></p><p class=\"muted\">Tài khoản cán bộ do quản trị viên cấp.</p>",status);
     }
     public static async Task<IResult> SignUp(HttpContext c,IAntiforgery csrf,DemoAccounts accounts)
     {

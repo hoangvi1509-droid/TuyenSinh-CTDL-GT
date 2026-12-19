@@ -308,6 +308,31 @@ footer { max-width:var(--page); margin:0 auto; padding:24px var(--gutter) 40px; 
 .auth-card form .muted { margin:-10px 0 4px; font-size:14px; }
 .auth-shell>p { color:var(--muted); font-size:14px; margin:clamp(10px,2vh,18px) 0 0; text-align:center; }
 
+/* Sign-in / sign-up sizing: everything scales with the window height so the whole card fits on one screen
+   (1366×657 laptop up to 1920×1080), without shrinking body text below 15px. */
+.auth-shell { padding:clamp(12px,2.6vh,28px) var(--gutter); }
+.auth-brand { margin-bottom:clamp(10px,1.8vh,18px); font-size:14.5px; }
+.auth-brand .mark { width:clamp(40px,5.4vh,52px); height:clamp(40px,5.4vh,52px); }
+.auth-intro,.auth-card { padding:clamp(22px,3.8vh,40px) clamp(24px,3.2vw,44px); }
+.auth-intro h2 { font-size:clamp(26px,2.3vw,34px); margin:6px 0 10px; }
+.auth-intro p { font-size:15.5px; margin:0 0 10px; }
+.auth-feature { padding:clamp(7px,1.25vh,11px) 0; font-size:15.5px; }
+.auth-card h1 { font-size:clamp(26px,2.1vw,30px); margin:0 0 6px; }
+.auth-card > p { font-size:15.5px; margin:0 0 clamp(10px,1.8vh,18px); }
+.auth-card .fields { gap:clamp(10px,1.7vh,16px); }
+.auth-card label { margin-bottom:0; }
+.auth-card input:not([type=checkbox]) { min-height:clamp(40px,5vh,46px); padding-block:8px; margin-top:5px; }
+.auth-card form button { min-height:clamp(42px,5.2vh,48px); margin-top:4px; }
+.auth-card .auth-switch { margin:clamp(10px,1.8vh,16px) 0 2px; }
+.auth-card .muted { font-size:14px; line-height:1.5; margin:4px 0 0; }
+.auth-card form .muted { margin:-6px 0 0; font-size:13.5px; }
+.auth-shell>p { margin-top:clamp(8px,1.6vh,14px); font-size:13.5px; }
+/* Sign-up: two columns of fields on wide screens so the form fits one screen */
+.auth-card .register-form { grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:16px; align-items:start; }
+.auth-card .register-form > .check,.auth-card .register-form > button { grid-column:1/-1; }
+.auth-card .field-hint { display:block; margin-top:5px; font-size:13px; font-weight:500; color:var(--muted); line-height:1.4; }
+@media (max-width:1100px) { .auth-card .register-form { grid-template-columns:minmax(0,1fr); } }
+
 /* ---------- Theme toggle sits on the palette ---------- */
 .theme-toggle { background:var(--paper); color:var(--seal-ink); border-color:var(--line-strong); box-shadow:var(--shadow-2); font-size:14px; min-height:46px; }
 .theme-toggle:hover:not(:disabled) { background:var(--seal-soft); color:var(--seal-ink); }

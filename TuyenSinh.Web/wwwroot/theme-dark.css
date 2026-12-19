@@ -458,6 +458,7 @@ html[data-theme="dark"] .auth-card{border:0}
 html[data-theme="dark"] .auth-switch{color:var(--ink)}
 html[data-theme="dark"] .auth-switch a{color:var(--seal)}
 html[data-theme="dark"] .auth-shell>p{color:var(--muted)}
+html[data-theme="dark"] .auth-card .field-hint{color:var(--muted)}
 html[data-theme="dark"] .theme-toggle{background:var(--paper);color:var(--seal-ink);border-color:var(--line-strong)}
 html[data-theme="dark"] .theme-toggle:hover:not(:disabled){background:var(--seal-soft);color:var(--seal-ink)}
 @media (max-width:800px){
