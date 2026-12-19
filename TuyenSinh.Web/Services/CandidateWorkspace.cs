@@ -22,6 +22,8 @@ public sealed class CandidateWorkspace(SqliteWorkspaceStore store, DemoAccounts 
     public StoredCandidateDraft? LoadDraft(ClaimsPrincipal user)=>store.LoadDraft(RequireCurrentAccess(user));
     public StoredCandidateDraft SaveDraft(ClaimsPrincipal user,int baseRevision,CandidateDraft draft,string? expectedTag)
         =>store.SaveDraft(RequireCurrentAccess(user),baseRevision,draft,expectedTag);
+    public int AttachPracticePictures(ClaimsPrincipal user,long version,int revision)
+        => store.AddPracticePictures(RequireCurrentAccess(user),version,revision);
     public void DeleteDraft(ClaimsPrincipal user,string? expectedTag)=>store.DeleteDraft(RequireCurrentAccess(user),expectedTag);
     private static CandidateView Project(StoredWorkspace saved,string id)
     {

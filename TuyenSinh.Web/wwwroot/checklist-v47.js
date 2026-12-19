@@ -17,3 +17,9 @@ window.focusCandidateChecklistField = (label) => {
     target ||= document.getElementById('candidate-checklist-heading');
     if (target) {target.focus({preventScroll:true});target.scrollIntoView({block:'center',inline:'nearest'});}
 };
+
+window.focusPracticeUpload = () => {
+    const input = document.querySelector('.candidate-main .document-archive input[type="file"]');
+    input?.focus({preventScroll:true});
+    input?.scrollIntoView({block:'center'});
+};

@@ -186,13 +186,47 @@ public sealed partial class SqliteWorkspaceStore
     }
     public long AddDocument(long version,string applicantId,int revision,string kind,string name,byte[] data)
     {
+        using var c=Open();using var t=BeginStore(c);var a=RequireApplicant(c,t,version,applicantId);
+        long id=InsertDocument(c,t,a,revision,kind,name,data);
+        t.Commit();
+        return id;
+    }
+
+    // Import only missing kinds on the candidate's own current revision. A failure,
+    // including reaching the quota, rolls back every insert in this batch.
+    internal int AddPracticePictures(CandidateIdentity own,long version,int revision)
+    {
+        using var c=Open();
+        using var t=BeginStore(c);
+        RequireGrant(c,t,own);
+        var applicant=RequireApplicant(c,t,version,own.ApplicantId);
+        if(applicant.Revision!=revision || applicant.Status!=FileStatus.Pending ||
+           PracticeProfiles.Identify(applicant) is not PracticeCase sample)
+            throw new InvalidOperationException("Chỉ thêm bộ ảnh cho phiếu thực hành đang chờ thẩm định.");
+        var existing=new List<string>();
+        using(var find=Command(c,t,"SELECT kind FROM documents WHERE applicant_id=$a AND revision=$r",
+            ("$a",applicant.Id),("$r",revision)))
+        using(var reader=find.ExecuteReader())
+            while(reader.Read())existing.Add(reader.GetString(0));
+        int count=0;
+        foreach(var picture in PracticeProfiles.Pictures(sample))
+        {
+            if(existing.Contains(picture.Kind))continue;
+            InsertDocument(c,t,applicant,revision,picture.Kind,picture.Name,picture.Bytes);
+            count++;
+        }
+        t.Commit();
+        return count;
+    }
+
+    private long InsertDocument(DbConnection c,DbTransaction t,Applicant a,int revision,string kind,string name,byte[] data)
+    {
         if(data.Length is <1 or >MaxDocumentBytes)throw new ArgumentException("Tệp tối đa 10 MB.");
         bool known=false;foreach(var k in Kinds)if(k==kind)known=true;
         if(!known)throw new ArgumentException("Chọn loại chứng từ.");
         name=Path.GetFileName(name.Replace('\\','/'));if(string.IsNullOrWhiteSpace(name)||name.Length>180)throw new ArgumentException("Tên tệp không hợp lệ.");
         foreach(char ch in name)if(char.IsControl(ch))throw new ArgumentException("Tên tệp không hợp lệ.");
         string mime=MimeFor(name,data);
-        using var c=Open();using var t=BeginStore(c);var a=RequireApplicant(c,t,version,applicantId);
         if(a.Revision!=revision || a.Status is FileStatus.Verified or FileStatus.Archived)throw new InvalidOperationException("Chỉ đính kèm vào phiên bản phiếu hiện hành đang chờ hoặc cần bổ sung.");
         using(var limits=Command(c,t,sqlServer?"SELECT COUNT_BIG(*),COALESCE(SUM(CONVERT(bigint,DATALENGTH(content))),0) FROM documents":"SELECT count(*),coalesce(sum(length(content)),0) FROM documents"))
         using(var r=limits.ExecuteReader()) {r.Read();if(r.GetInt64(0)>=MaxDocuments||r.GetInt64(1)+data.Length>MaxTotalBytes)throw new InvalidOperationException("Kho demo đã đạt giới hạn 200 tệp hoặc 100 MB.");}
@@ -200,7 +234,7 @@ public sealed partial class SqliteWorkspaceStore
             "INSERT INTO documents(applicant_id,revision,kind,filename,mime,uploaded_utc,content) OUTPUT INSERTED.id VALUES($a,$r,$k,$n,$m,$u,$b)":
             "INSERT INTO documents(applicant_id,revision,kind,filename,mime,uploaded_utc,content) VALUES($a,$r,$k,$n,$m,$u,$b) RETURNING id";
         using var cmd=Command(c,t,insert,("$a",a.Id),("$r",revision),("$k",kind),("$n",name),("$m",mime),("$u",DateTimeOffset.UtcNow.ToString("O")),("$b",data));
-        long id=(long)cmd.ExecuteScalar()!;t.Commit();return id;
+        return (long)cmd.ExecuteScalar()!;
     }
     private string Metadata=>sqlServer?"id,applicant_id,revision,kind,filename,mime,CONVERT(bigint,DATALENGTH(content)),uploaded_utc":"id,applicant_id,revision,kind,filename,mime,length(content),uploaded_utc";
     private static StoredDocument Info(DbDataReader r)=>new(r.GetInt64(0),r.GetString(1),r.GetInt32(2),r.GetString(3),r.GetString(4),r.GetString(5),r.GetInt64(6),r.GetString(7));

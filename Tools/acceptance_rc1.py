@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[1]
 STAMP=datetime.datetime.now().strftime('%Y%m%d_%H%M%S_%f')
 OUT=ROOT/'Results'/('RC1_'+STAMP)
-EXPECTED=162
+EXPECTED=166
 
 def main():
     OUT.mkdir(parents=True,exist_ok=False)
@@ -22,7 +22,7 @@ def main():
         with (OUT/(name+'.log')).open('wb') as log:
             result=subprocess.run(args,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,timeout=timeout,env=env)
         if result.returncode!=0:
-            if name=='reconnect_browser':print((OUT/(name+'.log')).read_text(encoding='utf-8',errors='replace')[-8000:],flush=True)
+            if name in ('build','test','reconnect_browser'):print((OUT/(name+'.log')).read_text(encoding='utf-8',errors='replace')[-8000:],flush=True)
             raise RuntimeError(f'{name} exit {result.returncode}; see {name}.log')
         record(name,'PASS')
     dotnet=shutil.which('dotnet')
