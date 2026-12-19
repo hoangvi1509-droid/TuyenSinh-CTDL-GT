@@ -31,6 +31,8 @@ builder.Services.AddRateLimiter(options=>{
     options.AddFixedWindowLimiter("demo-register",o=>{o.PermitLimit=6;o.Window=TimeSpan.FromMinutes(10);o.QueueLimit=0;});
 });
 builder.Services.AddSingleton<LocalOcrService>();
+// Transcript auto-fill: Claude vision when ANTHROPIC_API_KEY (or Ai:AnthropicApiKey) is set and the person agrees; otherwise local Tesseract.
+builder.Services.AddSingleton(sp=>new TranscriptAutoFill(sp.GetRequiredService<IConfiguration>(),sp.GetRequiredService<LocalOcrService>(),new HttpClient{Timeout=TimeSpan.FromSeconds(90)}));
 // Separate store so an old V2.1 process cannot accidentally open the same demo file.
 var storePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TuyenSinhBTL","v22","admissions.sqlite3");
 // The acceptance runner sets a unique path in its own temporary directory. No migration or deletion of the regular store.

@@ -1,8 +1,8 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V5.0
+# Hệ thống quản lý hồ sơ tuyển sinh — V5.1
 Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT, 10 thành viên. Sản phẩm mô phỏng độc lập, không phải cổng chính thức. Không nhập dữ liệu cá nhân thật. Mẫu phiếu, số điện thoại, điểm và diện ưu tiên đều giả lập.
 
 ## Chạy
-Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (138 phương thức kiểm thử).
+Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (144 phương thức kiểm thử).
 
 ## V5.0 — Giao diện mới, đăng ký thí sinh, tài khoản cán bộ
 - **Giao diện:** màu theo huy hiệu Học viện (`wwwroot/theme-v50.css`), chế độ sáng/tối (`theme-dark.css`, `theme-toggle.js`; sinh lại bằng `python Tools/gen_dark_theme.py TuyenSinh.Web/wwwroot TuyenSinh.Web/wwwroot/theme-dark.css`). Câu chữ viết lại bằng lời dễ hiểu; thuật ngữ CTDL&GT hiện thành nhãn nhỏ cạnh chữ.
@@ -10,6 +10,15 @@ Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `Tu
 - **Tài khoản cán bộ:** cán bộ không tự đăng ký. Quản trị viên vào tab **Tài khoản** để tạo tài khoản cán bộ (có nút tạo mật khẩu ngẫu nhiên), xem danh sách và khóa/mở khóa tài khoản. Tài khoản bị khóa bị đăng xuất ngay; hồ sơ vẫn giữ. Bốn tài khoản mẫu bên dưới không khóa được.
 - **Lưu trữ:** bảng `accounts` trong cùng tệp SQLite, chỉ lưu muối + băm PBKDF2-SHA256 (210.000 vòng), không lưu mật khẩu. "Xóa toàn bộ dữ liệu mẫu" không xóa tài khoản. Tên đăng nhập 3–32 ký tự (chữ thường không dấu, số, `. _ -`); mật khẩu ≥ 8 ký tự, có chữ và số, không chứa tên đăng nhập. Trang đăng ký giới hạn 6 lần gửi / 10 phút, tối đa 500 tài khoản.
 - **Kiểm thử:** thêm `TuyenSinh.Tests/AccountTests.cs` (8 phương thức). `Tools/check_http_v22.py` cập nhật theo nhãn nút mới ("Tải bản sao lưu", "Xóa toàn bộ dữ liệu mẫu").
+
+## V5.1 — Tự điền bảng điểm từ ảnh (AI)
+Trong mục **Quá trình học THPT** của phiếu (trang cán bộ "Nhập phiếu" và bước 3 của thí sinh) có khung **Tự điền từ ảnh học bạ**: chọn lớp, chọn ảnh một trang học bạ (JPG/PNG/WebP), bấm **Đọc ảnh và điền**. Giá trị chỉ được điền vào phiếu nháp; người dùng vẫn phải kiểm tra và nộp bằng OTP như cũ.
+- **Hai chế độ đọc** (`TuyenSinh.Web/Services/TranscriptAutoFill.cs`):
+  - *AI Claude (đám mây)*: chỉ dùng khi đã đặt API key **và** người dùng đánh dấu ô đồng ý gửi ảnh. Ảnh tối đa 5 MB. AI trả về JSON gồm giá trị và độ tin cậy cho từng ô (tên trường, khu vực, mã tỉnh, mã trường, học tập, rèn luyện, 10 môn — chỉ cột *Cả năm*).
+  - *Tesseract trên máy*: khi không có key hoặc không đồng ý. Dùng `GradeTableOcr.ExtractAnnualTable` và độ tin cậy từng chữ của Tesseract; chỉ điền điểm các môn.
+- **Ô tô đỏ** = máy chưa chắc chắn: độ tin cậy dưới 85% (đổi bằng `Ai:ConfidenceThreshold`), xếp loại lạ, điểm có hơn 1 chữ số thập phân (làm tròn lên), ảnh có vẻ là lớp khác lớp đã chọn hoặc là phiếu học kỳ. Di chuột vào ô để xem lý do. Ô sửa xong tự hết đỏ; nút **Đã kiểm tra, bỏ tô màu** xác nhận phần còn lại. Điểm ngoài 0–10 hoặc không phải số bị bỏ qua, không điền.
+- **Cấu hình API key** (không lưu trong mã nguồn): trên Windows mở cmd và chạy `setx ANTHROPIC_API_KEY "sk-ant-..."`, rồi mở lại Visual Studio/terminal. Tùy chọn: `Ai__Model` (mặc định `claude-sonnet-5-5`), `Ai__ConfidenceThreshold` (mặc định `0.85`). Mỗi lần đọc bằng AI tính phí theo tài khoản Anthropic; giới hạn 20 ảnh mỗi lần làm việc và 2 lượt đọc cùng lúc.
+- **Kiểm thử:** `TuyenSinh.Tests/AutoFillTests.cs` (6 phương thức, dùng máy chủ AI giả, không cần mạng).
 
 ## V4.3 — Thiết kế lại giao diện
 Bản chỉ thay đổi UI trên V4.2 RC1; giữ nguyên Core, API, phân quyền, SQLite, OTP, OCR, các kiểm thử C#. Xem `Docs/UI_V4_3.md` và `Results/V4_3_browser.txt`. Chưa nghiệm thu .NET; dùng `NGHIEM_THU_RC1.cmd` để chạy gate tích hợp.

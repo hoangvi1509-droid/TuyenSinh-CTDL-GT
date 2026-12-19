@@ -1,0 +1,99 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.Extensions.Configuration;
+using System.Net;
+using System.Text;
+using TuyenSinh.Core;
+using TuyenSinh.Web.Services;
+
+namespace TuyenSinh.Tests;
+/// <summary>Transcript auto-fill: checks on AI output, the local OCR path, and the cloud request (with a fake server).</summary>
+[TestClass]
+public class AutoFillTests
+{
+    private const double T = 0.85;
+    private static string Mark(string subject, string value, double conf) => $"\"{subject}\":{{\"value\":{value},\"confidence\":{conf.ToString(System.Globalization.CultureInfo.InvariantCulture)}}}";
+    private static string Reply(string kind, string grade, string marks, string extra = "")
+        => "Đây là kết quả:\n{\"page_kind\":\"" + kind + "\",\"grade\":" + grade + ",\"school\":{\"value\":\"THPT Mô Phỏng\",\"confidence\":0.97},\"academic\":{\"value\":\"tốt\",\"confidence\":0.9}" + extra + ",\"marks\":{" + marks + "}}";
+
+    [TestMethod] public void ConfidentValuesFillAndUnsureOnesAreFlagged()
+    {
+        var r = TranscriptAutoFill.ParseCloudJson(Reply("annual", "12", Mark("Toán", "8.5", 0.98) + "," + Mark("Vật lí", "\"7,0\"", 0.6) + "," + Mark("Hóa học", "null", 0.2)), 12, T);
+        Assert.AreEqual(0, r.Warnings.Count);
+        var toan = r.Fields.Single(f => f.Key == "12:mark-0"); Assert.AreEqual("8.5", toan.Value); Assert.IsFalse(toan.Uncertain);
+        var ly = r.Fields.Single(f => f.Key == "12:mark-1"); Assert.AreEqual("7.0", ly.Value); Assert.IsTrue(ly.Uncertain); StringAssert.Contains(ly.Reason, "60");
+        Assert.IsFalse(r.Fields.Any(f => f.Key == "12:mark-2"));
+        Assert.AreEqual("Tốt", r.Fields.Single(f => f.Key == "12:academic").Value);
+        Assert.AreEqual("THPT Mô Phỏng", r.Fields.Single(f => f.Key == "12:school").Value);
+    }
+    [TestMethod] public void OutOfRangeAndOddValuesAreNeverFilledSilently()
+    {
+        var r = TranscriptAutoFill.ParseCloudJson(Reply("annual", "11", Mark("Toán", "85", 0.99) + "," + Mark("Ngữ văn", "8.25", 0.99) + "," + Mark("Lịch sử", "\"tám\"", 0.99), ",\"conduct\":{\"value\":\"Xuất sắc\",\"confidence\":0.99}"), 11, T);
+        Assert.IsFalse(r.Fields.Any(f => f.Key == "11:mark-0"));
+        Assert.IsFalse(r.Fields.Any(f => f.Key == "11:mark-5"));
+        var van = r.Fields.Single(f => f.Key == "11:mark-4"); Assert.AreEqual("8.3", van.Value); Assert.IsTrue(van.Uncertain);
+        Assert.IsTrue(r.Fields.Single(f => f.Key == "11:conduct").Uncertain);
+        Assert.AreEqual(2, r.Warnings.Count);
+    }
+    [TestMethod] public void WrongGradeOrSemesterPageFlagsEverything()
+    {
+        var wrong = TranscriptAutoFill.ParseCloudJson(Reply("annual", "10", Mark("Toán", "9", 0.99)), 12, T);
+        Assert.AreEqual(10, wrong.DetectedGrade); Assert.IsTrue(wrong.Fields.All(f => f.Uncertain)); StringAssert.Contains(wrong.Warnings[0], "lớp 10");
+        var semester = TranscriptAutoFill.ParseCloudJson(Reply("semester", "12", Mark("Toán", "9", 0.99)), 12, T);
+        Assert.IsTrue(semester.Fields.All(f => f.Uncertain)); StringAssert.Contains(semester.Warnings[0], "học kỳ");
+        var other = TranscriptAutoFill.ParseCloudJson(Reply("other", "null", Mark("Toán", "9", 0.99)), 12, T);
+        Assert.AreEqual(0, other.Fields.Count);
+        Assert.ThrowsException<InvalidOperationException>(() => TranscriptAutoFill.ParseCloudJson("không có JSON", 12, T));
+    }
+    [TestMethod] public void LocalOcrUsesAnnualColumnAndWordConfidence()
+    {
+        string tsv = File.ReadAllText("Bang_CaNam_gia_lap.tsv");
+        var r = TranscriptAutoFill.FromLocalOcr(tsv, 12, T);
+        Assert.IsTrue(r.Fields.Count > 0);
+        Assert.IsTrue(r.Fields.All(f => f.Key.StartsWith("12:mark-")));
+        var expected = GradeTableOcr.ExtractAnnualTable(tsv).Where(s => s.Key.StartsWith("full-")).ToList();
+        Assert.AreEqual(expected.Count, r.Fields.Count);
+        var low = TranscriptAutoFill.FromLocalOcr(tsv, 12, 0.999);
+        Assert.IsTrue(low.Fields.All(f => f.Uncertain == (f.Confidence < 0.999)));
+        Assert.AreEqual(0, TranscriptAutoFill.FromLocalOcr("", 12, T).Fields.Count);
+    }
+
+    private sealed class FakeServer(HttpStatusCode code, string body) : HttpMessageHandler
+    {
+        public HttpRequestMessage? Last; public string Sent = "";
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        { Last = request; Sent = await request.Content!.ReadAsStringAsync(ct); return new(code) { Content = new StringContent(body, Encoding.UTF8, "application/json") }; }
+    }
+    private sealed class FakeFile(string name, byte[] data) : IBrowserFile
+    {
+        public string Name => name; public DateTimeOffset LastModified => DateTimeOffset.UnixEpoch; public long Size => data.Length; public string ContentType => "image/png";
+        public Stream OpenReadStream(long maxAllowedSize = 512000, CancellationToken cancellationToken = default) => new MemoryStream(data);
+    }
+    private static TranscriptAutoFill Service(FakeServer server, string? key)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Ai:AnthropicApiKey"] = key, ["Ai:Model"] = "test-model" }).Build();
+        return new(config, new LocalOcrService(config), new HttpClient(server));
+    }
+    [TestMethod] public async Task CloudRequestCarriesImageKeyAndModelAndParsesReply()
+    {
+        string reply = Reply("annual", "12", Mark("Toán", "8.5", 0.98)).Replace("\"", "\\\"").Replace("\n", "\\n");
+        var server = new FakeServer(HttpStatusCode.OK, "{\"content\":[{\"type\":\"text\",\"text\":\"" + reply + "\"}]}");
+        var service = Service(server, "sk-test"); Assert.IsTrue(service.CloudAvailable);
+        byte[] png = [137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3];
+        var r = await service.ReadAsync(new FakeFile("hocba.png", png), 12, true, CancellationToken.None);
+        Assert.AreEqual("AI Claude", r.Engine); Assert.AreEqual("8.5", r.Fields.Single(f => f.Key == "12:mark-0").Value);
+        Assert.AreEqual("https://api.anthropic.com/v1/messages", server.Last!.RequestUri!.ToString());
+        Assert.AreEqual("sk-test", server.Last.Headers.GetValues("x-api-key").Single());
+        StringAssert.Contains(server.Sent, "\"model\":\"test-model\""); StringAssert.Contains(server.Sent, Convert.ToBase64String(png));
+    }
+    [TestMethod] public async Task CloudErrorsBecomePlainMessagesAndNoKeyMeansNoUpload()
+    {
+        var denied = Service(new FakeServer(HttpStatusCode.Unauthorized, "{}"), "sk-bad");
+        var e = await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => denied.ReadAsync(new FakeFile("a.jpg", [255, 216, 255, 1]), 12, true, CancellationToken.None));
+        StringAssert.Contains(e.Message, "API key");
+        var server = new FakeServer(HttpStatusCode.OK, "{}"); var none = Service(server, null);
+        Assert.IsFalse(none.CloudAvailable);
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => none.ReadAsync(new FakeFile("a.gif", [1]), 12, true, CancellationToken.None));
+        Assert.IsNull(server.Last);
+    }
+}

@@ -230,6 +230,39 @@ progress::-webkit-progress-bar { background:var(--seal-soft); border-radius:var(
 progress::-webkit-progress-value { background:var(--seal); border-radius:var(--r-pill); }
 progress::-moz-progress-bar { background:var(--seal); border-radius:var(--r-pill); }
 
+/* Grade grids: fixed column widths by kind, so cells line up (name wide, codes and ratings equal, marks equal) */
+.academic,.transcript-marks { width:max-content; min-width:100%; }
+.academic th,.academic td { padding:8px 6px; vertical-align:middle; }
+.academic thead th { white-space:nowrap; text-align:left; padding-inline:8px; }
+.academic td:nth-child(n) input { width:100%; min-width:0; margin:0; }
+.academic .col-grade { width:56px; min-width:56px; text-align:center; }
+.academic .col-school { width:220px; min-width:220px; }
+.academic .col-code { width:108px; min-width:108px; }
+.academic .col-rating { width:112px; min-width:112px; }
+.academic .col-code.col-wide { width:150px; min-width:150px; }
+.academic .col-mark { width:84px; min-width:84px; }
+.academic thead .col-mark { text-align:center; white-space:normal; line-height:1.25; max-width:84px; overflow-wrap:anywhere; }
+.academic .col-mark input,.transcript-marks input { text-align:center; padding-inline:6px; -moz-appearance:textfield; appearance:textfield; }
+.academic .col-mark input::-webkit-inner-spin-button,.academic .col-mark input::-webkit-outer-spin-button,
+.transcript-marks input::-webkit-inner-spin-button,.transcript-marks input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+.transcript-marks th,.transcript-marks td { padding:8px 6px; }
+.transcript-marks td input { width:84px; min-width:84px; margin:0; }
+.transcript-marks thead th:not(:first-child) { text-align:center; }
+
+/* Auto-fill from a transcript image: red = the machine is not sure, green edge = filled and confident */
+.ai-fill { margin:18px 0; padding:18px 20px; border:1px dashed var(--line-strong); border-radius:12px; background:var(--subtle); }
+.ai-fill-head h3 { margin:0 0 6px; }
+.ai-fill-head p { margin:0 0 12px; color:var(--muted); font-size:15px; }
+.ai-legend { color:var(--st-fix); }
+.ai-fill .check { margin:6px 0 10px; font-weight:500; display:flex; gap:10px; align-items:flex-start; }
+.ai-fill .check input { margin-top:3px; flex:none; }
+.ai-status { margin:10px 0 0; font-weight:600; }
+.ai-warnings { margin:8px 0 0; padding-left:20px; color:var(--st-warn); font-size:14.5px; }
+.ai-check { margin:10px 0 0; padding:10px 14px; border-radius:10px; background:var(--st-fix-bg); color:var(--st-fix); font-weight:500; }
+.academic td input.ai-uncertain:not([type=checkbox]):not([type=radio]),.academic td input.ai-uncertain:not([type=checkbox]):not([type=radio]):hover { border:2px solid var(--st-fix); background:var(--st-fix-bg); color:var(--st-fix); font-weight:700; }
+.academic td input.ai-uncertain:not([type=checkbox]):not([type=radio]):focus { box-shadow:0 0 0 4px rgb(180 40 31 / .22); }
+.academic td input.ai-filled:not([type=checkbox]):not([type=radio]) { border-color:var(--st-ok); box-shadow:inset 3px 0 0 var(--st-ok); }
+
 /* ---------- Registration, tracking, evidence ---------- */
 .portal-track,.wizard-track { gap:8px; border:0; border-radius:0; overflow:visible; }
 .portal-track li,.wizard-track li {

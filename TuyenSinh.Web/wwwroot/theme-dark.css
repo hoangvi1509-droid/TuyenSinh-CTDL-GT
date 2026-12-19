@@ -408,6 +408,13 @@ html[data-theme="dark"] progress{border:0;background:var(--seal-soft);accent-col
 html[data-theme="dark"] progress::-webkit-progress-bar{background:var(--seal-soft)}
 html[data-theme="dark"] progress::-webkit-progress-value{background:var(--seal)}
 html[data-theme="dark"] progress::-moz-progress-bar{background:var(--seal)}
+html[data-theme="dark"] .ai-fill{border:1px dashed var(--line-strong);background:var(--subtle)}
+html[data-theme="dark"] .ai-fill-head p{color:var(--muted)}
+html[data-theme="dark"] .ai-legend{color:var(--st-fix)}
+html[data-theme="dark"] .ai-warnings{color:var(--st-warn)}
+html[data-theme="dark"] .ai-check{background:var(--st-fix-bg);color:var(--st-fix)}
+html[data-theme="dark"] .academic td input.ai-uncertain:not([type=checkbox]):not([type=radio]),html[data-theme="dark"] .academic td input.ai-uncertain:not([type=checkbox]):not([type=radio]):hover{border:2px solid var(--st-fix);background:var(--st-fix-bg);color:var(--st-fix)}
+html[data-theme="dark"] .academic td input.ai-filled:not([type=checkbox]):not([type=radio]){border-color:var(--st-ok)}
 html[data-theme="dark"] .portal-track,html[data-theme="dark"] .wizard-track{border:0}
 html[data-theme="dark"] .portal-track li,html[data-theme="dark"] .wizard-track li{border:1px solid var(--line);background:var(--subtle);color:var(--muted)}
 html[data-theme="dark"] .portal-track li:last-child,html[data-theme="dark"] .wizard-track li:last-child{border-right:1px solid var(--line)}
