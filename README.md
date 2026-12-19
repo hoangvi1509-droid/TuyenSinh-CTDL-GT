@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V5.2 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V5.3 (mô phỏng)
+
+[Đối chiếu hồ sơ, xem ảnh đã nộp và dùng OCR](Docs/V5_3_REVIEW.md) · Thực hành cán bộ với mẫu A khớp và mẫu B có 4 mục cần xử lý.
 
 [Nhập hai hồ sơ thực hành và đính kèm ảnh](Docs/V5_2_CANDIDATE.md) · Phiếu 5 bước, 30 điểm, bộ A/B và kho ảnh mẫu.
 

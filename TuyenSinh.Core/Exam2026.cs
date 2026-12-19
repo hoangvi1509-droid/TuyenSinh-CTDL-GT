@@ -109,6 +109,9 @@ public sealed class ExtendedEvidence
     public string TranscriptName{get;set;}="";public string TranscriptBirth{get;set;}="";
     public string TranscriptSex{get;set;}="";public string TranscriptBirthplace{get;set;}="";public string TranscriptEthnicity{get;set;}="";
     public SchoolYear[] Years{get;set;}=[new(),new(),new()];
+    // Old snapshots must replay their original checklist, even when a certificate was missing.
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ComparePresentCertificatesOnly{get;set;}
     public bool HasFamilyCertificate{get;set;}
     public bool HasMeritCertificate{get;set;}
     public string FamilyMartyr{get;set;}="";public string MeritMartyr{get;set;}="";
@@ -143,7 +146,13 @@ public static class ExamDocumentVerifier
         if(d.Priority==RegistrationRules.FamilyPriority){
             Check("Giấy chứng nhận gia đình liệt sĩ","Có",e?.HasFamilyCertificate==true?"Có":"Thiếu",e?.HasFamilyCertificate==true);
             Check("Bằng Tổ quốc ghi công","Có",e?.HasMeritCertificate==true?"Có":"Thiếu",e?.HasMeritCertificate==true);
-            if(e is not null){Text("Người được ghi công",e.FamilyMartyr,e.MeritMartyr);Optional("Số bằng nếu có trên giấy gia đình",e.FamilyReference,e.MeritReference);bool match=false;foreach(var r in e.Relatives){if(!string.IsNullOrWhiteSpace(r.Relationship)&&Norm(a.Name)==Norm(r.Name)&&(r.Birth==d.BirthDate||(d.BirthDate.Length>=4&&r.Birth==d.BirthDate[..4])))match=true;}Check("Danh sách thân nhân",a.Name+" / "+d.BirthDate,match?"Có dòng tương ứng":"Không thấy dòng phù hợp",match);Check("Cán bộ rà soát quan hệ, định danh và chứng từ","Đã rà soát",e.RelationshipReviewed?"Đã rà soát":"Chưa",e.RelationshipReviewed);}}
+            if(e is not null){
+                if(!e.ComparePresentCertificatesOnly || (e.HasFamilyCertificate && e.HasMeritCertificate))
+                {
+                    Text("Người được ghi công",e.FamilyMartyr,e.MeritMartyr);
+                    Optional("Số bằng nếu có trên giấy gia đình",e.FamilyReference,e.MeritReference);
+                }
+                bool match=false;foreach(var r in e.Relatives){if(!string.IsNullOrWhiteSpace(r.Relationship)&&Norm(a.Name)==Norm(r.Name)&&(r.Birth==d.BirthDate||(d.BirthDate.Length>=4&&r.Birth==d.BirthDate[..4])))match=true;}Check("Danh sách thân nhân",a.Name+" / "+d.BirthDate,match?"Có dòng tương ứng":"Không thấy dòng phù hợp",match);Check("Cán bộ rà soát quan hệ, định danh và chứng từ","Đã rà soát",e.RelationshipReviewed?"Đã rà soát":"Chưa",e.RelationshipReviewed);}}
         else if(d.Priority!=RegistrationRules.NoPriority){Check("Diện ưu tiên khác","Cần quy tắc và chứng từ riêng","Chưa hỗ trợ mẫu này",false);}
         if(f.LanguageCertificate=="IELTS"){
             Check("IELTS / Phiếu kết quả","Có",e?.HasIelts==true?"Có":"Thiếu",e?.HasIelts==true);

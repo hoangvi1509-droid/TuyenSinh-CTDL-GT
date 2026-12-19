@@ -1,0 +1,113 @@
+@inject SqliteWorkspaceStore Store
+@inject DemoAccounts Accounts
+@inject IJSRuntime JS
+<aside class="panel review-source" aria-label="Chứng từ đã nộp">
+    <h2>Ảnh và PDF đã nộp</h2>
+    <div class="actions">
+        <span>Phiếu v@(Applicant.Revision) · @rows.Count tệp</span>
+        <button type="button" class="secondary small" @onclick="Reload" disabled="@busy">Tải lại danh sách</button>
+    </div>
+    @if(missing.Length>0)
+    {
+        <p class="source-missing"><strong>Còn thiếu</strong> · @string.Join(", ",missing)</p>
+    }
+    @if(rows.Count>0)
+    {
+        <label>Chọn chứng từ
+            <select @bind="index" @bind:after="Select" disabled="@busy">
+                @for(int i=0;i<rows.Count;i++)
+                {
+                    <option value="@i">@(i+1). @rows[i].Kind · @rows[i].Name</option>
+                }
+            </select>
+        </label>
+        <div class="actions">
+            <button type="button" class="secondary" @onclick="()=>Move(-1)" disabled="@(busy||index<=0)">Tệp trước</button>
+            <span>@(index+1) / @rows.Count</span>
+            <button type="button" class="secondary" @onclick="()=>Move(1)" disabled="@(busy||index+1>=rows.Count)">Tệp tiếp</button>
+        </div>
+    }
+    <p role="status">@status</p>
+    <document-preview @key="generation" @ref="host"></document-preview>
+    @if(current is DocumentContent file)
+    {
+        var kind=Array.IndexOf(SqliteWorkspaceStore.Kinds,file.Info.Kind);
+        var mode=kind switch {0=>"cover",1 or 2 or 3=>"year",4=>"family",6=>"merit",7=>"ielts",_=>""};
+        if(mode.Length>0)
+        {
+            <details class="stored-ocr" @key="generation">
+                <summary>Đọc OCR từ tệp này</summary>
+                <OcrDocument Title="@file.Info.Kind" Stored="file" Mode="@mode" Evidence="Evidence"
+                    Applicant="Applicant" Form="Form" OnApplied="OnApplied"
+                    Year="@(mode=="year"?Evidence.Years[kind-1]:null)"
+                    DeclaredYear="@(mode=="year"?Form.Years[kind-1]:null)" />
+            </details>
+        }
+        else
+        {
+            <p>Đọc tệp và nhập thủ công vào mục tương ứng.</p>
+        }
+    }
+</aside>
+
+@code {
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=default!;
+    [Parameter,EditorRequired] public Applicant Applicant {get;set;}=default!;
+    [Parameter,EditorRequired] public Exam2026 Form {get;set;}=default!;
+    [Parameter,EditorRequired] public ExtendedEvidence Evidence {get;set;}=default!;
+    [Parameter] public long Version {get;set;}
+    [Parameter] public EventCallback OnApplied {get;set;}
+    private List<StoredDocument> rows=new();
+    private string[] missing=[];
+    private int index,generation;
+    private bool busy,renderPreview;
+    private string status="";
+    private ElementReference host;
+    private DocumentContent? current;
+    protected override void OnInitialized()=>Reload();
+
+    private void Reload()
+    {
+        if(busy)return;
+        rows.Clear();missing=[];index=0;
+        try
+        {
+            Accounts.RequireDocument(Actor,Applicant.Id,staffOnly:true);
+            rows=Store.Documents(Version,Applicant.Id)
+                .Where(x=>x.Revision==Applicant.Revision)
+                .OrderBy(x=>Array.IndexOf(SqliteWorkspaceStore.Kinds,x.Kind)).ThenByDescending(x=>x.Id).ToList();
+            missing=PortalChecklist.Build(Applicant,rows).Where(x=>!x.HasCurrent).Select(x=>x.Kind).ToArray();
+            Select();
+        }
+        catch(Exception){generation++;current=null;renderPreview=false;status="Không tải được danh sách. Hãy cập nhật phân công.";}
+    }
+    private void Move(int delta)
+    {
+        if(busy || index+delta<0 || index+delta>=rows.Count)return;
+        index+=delta;Select();
+    }
+    private void Select()
+    {
+        generation++;current=null;
+        renderPreview=index>=0 && index<rows.Count;
+        status=renderPreview?"Đang mở tệp…":"Chưa có tệp cho phiên bản này.";
+        busy=renderPreview;
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if(!renderPreview)return;
+        renderPreview=false;
+        int requested=generation;
+        try
+        {
+            Accounts.RequireDocument(Actor,Applicant.Id,staffOnly:true);
+            var file=Store.GetDocument(Version,Applicant.Id,rows[index].Id);
+            if(file.Info.Revision!=Applicant.Revision)throw new InvalidOperationException();
+            using var stream=new DotNetStreamReference(new MemoryStream(file.Data,writable:false));
+            await JS.InvokeVoidAsync("showReviewDocument",host,file.Info.Name,file.Info.Mime,stream);
+            if(requested==generation){current=file;status="";}
+        }
+        catch(Exception){if(requested==generation)status="Không mở được tệp. Tải lại danh sách hoặc mở kho chứng từ.";}
+        finally{if(requested==generation){busy=false;StateHasChanged();}}
+    }
+}

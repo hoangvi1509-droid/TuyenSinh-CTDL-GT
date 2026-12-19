@@ -76,20 +76,109 @@ else if(tab == 2)
     if (current.Registration is RegistrationDetails detail)
     {
         <div class="grid">
-            <section class="panel"><h2>Phiếu đã nộp · @current.Id</h2><p class="muted">Phiếu phiên bản @current.Revision · Lần kiểm tra tiếp theo: @(workspace.ReviewHistory(current.Id).Count + 1)</p><dl class="facts"><dt>Họ tên</dt><dd>@current.Name</dd><dt>Ngày sinh</dt><dd>@detail.BirthDate</dd><dt>Trường</dt><dd>@detail.School</dd><dt>Điểm 1 / 2 / 3</dt><dd>@(current.HasRankingScores ? $"{current.Score1} / {current.Score2} / {current.Score3}" : "Chưa đủ điểm cả năm để tính điểm mẫu")</dd><dt>Diện ưu tiên</dt><dd>@detail.Priority</dd></dl>@if(detail.Form2026 is Exam2026 f){<p>Phiếu 2026 · @f.Combination · @f.Major</p><p>Chứng chỉ: @f.LanguageCertificate</p>}<p class="muted">Nhập nội dung từ giấy tờ mẫu ở bên cạnh, không sửa phiếu tại đây.</p><button class="secondary" @onclick="FillMatchingEvidence">Tạo dữ liệu khớp phiếu (chỉ demo, không đọc chứng từ)</button></section>
-            <section class="panel"><h2>Đối chiếu giấy tờ</h2><label class="check"><input type="checkbox" @bind="hasTranscript" /> Có học bạ mẫu</label>
+            <section class="panel"><h2>Phiếu đã nộp · @current.Id</h2><p class="muted">Phiếu phiên bản @current.Revision · Lần kiểm tra tiếp theo: @(workspace.ReviewHistory(current.Id).Count + 1)</p><dl class="facts"><dt>Họ tên</dt><dd>@current.Name</dd><dt>Ngày sinh</dt><dd>@detail.BirthDate</dd><dt>Trường</dt><dd>@detail.School</dd><dt>Điểm 1 / 2 / 3</dt><dd>@(current.HasRankingScores ? $"{current.Score1} / {current.Score2} / {current.Score3}" : "Chưa đủ điểm cả năm để tính điểm mẫu")</dd><dt>Diện ưu tiên</dt><dd>@detail.Priority</dd></dl>@if(detail.Form2026 is Exam2026 f){<p>Phiếu 2026 · @f.Combination · @f.Major</p><p>Chứng chỉ: @f.LanguageCertificate</p>}
+            @if(PracticeProfiles.Identify(current) is null)
+            {
+                <details class="local-ocr"><summary>Thử quy tắc bằng phiếu mẫu</summary>
+                    <button class="secondary" @onclick="FillMatchingEvidence">Tạo dữ liệu khớp phiếu (chỉ demo, không đọc chứng từ)</button>
+                </details>
+            }
+            </section>
+            <section class="panel review-guide" id="review-guide">
+                <h2>Đối chiếu giấy tờ</h2>
+                <ol><li>Xem các tệp đã nộp bên dưới.</li><li>Nhập từ giấy tờ hoặc kiểm tra từng gợi ý OCR.</li><li>Xem đối chiếu rồi ghi kết quả.</li></ol>
+                <label class="check"><input type="checkbox" @bind="hasTranscript" /> Có học bạ để đối chiếu</label>
+                @if(PracticeProfiles.Identify(current) is PracticeCase sample)
+                {
+                    <div class="review-practice">
+                        @if(!practiceLoaded)
+                        {
+                            <p>Chỉ dùng khi đã xem bộ ảnh thực hành. Nút này thay phần đối chiếu đang nhập bằng dữ liệu soạn sẵn theo ảnh, không chạy OCR.</p>
+                            <button type="button" class="secondary" @onclick="LoadPractice">Điền theo bộ ảnh @(sample==PracticeCase.MinhAnh?"A":"B")</button>
+                        }
+                        else
+                        {
+                            <p>Đã điền theo ảnh mẫu. Kiểm tra lại trước khi ghi.</p>
+                            <label class="check"><input type="checkbox" @bind="extended.RelationshipReviewed" /> Đã rà soát thủ công quan hệ và định danh trong danh sách thân nhân</label>
+                            <div class="actions"><button @onclick="PreviewCheck">Xem nhanh kết quả</button>
+                                <button class="secondary" @onclick="ClearEvidence">Bỏ dữ liệu điền nhanh</button></div>
+                        }
+                        @if(practiceError.Length>0){<p role="alert" class="check-fail">@practiceError</p>}
+                    </div>
+                }
             @if(hasTranscript && detail.Form2026 is null){<div class="fields"><label>Mã hồ sơ trên học bạ<input @bind="tId" /></label><label>Họ tên<input @bind="tName" /></label><label>Ngày sinh (yyyy-MM-dd)<input @bind="tBirth" /></label><label>Trường<input @bind="tSchool" /></label><div class="scores"><label>Điểm 1<input type="number" step="0.1" @bind="t1" /></label><label>Điểm 2<input type="number" step="0.1" @bind="t2" /></label><label>Điểm 3<input type="number" step="0.1" @bind="t3" /></label></div></div>}
             @if(detail.Form2026 is null){<hr/><label class="check"><input type="checkbox" @bind="hasCertificate" /> Có chứng nhận ưu tiên mẫu</label>
             @if(hasCertificate){<div class="fields"><label>Mã hồ sơ trên giấy<input @bind="cId" /></label><label>Họ tên<input @bind="cName" /></label><label>Ngày sinh (yyyy-MM-dd)<input @bind="cBirth" /></label><label>Diện ưu tiên<select @bind="cCategory">@foreach(var item in RegistrationRules.Priorities){<option value="@item">@item</option>}</select></label><label>Số chứng nhận mẫu<input @bind="cNumber" maxlength="50" /></label></div>}}
             </section>
         </div>
-        @if (!dirty){<DocumentArchive Applicant="current" Version="storeVersion" @key="current.Id" />}
-        @if(detail.Form2026 is Exam2026 full){<ExtendedReview Evidence="extended" Form="full" Applicant="current" Priority="@detail.Priority" @key="extended"/>}
-        <section class="panel review-actions"><h2>Hoàn tất đối chiếu</h2><p class="muted">Xem kết quả trước khi ghi. Chỉ đánh giá dữ liệu đã nhập; OCR không xác minh giấy tờ.</p><label>Ghi chú thẩm định (tối đa 500 ký tự, chỉ dữ liệu mẫu)<textarea class="review-note" maxlength="500" rows="3" @bind="reviewNote"></textarea></label><div class="actions"><button class="secondary" @onclick="PreviewCheck">Xem đối chiếu</button><button @onclick="ReviewNext">Ghi kết quả kiểm tra</button></div></section>
+        @if(detail.Form2026 is Exam2026 full)
+        {
+            <div class="review-pair">
+                @if (!dirty)
+                {
+                    <ReviewSource Actor="actor" Applicant="current" Version="storeVersion" Evidence="extended"
+                        Form="full" OnApplied="OnSourceApplied" @key="(current.Id,current.Revision,storeVersion,extended)"/>
+                }
+                <div class="review-inputs">
+                    <ExtendedReview Evidence="extended" Form="full" Applicant="current" Priority="@detail.Priority"
+                        ShowRelationship="@(!practiceLoaded)" @key="extended"/>
+                </div>
+            </div>
+        }
+        @if (!dirty)
+        {
+            <details class="panel review-archive"><summary>Kho chứng từ · quản lý tệp, phiên bản cũ và kết quả OCR đã lưu</summary>
+                <DocumentArchive Applicant="current" Version="storeVersion" @key="current.Id" />
+            </details>
+        }
+        <section class="panel review-actions">
+            <h2>Hoàn tất đối chiếu</h2>
+            <p class="muted">Xem các mục cần sửa trước khi ghi. Kết quả chỉ phản ánh dữ liệu đã nhập.</p>
+            <label>Ghi chú thẩm định (tối đa 500 ký tự, chỉ dữ liệu mẫu)<textarea class="review-note" maxlength="500" rows="3" @bind="reviewNote"></textarea></label>
+            <div class="actions"><button @onclick="PreviewCheck">Xem đối chiếu</button></div>
+        </section>
     }
     else {<section class="panel"><p>Hồ sơ mẫu V1.0: @current.Id · @current.Name. Chưa có học bạ chi tiết.</p><button @onclick="ReviewNext">Kiểm tra hồ sơ đầu hàng theo quy tắc mẫu cũ</button></section>}
 }
 else if (Head is null) {<section class="panel"><p>Không còn hồ sơ chờ.</p></section>}
+@if (lastCheck is DocumentCheck result)
+{
+    int issues=result.Items.Count(x=>!x.Matches);
+    <section class="panel review-outcome" tabindex="-1" id="review-outcome">
+        <h2>@(ownsReview?"Xem trước":"Đã ghi kết quả") · @checkedId</h2>
+        @if(previewWarning.Length!=0){<p class="check-fail" role="alert">@previewWarning</p>}
+        <p class="@(result.Passed ? "integrity" : "check-fail")" role="status">
+            @(result.Passed ? "Thông tin khớp" : $"Cần xử lý {issues} mục") · @(result.Items.Length-issues)/@result.Items.Length mục khớp
+        </p>
+        <div class="actions">
+            @if(issues>0)
+            {
+                <button class="secondary" aria-pressed="@(issuesOnly?"true":"false")" @onclick="ToggleIssues">
+                    @(issuesOnly ? "Xem tất cả" : "Chỉ xem mục cần xử lý")
+                </button>
+            }
+            @if(ownsReview)
+            {
+                <a href="#review-guide">Quay lại nhập liệu</a>
+                <button @onclick="ReviewNext">Ghi kết quả kiểm tra</button>
+            }
+        </div>
+        <div class="tablewrap" tabindex="0" role="region" aria-label="Kết quả đối chiếu">
+            <table><thead><tr><th>Trường</th><th>Phiếu khai</th><th>Giấy tờ</th><th>Kết quả</th></tr></thead>
+            <tbody>
+                @foreach(var row in result.Items)
+                {
+                    if(issuesOnly && row.Matches)continue;
+                    <tr class="@(row.Matches ? "" : "ocr-difference")">
+                        <td>@row.Field</td><td>@row.Declared</td><td>@row.Evidence</td>
+                        <td class="@(row.Matches ? "integrity" : "check-fail")">@(row.Matches ? "Khớp" : "Không khớp / thiếu")</td>
+                    </tr>
+                }
+            </tbody></table>
+        </div>
+        <p class="muted">Đối chiếu dữ liệu mô phỏng. Cán bộ vẫn cần kiểm tra giấy tờ gốc.</p>
+    </section>
+}
 <section class="panel"><h2>Nhật ký phân công gần đây</h2>
 @if (reviewActivity.Count==0) { <p>Chưa có thao tác phân công.</p> }
 else
@@ -99,10 +188,6 @@ else
     </tbody></table></div>
 }
 </section>
-@if (lastCheck is DocumentCheck result)
-{
-    <section class="panel"><h2>Kết quả đối chiếu · @checkedId</h2><p class="@(result.Passed ? "integrity" : "check-fail")">@(result.Passed ? "Thông tin khớp" : "Cần bổ sung / chỉnh sửa")</p><div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Trường</th><th>Phiếu khai</th><th>Giấy tờ</th><th>Kết quả</th></tr></thead><tbody>@foreach(var row in result.Items){<tr class="@(row.Matches ? "" : "ocr-difference")"><td>@row.Field</td><td>@row.Declared</td><td>@row.Evidence</td><td class="@(row.Matches ? "integrity" : "check-fail")">@(row.Matches ? "Khớp" : "Không khớp / thiếu")</td></tr>}</tbody></table></div><p class="muted">Kết quả tại thời điểm xem/ghi. Nếu sửa dữ liệu, nhấn Xem đối chiếu lại. Không xác minh nguồn gốc hoặc tính pháp lý giấy tờ.</p></section>
-}
 }
 else if(tab == 8)
 {
@@ -271,26 +356,73 @@ private void ReviewNext()
     try
     {
         if(dirty || !ownsReview || reviewToken is null || Head is not Applicant head)throw new InvalidOperationException("Cần nhận hồ sơ và lưu mọi thay đổi trước khi thẩm định.");
-        var result=StaffFlow.Complete(actor,storeVersion,reviewToken,head.Id,head.Revision,head.Registration is not null?Evidence():null,reviewNote);
+        var documents=head.Registration is not null?Evidence():null;
+        if(documents is not null)
+        {
+            var now=DocumentVerifier.Compare(head,documents);
+            if(lastCheck is null || checkedId!=head.Id || !lastCheck.Items.SequenceEqual(now.Items))
+            {
+                ShowPreview(head,now);
+                previewWarning="Dữ liệu đã thay đổi. Hãy kiểm tra kết quả mới trước khi ghi.";
+                return;
+            }
+        }
+        var result=StaffFlow.Complete(actor,storeVersion,reviewToken,head.Id,head.Revision,documents,reviewNote,practiceLoaded);
         workspace=result.Saved.Workspace;storeVersion=result.Saved.Version;reviewToken=null;ownsReview=false;reviewHold=null;
         ClearEvidence();RefreshReview();
         lastCheck=result.Applicant.Check;checkedId=result.Applicant.Id;
+        issuesOnly=lastCheck is {Passed:false};revealReview=lastCheck is not null;
         message="Đã lưu kết quả: "+result.Applicant.Id+": "+Labels.Status(result.Applicant.Status);
     }
     catch(Exception e) { RefreshReview();message=e.Message; }
 }
 private Applicant? Head { get { var ids=workspace.Pending();return ids.Length==0 ? null : workspace.Find(ids[0]); } }
 private bool hasTranscript,hasCertificate;
-private ExtendedEvidence extended=new();
+private ExtendedEvidence extended=new(){ComparePresentCertificatesOnly=true};
 private Exam2026 exam=new();
 private string tId="",tName="",tBirth="",tSchool="",cId="",cName="",cBirth="",cCategory=RegistrationRules.NoPriority,cNumber="",checkedId="";
 private decimal t1,t2,t3;
 private DocumentCheck? lastCheck;
 private ReviewDocuments Evidence(){if(Head?.Registration?.Form2026 is not null){var y=extended.Years[2];return new(hasTranscript?new Transcript(Head.Id,extended.TranscriptName,extended.TranscriptBirth,y.School,y.Marks[0]??0,y.Marks[1]??0,y.Marks[2]??0):null,null,extended.Copy());}return new(hasTranscript ? new Transcript(tId,tName,tBirth,tSchool,t1,t2,t3) : null,hasCertificate ? new PriorityCertificate(cId,cName,cBirth,cCategory,cNumber) : null);}
-private void ClearEvidence(){reviewNote="";extended=new();hasTranscript=hasCertificate=false;tId=tName=tBirth=tSchool=cId=cName=cBirth=cNumber="";cCategory=RegistrationRules.NoPriority;t1=t2=t3=0;}
+private void ClearEvidence(){lastCheck=null;practiceLoaded=false;practiceError=previewWarning="";reviewNote="";extended=new(){ComparePresentCertificatesOnly=true};hasTranscript=hasCertificate=false;tId=tName=tBirth=tSchool=cId=cName=cBirth=cNumber="";cCategory=RegistrationRules.NoPriority;t1=t2=t3=0;}
 private void FillMatchingEvidence(){if(Head is not Applicant a || a.Registration is not RegistrationDetails d)return;ClearEvidence();hasTranscript=true;tId=a.Id;tName=a.Name;tBirth=d.BirthDate;tSchool=d.School;t1=a.Score1;t2=a.Score2;t3=a.Score3;hasCertificate=d.Priority!=RegistrationRules.NoPriority;cId=a.Id;cName=a.Name;cBirth=d.BirthDate;cCategory=d.Priority;cNumber="GC-MAU-01";if(d.Form2026 is Exam2026 f){extended.TranscriptName=a.Name;extended.TranscriptBirth=d.BirthDate;extended.TranscriptSex=f.Sex;extended.TranscriptBirthplace=f.Birthplace;extended.TranscriptEthnicity=f.Ethnicity;extended.Years=f.Copy().Years;if(f.Years[2].Period==SchoolYear.FirstSemester){extended.Years[2].Term1Marks[0]=8.1m;extended.Years[2].Term1Marks[1]=7.9m;extended.Years[2].Term1Marks[7]=8.6m;extended.Years[2].Term1Academic=extended.Years[2].Term1Conduct="Tốt";}extended.HasFamilyCertificate=extended.HasMeritCertificate=d.Priority==RegistrationRules.FamilyPriority;extended.FamilyMartyr=extended.MeritMartyr="Người được ghi công mẫu";extended.FamilyReference=extended.MeritReference="BANG-MAU-01";extended.Relatives.Add(new(){Name=a.Name,Birth=d.BirthDate,Relationship="Con (mẫu)"});extended.RelationshipReviewed=true;extended.HasIelts=f.LanguageCertificate=="IELTS";extended.IeltsName=a.Name;extended.IeltsBirth=d.BirthDate;extended.IeltsIdentity=f.Identity;extended.IeltsBand=f.IeltsBand;extended.IeltsTrf="TRF-MAU-01";extended.HasOtherCertificate=f.LanguageCertificate=="Khác";extended.OtherCertificateName=f.OtherCertificate;extended.OtherCertificateReviewed=true;}lastCheck=null;}
 private void ShowSavedCheck(Applicant a){Go(8);trackerFilter="all";trackerQuery="";SelectTracked(a.Id);}
-private void PreviewCheck(){if(Head is Applicant a && a.Registration is not null){lastCheck=DocumentVerifier.Compare(a,Evidence());checkedId=a.Id;message="Kết quả xem trước; chưa thay đổi trạng thái.";}}
+private bool practiceLoaded,issuesOnly,revealReview;
+private string practiceError="",previewWarning="";
+private void LoadPractice()
+{
+    if(!ownsReview || reviewToken is null || dirty || Head is not Applicant a)return;
+    try
+    {
+        var transcription=StaffFlow.PracticeEvidence(actor,storeVersion,reviewToken,a.Id,a.Revision);
+        extended=transcription;
+        practiceLoaded=hasTranscript=true;
+        lastCheck=null;practiceError=previewWarning="";
+    }
+    catch(Exception e) when(e is InvalidOperationException or UnauthorizedAccessException)
+    {
+        practiceError=e.Message;
+    }
+}
+private void OnSourceApplied(){lastCheck=null;previewWarning="";}
+private void ToggleIssues()=>issuesOnly=!issuesOnly;
+private void ShowPreview(Applicant a,DocumentCheck check)
+{
+    lastCheck=check;checkedId=a.Id;issuesOnly=!check.Passed;
+    revealReview=true;previewWarning="";message="Đang xem trước, chưa ghi kết quả.";
+}
+private void PreviewCheck()
+{
+    if(ownsReview && Head is Applicant a && a.Registration is not null)
+        ShowPreview(a,DocumentVerifier.Compare(a,Evidence()));
+}
+protected override async Task OnAfterRenderAsync(bool firstRender)
+{
+    if(!revealReview)return;
+    revealReview=false;
+    try{await JS.InvokeVoidAsync("scrollReviewResult");}
+    catch(JSDisconnectedException){}
+}
 private DemoPhoneVerification verification=new();
 private string? otpDraft;
 private Applicant RegistrationDraft(){exam.Validate();var y=exam.Years[2];return new Applicant(rId,rName,rGroup,y.Marks[0]??0,y.Marks[1]??0,y.Marks[2]??0,false,Registration:new RegistrationDetails(rBirth,y.School,rPhone,rPriority,exam.Copy()));}
