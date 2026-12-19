@@ -67,5 +67,6 @@ internal sealed class WorkflowResult
     public string Outcome { get; set; } = "";
     public string Note { get; set; } = "";
     public string ItemsJson { get; set; } = "";
+    public string? EvidenceJson { get; set; }
     public DateTimeOffset OccurredAt { get; set; }
 }

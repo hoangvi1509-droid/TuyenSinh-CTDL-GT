@@ -21,6 +21,7 @@ public sealed partial class SandboxContext(DbContextOptions<SandboxContext> opti
     {
         ConfigureSqliteImport(b);
         ConfigureWorkflow(b);
+        ConfigureDetailed(b);
         b.Entity<AdmissionPeriod>(e =>
         {
             e.ToTable("AdmissionPeriods"); e.HasKey(x => x.Code);

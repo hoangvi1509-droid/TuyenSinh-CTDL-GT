@@ -132,3 +132,8 @@ Xem `Docs/SQLITE_V2_1.md` để biết vị trí DB, giới hạn, hướng dẫ
 ### V5.1 RC3 — SQL Server native workflow sandbox
 
 Xem [thiết kế và phạm vi RC3](Docs/V5_1_RC3_SQL_WORKFLOW.md). Luồng ghi thử nghiệm giữ FIFO, lease cán bộ và revision/audit nguyên tử; chưa chuyển Web/SQLite sang SQL Server.
+
+
+### V5.1 RC4 — Detailed SQL workflow sandbox
+
+Xem [phiếu chi tiết, nháp, OTP, chứng từ và OCR RC4](Docs/V5_1_RC4_DETAILED_SQL.md). Chưa nối Web, không chuyển kho SQLite.

@@ -13,9 +13,14 @@ internal sealed record WorkflowTicket(string Period, long Sequence, string Code,
 
 /// <summary>Native SQL write slice for synthetic legacy applications only. Never wired into Web.
 /// All writers must take the same period lock before accessing queue, revision or lease.</summary>
-internal sealed class NativeWorkflow(Func<SandboxContext> open, DemoAccounts accounts, TimeProvider clock)
+internal sealed partial class NativeWorkflow
 {
-    internal const string FirstPeriod = "WORKFLOW-DEMO", SecondPeriod = "WORKFLOW-DEMO-2";
+    private readonly Func<SandboxContext> open;
+    private readonly DemoAccounts accounts;
+    private readonly TimeProvider clock;
+    internal NativeWorkflow(Func<SandboxContext> open,DemoAccounts accounts,TimeProvider clock)
+    {this.open=open;this.accounts=accounts;this.clock=clock;}
+    internal const string FirstPeriod = "WORKFLOW-DEMO", SecondPeriod = "WORKFLOW-DEMO-2", DetailPeriod = "DETAIL-DEMO";
     private static readonly TimeSpan Duration = TimeSpan.FromMinutes(2);
     internal sealed class InjectedFailure : Exception { }
     private static string Digest(string text)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
@@ -25,7 +30,7 @@ internal sealed class NativeWorkflow(Func<SandboxContext> open, DemoAccounts acc
         accounts.RequireStaff(user);
         string officer=user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
         // Static synthetic grants only. Imported and unknown periods are always denied.
-        if(!(period==FirstPeriod && officer is ("canbo" or "canbo2") || period==SecondPeriod && officer=="canbo2"))
+        if(!((period==FirstPeriod || period==DetailPeriod) && officer is ("canbo" or "canbo2") || period==SecondPeriod && officer=="canbo2"))
             throw new UnauthorizedAccessException("Không có quyền trên đợt thử nghiệm.");
         return (officer,Digest(user.FindFirst(AdmissionRoles.SessionClaim)!.Value));
     }
@@ -52,6 +57,7 @@ internal sealed class NativeWorkflow(Func<SandboxContext> open, DemoAccounts acc
     internal async Task<byte[]> SubmitAsync(ClaimsPrincipal user,string period,Applicant raw,byte[]? expected=null)
     {
         Authorize(user,period);
+        if(period==DetailPeriod)throw new WorkflowConflict("Dùng luồng phiếu chi tiết.");
         var a=Validate(raw);
         await using var db=open();
         await using var tx=await db.Database.BeginTransactionAsync();
@@ -157,7 +163,7 @@ internal sealed class NativeWorkflow(Func<SandboxContext> open, DemoAccounts acc
         await db.SaveChangesAsync();await tx.CommitAsync();
     }
 
-    internal async Task<FileStatus> CompleteAsync(ClaimsPrincipal user,WorkflowTicket ticket,string note="",bool injectFailure=false)
+    internal async Task<FileStatus> CompleteAsync(ClaimsPrincipal user,WorkflowTicket ticket,string note="",bool injectFailure=false,ReviewDocuments? evidence=null)
     {
         Authorize(user,ticket.Period);
         await using var db=open();
@@ -166,15 +172,41 @@ internal sealed class NativeWorkflow(Func<SandboxContext> open, DemoAccounts acc
         var (officer,session)=Authorize(user,ticket.Period);var now=clock.GetUtcNow();
         var (lease,head,app)=await HeldAsync(db,ticket,officer,session,now);
         var rev=await db.Versions.SingleAsync(x=>x.PeriodCode==ticket.Period && x.Code==head.Code && x.Revision==head.Revision);
-        if(rev.HasDetailedForm)throw new WorkflowConflict("Phiếu chi tiết chưa được hỗ trợ ghi SQL.");
-        // Reuse the original Core validation and decision for the simple fixture; never accept an outcome from the caller.
         var ws=new AdmissionWorkspace();
-        ws.Add(new(rev.Code,rev.Name,rev.SampleGroup,rev.Score1,rev.Score2,rev.Score3,rev.HasDocuments));
-        var reviewed=ws.ReviewNext(note:note);
+        string? evidenceJson=null;
+        if(rev.HasDetailedForm)
+        {
+            if(evidence is null)throw new WorkflowConflict("Cần nhập dữ liệu đối chiếu.");
+            var form=await db.NativeForms.SingleAsync(x=>x.PeriodCode==ticket.Period && x.Code==head.Code && x.Revision==head.Revision);
+            var declared=JsonSerializer.Deserialize<Applicant>(form.Payload) ?? throw new InvalidDataException("Phiếu rỗng.");
+            if(declared.Id!=head.Code || declared.Revision!=head.Revision || declared.Registration?.Form2026 is null)
+                throw new InvalidDataException("Phiếu không khớp revision.");
+            // Restore the immutable declaration; do not issue a new OTP while reviewing.
+            ws=AdmissionWorkspace.Restore(JsonSerializer.Serialize(new WorkspaceSnapshot(1,[declared],[declared.Id],[],[])));
+            evidenceJson=JsonSerializer.Serialize(evidence);
+            if(evidenceJson.Length>200_000)throw new ArgumentException("Dữ liệu đối chiếu quá lớn.");
+            evidence=JsonSerializer.Deserialize<ReviewDocuments>(evidenceJson)!;
+            // Missing source BLOB cannot support a claimed transcript.
+            var kinds=await db.NativeDocuments.Where(x=>x.PeriodCode==ticket.Period && x.Code==head.Code && x.Revision==head.Revision).Select(x=>x.Kind).ToListAsync();
+            if(evidence.Transcript is not null && !SqliteWorkspaceStore.Kinds.Take(4).All(kinds.Contains))
+                throw new WorkflowConflict("Chưa đính kèm đủ học bạ phiên bản hiện tại.");
+            var ext=evidence.Extended;ext?.ValidateShape();
+            if(ext is not null && (ext.HasFamilyCertificate&&!kinds.Contains("Chứng nhận gia đình liệt sĩ") ||
+               ext.HasMeritCertificate&&!kinds.Contains("Bằng Tổ quốc ghi công") ||
+               ext.Relatives.Count>0&&!kinds.Contains("Danh sách thân nhân") ||
+               ext.HasIelts&&!kinds.Contains("IELTS") || ext.HasOtherCertificate&&!kinds.Contains("Chứng từ khác")))
+                throw new WorkflowConflict("Thông tin đối chiếu chưa có minh chứng đính kèm.");
+        }
+        else
+        {
+            if(evidence is not null)throw new WorkflowConflict("Hồ sơ đơn giản không có phiếu chi tiết.");
+            ws.Add(new(rev.Code,rev.Name,rev.SampleGroup,rev.Score1,rev.Score2,rev.Score3,rev.HasDocuments));
+        }
+        var reviewed=ws.ReviewNext(evidence,note);
         var round=ws.ReviewHistory().Single();
         app.State=reviewed.Status.ToString();head.Active=false;db.Leases.Remove(lease);
         db.WorkflowResults.Add(new(){PeriodCode=ticket.Period,Sequence=head.Sequence,Officer=officer,
-            Outcome=app.State,Note=round.Note,ItemsJson=JsonSerializer.Serialize(round.Items),OccurredAt=now});
+            Outcome=app.State,Note=round.Note,ItemsJson=JsonSerializer.Serialize(round.Items),EvidenceJson=evidenceJson,OccurredAt=now});
         Log(db,ticket.Period,head.Sequence,officer,"COMPLETE",now);
         await db.SaveChangesAsync();
         if(injectFailure)throw new InjectedFailure();
