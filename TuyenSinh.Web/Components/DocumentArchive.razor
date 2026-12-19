@@ -7,12 +7,12 @@
 @inject AuthenticationStateProvider AuthState
 @inject DemoAccounts Accounts
 <section class="panel document-archive">
-    <h2>Kho chứng từ SQLite · @Applicant.Id</h2>
+    <h2>Kho chứng từ @StorageLabel · @Applicant.Id</h2>
     <p>Chỉ tải ảnh/PDF giả lập hoặc đã ẩn danh. Tệp lưu theo mã và phiên bản phiếu; không tự xác nhận giấy tờ. Tải lại bản gốc khi cần. Chỉ cán bộ và quản trị viên có quyền chạy OCR tại kho chứng từ.</p>
     @if(Applicant.Status is FileStatus.Pending or FileStatus.NeedsCorrection)
     {
         <div class="fields form-columns"><label>Loại chứng từ<select @bind="kind" disabled="@busy">@foreach(var item in SqliteWorkspaceStore.Kinds){<option value="@item">@item</option>}</select></label><label>Ảnh/PDF (tối đa 10 MB)<InputFile OnChange="Choose" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled="@busy" /></label></div>
-        <button @onclick="Upload" disabled="@(busy || chosen is null)">Lưu chứng từ vào SQLite</button>
+        <button @onclick="Upload" disabled="@(busy || chosen is null)">Lưu chứng từ vào @StorageLabel</button>
     }
     <button class="secondary" @onclick="Refresh" disabled="@busy">Làm mới danh sách</button>
     <p role="status">@status</p>
@@ -44,6 +44,7 @@
     }
 </section>
 @code {
+    private string StorageLabel => Store.Provider == "SqlServer" ? "SQL Server" : "SQLite";
     [Parameter,EditorRequired] public Applicant Applicant {get;set;}=default!;
     [Parameter] public long Version {get;set;}
     [Parameter] public bool CandidateMode {get;set;}
@@ -86,7 +87,7 @@
     {
         if(selected is null||busy)return;
         var doc=selected;long version=Version;string id=Applicant.Id;int requested=page;busy=true;
-        try{Accounts.RequireDocument(actor,id,staffOnly:true);var content=Store.GetDocument(version,id,doc.Id);var result=await Ocr.ReadStoredAsync(content,requested,lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();Accounts.RequireDocument(actor,id,staffOnly:true);Store.SaveOcr(version,id,doc.Id,requested,result);LoadOcr();status="Đã lưu OCR nháp vào SQLite; chưa thẩm định.";}
+        try{Accounts.RequireDocument(actor,id,staffOnly:true);var content=Store.GetDocument(version,id,doc.Id);var result=await Ocr.ReadStoredAsync(content,requested,lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();Accounts.RequireDocument(actor,id,staffOnly:true);Store.SaveOcr(version,id,doc.Id,requested,result);LoadOcr();status=$"Đã lưu OCR nháp vào {StorageLabel}; chưa thẩm định.";}
         catch(Exception e){status=e is OperationCanceledException?"Đã hủy OCR.":e.Message;}
         finally{busy=false;}
     }
