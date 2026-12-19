@@ -147,3 +147,8 @@ Xem [phiếu chi tiết, nháp, OTP, chứng từ và OCR RC4](Docs/V5_1_RC4_DET
 ### V5.1 RC6 — Web SQL relational storage
 
 [Xem thiết kế, nâng cấp RC5 và truy vấn SSMS](Docs/V5_1_RC6_RELATIONAL_WEB.md). Các bảng quan hệ dựng lại Core, JSON đối chứng; SQLite mặc định không thay đổi.
+
+
+### V5.1 RC7 — Pre-Final acceptance
+
+[Xem nghiệm thu chuyển dữ liệu, benchmark, OCR và backup/restore](Docs/V5_1_RC7_ACCEPTANCE.md). Chỉ thử nghiệm fixture tự sinh và SQL Server local; không cutover kho đang dùng.

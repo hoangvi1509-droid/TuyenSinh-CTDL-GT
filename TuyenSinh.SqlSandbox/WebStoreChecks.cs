@@ -23,7 +23,7 @@ internal static class WebStoreChecks
     private static string Target(string master,string name)
     {var b=new SqlConnectionStringBuilder(master){InitialCatalog=name};return b.ConnectionString;}
 
-    internal static async Task RunAsync(string master)
+    internal static async Task RunAsync(string master,SqliteFixture fixture,SourceBundle source)
     {
         var name=await NewDatabase(master);var target=Target(master,name);
         Reject<InvalidOperationException>(()=>SqliteWorkspaceStore.ForSqlServer(master));
@@ -61,6 +61,11 @@ internal static class WebStoreChecks
             Require(recognized.Text.Contains("DEMO",StringComparison.OrdinalIgnoreCase) &&
                 recognized.Text.Contains("2026",StringComparison.Ordinal) && recognized.Tsv.Length>0,"Tesseract/Poppler actual PDF");
             store.SaveOcr(view.Version,a.Id,id,1,recognized);
+            var page2=await ocr.ReadStoredAsync(reopened.GetDocument(view.Version,a.Id,id),2,CancellationToken.None);
+            Require(page2.Text.Contains("MATHEMATICS",StringComparison.OrdinalIgnoreCase) &&
+                page2.Text.Contains("8.5",StringComparison.Ordinal) && page2.Tsv.Length>0,"OCR page 2 grade fixture");
+            store.SaveOcr(view.Version,a.Id,id,2,page2);
+            Require(reopened.GetOcr(view.Version,a.Id,id,2)?.Text==page2.Text,"OCR page 2 persisted");
             Require(reopened.GetOcr(view.Version,a.Id,id,1)?.Text==recognized.Text,"actual OCR persisted");
             Console.WriteLine("PASS real OCR engine: synthetic PDF -> Poppler -> Tesseract -> SQL BLOB/OCR");
         }
@@ -119,6 +124,8 @@ internal static class WebStoreChecks
         Require(store.ResolveCandidateAccess(receipt.AccessCode) is null && store.LoadOrCreate().Version==reset,"reset grants and store");
         Console.WriteLine("PASS SQL Web relational provider: reopen, receipt, draft CAS, OTP, BLOB/OCR upsert, concurrent staff, hashed lease, review, supplement, reset");
         await VerifyRc5Upgrade(master);
+        await VerifyWebFixtureMigration(master,fixture,source);
+        await BenchmarkAsync(master);
         // Separate fresh database for actual Web HTTP test. No SQLite fallback.
         Console.WriteLine("WEB_HTTP_DB="+await NewDatabase(master));
     }
@@ -126,12 +133,15 @@ internal static class WebStoreChecks
     private static byte[] OcrFixturePdf()
     {
         string stream="BT /F1 36 Tf 60 670 Td (DEMO TRANSCRIPT 2026) Tj ET";
+        string second="BT /F1 32 Tf 60 670 Td (SAMPLE GRADE SHEET) Tj 0 -70 Td (MATHEMATICS 8.5) Tj 0 -60 Td (PHYSICS 9.0) Tj ET";
         string[] objects=[
             "<< /Type /Catalog /Pages 2 0 R >>",
-            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>",
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-            $"<< /Length {stream.Length} >>\nstream\n{stream}\nendstream"];
+            $"<< /Length {stream.Length} >>\nstream\n{stream}\nendstream",
+            $"<< /Length {second.Length} >>\nstream\n{second}\nendstream"];
         var pdf=new StringBuilder("%PDF-1.4\n");var offsets=new List<int>();
         for(int i=0;i<objects.Length;i++)
         {offsets.Add(pdf.Length);pdf.Append($"{i+1} 0 obj\n{objects[i]}\nendobj\n");}
@@ -139,6 +149,116 @@ internal static class WebStoreChecks
         foreach(int offset in offsets)pdf.Append(offset.ToString("D10",System.Globalization.CultureInfo.InvariantCulture)).Append(" 00000 n \n");
         pdf.Append($"trailer\n<< /Size {objects.Length+1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
         return Encoding.ASCII.GetBytes(pdf.ToString());
+    }
+    private static async Task VerifyWebFixtureMigration(string master,SqliteFixture fixture,SourceBundle source)
+    {
+        var target=Target(master,await NewDatabase(master));var store=SqliteWorkspaceStore.ForSqlServer(target);
+        using(var db=fixture.OpenReadOnlyForWebVerification())
+            Reject<SqliteWorkspaceStore.ImportFixtureFailure>(()=>store.ImportGeneratedFixture(db,true));
+        await using(var check=new SqlConnection(target))
+        {
+            await check.OpenAsync();await using var cmd=check.CreateCommand();
+            cmd.CommandText="SELECT COUNT_BIG(*) FROM sys.tables WHERE is_ms_shipped=0";
+            Require((long)(await cmd.ExecuteScalarAsync())! ==0,"all Web import DDL/data rolled back");
+        }
+        using(var db=fixture.OpenReadOnlyForWebVerification())store.ImportGeneratedFixture(db);
+        fixture.AssertUnchanged();
+        var fresh=SqliteWorkspaceStore.ForSqlServer(target);var saved=fresh.LoadOrCreate();
+        Require(saved.Version==source.Version && saved.Workspace.Pending().SequenceEqual(source.Workspace.Pending()) &&
+            saved.Workspace.All().Count==source.Workspace.All().Count && saved.Workspace.ReviewHistory().Count==source.Workspace.ReviewHistory().Count,
+            "Web migration Core parity");
+        var receipt=fixture.SubmittedReceipt;var draftReceipt=fixture.DraftReceipt;
+        Require(fresh.ResolveCandidateAccess(receipt.AccessCode)==receipt.Identity &&
+            fresh.ResolveCandidateAccess(draftReceipt.AccessCode)==draftReceipt.Identity,"receipt hashes preserved, no plaintext migration");
+        var accounts=new DemoAccounts();var portal=new CandidateWorkspace(fresh,accounts);
+        var user=accounts.OpenCandidateSession(receipt.Identity)!;var draftUser=accounts.OpenCandidateSession(draftReceipt.Identity)!;
+        Require(portal.Load(user).Applicant?.Id==receipt.Identity.ApplicantId && portal.Load(draftUser).Applicant is null &&
+            portal.LoadDraft(draftUser)?.Data.Step==3,"reopen submitted/draft via candidate service");
+        foreach(var doc in source.Documents)
+        {
+            var actual=fresh.GetDocument(saved.Version,doc.Code,doc.Id);
+            Require(actual.Data.AsSpan().SequenceEqual(doc.Content) && actual.Info.Revision==doc.Revision,"BLOB identity bytes and revision");
+        }
+        foreach(var ocr in source.Ocr)
+        {
+            var doc=source.Documents.Single(d=>d.Id==ocr.DocumentId);
+            var actual=fresh.GetOcr(saved.Version,doc.Code,doc.Id,ocr.Page);
+            Require(actual?.Text==ocr.Text && actual.Tsv==ocr.Tsv,"OCR parity");
+        }
+        var staff=accounts.SignIn("canbo","CanBo!Demo22")!;var workflow=new StaffReviewWorkflow(fresh,accounts);
+        var staffView=workflow.Load(staff);
+        Require(staffView.Hold is null && staffView.Activity.Count==source.Activity.Count,"old activity, no live lease imported");
+        using(var db=fixture.OpenReadOnlyForWebVerification())
+            Reject<InvalidOperationException>(()=>store.ImportGeneratedFixture(db)); // never overwrite target.
+        var existing=source.Documents.Single(d=>d.Code==receipt.Identity.ApplicantId);
+        long next=fresh.AddDocument(saved.Version,existing.Code,existing.Revision,existing.Kind,"copied-fixture.pdf",existing.Content);
+        Require(next>source.Documents.Max(d=>d.Id),"identity sequence advances after import");
+        fixture.AssertUnchanged();
+        if(Environment.GetEnvironmentVariable("TUYENSINH_BACKUP_ENGINE_TEST")=="1")
+            await VerifyBackupRestore(master,target,saved.Version,receipt,existing,next);
+        Console.WriteLine($"PASS Web SQLite->SQL migration: {saved.Workspace.All().Count} applications, {saved.Workspace.Pending().Length} FIFO, {source.Access.Count} grants, {source.Drafts.Count} draft, {source.Documents.Count} documents, {source.Ocr.Count} OCR, {source.Activity.Count} staff activity; rollback, no overwrite, receipts and source SHA unchanged");
+    }
+
+    // CI only: all names generated by this test, no existing database is overwritten.
+    private static async Task VerifyBackupRestore(string master,string sourceConnection,long version,CandidateReceipt receipt,DocumentSource doc,long uploadedId)
+    {
+        string original=new SqlConnectionStringBuilder(sourceConnection).InitialCatalog;
+        string restored="TuyenSinhWebDemo_"+Guid.NewGuid().ToString("N");
+        var files=new List<(string Name,int Type)>();
+        await using var db=new SqlConnection(master);await db.OpenAsync();
+        string path;
+        await using(var cmd=db.CreateCommand())
+        {
+            cmd.CommandText="SELECT CONVERT(nvarchar(4000),SERVERPROPERTY('InstanceDefaultDataPath'))";
+            path=(string)(await cmd.ExecuteScalarAsync())!;
+        }
+        // This test is enabled only for the disposable Linux SQL Server container.
+        Require(path.StartsWith("/var/opt/mssql/",StringComparison.Ordinal),"backup disposable container path");
+        path=path.TrimEnd('/')+"/";
+        await using(var cmd=db.CreateCommand())
+        {
+            cmd.CommandText="SELECT name,type FROM sys.master_files WHERE database_id=DB_ID(@db) ORDER BY type";
+            cmd.Parameters.AddWithValue("@db",original);
+            await using var r=await cmd.ExecuteReaderAsync();
+            while(await r.ReadAsync())files.Add((r.GetString(0),r.GetByte(1)));
+        }
+        Require(files.Count==2 && files[0].Type==0 && files[1].Type==1,"backup default file layout");
+        string quote(string value)=>"N'"+value.Replace("'","''")+"'";
+        string bak=path+restored+".bak";
+        async Task Run(string sql){await using var cmd=db.CreateCommand();cmd.CommandTimeout=90;cmd.CommandText=sql;await cmd.ExecuteNonQueryAsync();}
+        await Run($"BACKUP DATABASE [{original}] TO DISK={quote(bak)} WITH COPY_ONLY,CHECKSUM");
+        await Run($"RESTORE VERIFYONLY FROM DISK={quote(bak)} WITH CHECKSUM");
+        await Run($"RESTORE DATABASE [{restored}] FROM DISK={quote(bak)} WITH CHECKSUM,RECOVERY,MOVE {quote(files[0].Name)} TO {quote(path+restored+".mdf")},MOVE {quote(files[1].Name)} TO {quote(path+restored+"_log.ldf")}");
+        var restoredStore=SqliteWorkspaceStore.ForSqlServer(Target(master,restored));
+        var originalStore=SqliteWorkspaceStore.ForSqlServer(sourceConnection);
+        var before=originalStore.LoadOrCreate();var after=restoredStore.LoadOrCreate();
+        Require(after.Version==version && after.Workspace.Pending().SequenceEqual(before.Workspace.Pending()) &&
+            after.Workspace.SnapshotJson()==before.Workspace.SnapshotJson() &&
+            restoredStore.ResolveCandidateAccess(receipt.AccessCode)==receipt.Identity &&
+            restoredStore.GetDocument(version,doc.Code,uploadedId).Data.AsSpan().SequenceEqual(doc.Content),
+            "backup restore independent database parity");
+        Console.WriteLine("PASS SQL BACKUP CHECKSUM + VERIFYONLY + RESTORE to new demo DB; snapshot, receipt and BLOB verified");
+    }
+    private static async Task BenchmarkAsync(string master)
+    {
+        var store=SqliteWorkspaceStore.ForSqlServer(Target(master,await NewDatabase(master)));
+        long version=store.LoadOrCreate().Version;
+        foreach(int size in new[]{100,500,1000})
+        {
+            var ws=new AdmissionWorkspace();
+            for(int i=1;i<=size;i++)
+                ws.Add(new Applicant($"LOAD-{i:D5}",$"Mau thi sinh {i:D5}","Nhóm A",6+i%5,7,8,true));
+            for(int i=0;i<40;i++)ws.ReviewNext();
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            version=store.Save(ws,version,true);long writeMs=clock.ElapsedMilliseconds;
+            clock.Restart();var loaded=store.LoadOrCreate();long readMs=clock.ElapsedMilliseconds;
+            Require(loaded.Version==version && loaded.Workspace.All().Count==size &&
+                loaded.Workspace.Pending().SequenceEqual(ws.Pending()) && loaded.Workspace.CheckInvariant(),"benchmark FIFO/invariant");
+            Require(loaded.Workspace.FindBinary($"LOAD-{size:D5}")?.Id==ws.Find($"LOAD-{size:D5}")?.Id &&
+                loaded.Workspace.Rank("Nhóm A",10).Select(r=>r.Applicant.Id).SequenceEqual(ws.Rank("Nhóm A",10).Select(r=>r.Applicant.Id)),
+                "benchmark CTDL search/rank parity");
+            Console.WriteLine($"BENCH Web SQL n={size} write_ms={writeMs} read_ms={readMs} pending={loaded.Workspace.Pending().Length}; PASS");
+        }
     }
     private static async Task VerifyRc5Upgrade(string master)
     {

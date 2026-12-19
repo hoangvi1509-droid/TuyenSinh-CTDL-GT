@@ -79,6 +79,7 @@ jobs:
       - name: Start disposable local SQL Server and verify
         env:
           TUYENSINH_OCR_ENGINE_TEST: '1'
+          TUYENSINH_BACKUP_ENGINE_TEST: '1'
         shell: bash
         run: |
           set -euo pipefail

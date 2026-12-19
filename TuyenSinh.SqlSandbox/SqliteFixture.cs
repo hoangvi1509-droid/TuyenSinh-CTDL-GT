@@ -22,6 +22,8 @@ internal sealed class SqliteFixture : IDisposable
     private readonly DirectoryInfo dir=Directory.CreateTempSubdirectory("tuyensinh-v51-");
     private string PathName=>Path.Combine(dir.FullName,"fixture.sqlite3");
     private string? frozenHash;
+    internal CandidateReceipt SubmittedReceipt {get;private set;}=null!;
+    internal CandidateReceipt DraftReceipt {get;private set;}=null!;
     private SqliteFixture(){}
     public static SqliteFixture Create()
     {
@@ -45,7 +47,7 @@ internal sealed class SqliteFixture : IDisposable
         store.SaveOcr(version,"HS019",current,2,new LocalOcrResult("OCR mẫu trang 2","TSV 2"));
 
         var accounts=new DemoAccounts();var portal=new CandidateWorkspace(store,accounts);
-        var submitted=store.CreateCandidateAccess("0900000001");
+        var submitted=store.CreateCandidateAccess("0900000001");SubmittedReceipt=submitted;
         var candidate=accounts.OpenCandidateSession(submitted.Identity)!;
         var exam=Exam2026.Sample();exam.Identity="CC-MAU-WEBFIXTURE";exam.ExamNumber="SBD-MAU-WEBFIXTURE";
         var year=exam.Years[2];
@@ -57,7 +59,7 @@ internal sealed class SqliteFixture : IDisposable
         long document=store.AddDocument(version,proposal.Id,1,SqliteWorkspaceStore.Kinds[2],"web-demo.pdf",Bytes("web"));
         store.SaveOcr(version,proposal.Id,document,1,new LocalOcrResult("OCR mẫu WEB","TSV WEB"));
 
-        var draftReceipt=store.CreateCandidateAccess("0900000002");
+        var draftReceipt=store.CreateCandidateAccess("0900000002");DraftReceipt=draftReceipt;
         var draftActor=accounts.OpenCandidateSession(draftReceipt.Identity)!;
         var draftExam=Exam2026.Sample();draftExam.Identity="CC-MAU-DRAFT";
         portal.SaveDraft(draftActor,0,new CandidateDraft("Nháp chưa nộp","2008-01-01","Nhóm A",RegistrationRules.NoPriority,draftExam,3),null);
@@ -76,6 +78,13 @@ internal sealed class SqliteFixture : IDisposable
     public void AssertUnchanged()
     {
         if(frozenHash is null || HashFile()!=frozenHash)throw new InvalidOperationException("Đối chiếu lỗi: SQLite nguồn đã thay đổi.");
+    }
+
+    internal SqliteConnection OpenReadOnlyForWebVerification()
+    {
+        AssertUnchanged();
+        var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=PathName,Mode=SqliteOpenMode.ReadOnly,Pooling=false,ForeignKeys=true}.ToString());
+        try {db.Open();return db;}catch{db.Dispose();throw;}
     }
 
     public SourceBundle Read()

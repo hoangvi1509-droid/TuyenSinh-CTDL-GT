@@ -57,7 +57,7 @@ try
         await RelationalChecks.RunAsync(open,source);
         await NativeWorkflowChecks.RunAsync(open,source);
         await DetailedWorkflowChecks.RunAsync(open,source);
-        await WebStoreChecks.RunAsync(settings.Master);
+        await WebStoreChecks.RunAsync(settings.Master,fixture,source);
         // Chỉ DB được tạo ngẫu nhiên trong tiến trình này; không cho chọn DB bên ngoài.
         await using(var db=open())
         {
@@ -81,7 +81,7 @@ catch(Exception e)
     if(e is SqlException sql)Console.Error.WriteLine("SQL Server lỗi: "+sql.Number);
     else if(e is DbUpdateException update && update.InnerException is SqlException inner)
         Console.Error.WriteLine("SQL update lỗi: "+inner.Number);
-    else if(e is InvalidOperationException && e.Message.StartsWith("Đối chiếu lỗi:",StringComparison.Ordinal))
+    else if(e is (InvalidOperationException or InvalidDataException) && e.Message.StartsWith("Đối chiếu lỗi:",StringComparison.Ordinal))
         Console.Error.WriteLine(e.Message);
     else Console.Error.WriteLine("SQL sandbox chưa đạt: "+e.GetType().Name);
     return 1;
