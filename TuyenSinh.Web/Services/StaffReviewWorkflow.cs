@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
-using Microsoft.Data.Sqlite;
+using System.Data.Common;
+using System.Text;
 using TuyenSinh.Core;
 
 namespace TuyenSinh.Web.Services;
@@ -36,13 +37,13 @@ public sealed partial class SqliteWorkspaceStore
     public static readonly TimeSpan ReviewHoldDuration=TimeSpan.FromMinutes(5);
     private sealed record Lease(ReviewHold Hold,string Session,string Token);
 
-    private static Lease? ReadLease(SqliteConnection c,SqliteTransaction t)
+    private static Lease? ReadLease(DbConnection c,DbTransaction t)
     {
         using var cmd=Command(c,t,"SELECT applicant_id,revision,officer,session_id,token,until_utc FROM review_hold WHERE id=1");
         using var r=cmd.ExecuteReader();
         return r.Read()?new(new(r.GetString(0),r.GetInt32(1),r.GetString(2),DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(5))),r.GetString(3),r.GetString(4)):null;
     }
-    private static StoredWorkspace ReadWorkspace(SqliteConnection c,SqliteTransaction t)
+    private static StoredWorkspace ReadWorkspace(DbConnection c,DbTransaction t)
     {
         using var cmd=Command(c,t,"SELECT version,snapshot FROM workspace WHERE id=1");
         using var r=cmd.ExecuteReader();
@@ -54,17 +55,17 @@ public sealed partial class SqliteWorkspaceStore
         var queue=ws.Pending();
         return queue.Length>0 && queue[0]==id && ws.Find(id)?.Revision==revision;
     }
-    private static bool Owns(Lease lease,string officer,string session,string? token)
-        => token is not null && lease.Token==token && lease.Session==session && lease.Hold.Officer==officer;
-    private static void Activity(SqliteConnection c,SqliteTransaction t,ReviewHold hold,string action,DateTimeOffset now)
+    private bool Owns(Lease lease,string officer,string session,string? token)
+        => token is not null && lease.Token==LeaseValue(token) && lease.Session==LeaseValue(session) && lease.Hold.Officer==officer;
+    private static void Activity(DbConnection c,DbTransaction t,ReviewHold hold,string action,DateTimeOffset now)
     {
         using var cmd=Command(c,t,"INSERT INTO review_activity(applicant_id,revision,officer,action,utc) VALUES($i,$r,$o,$a,$u)",
             ("$i",hold.ApplicantId),("$r",hold.Revision),("$o",hold.Officer),("$a",action),("$u",now.ToUnixTimeSeconds()));
         cmd.ExecuteNonQuery();
     }
-    private static void RemoveLease(SqliteConnection c,SqliteTransaction t)
+    private static void RemoveLease(DbConnection c,DbTransaction t)
     { using var cmd=Command(c,t,"DELETE FROM review_hold WHERE id=1");cmd.ExecuteNonQuery(); }
-    private static Lease RequireLease(SqliteConnection c,SqliteTransaction t,string officer,string session,string token,DateTimeOffset now)
+    private Lease RequireLease(DbConnection c,DbTransaction t,string officer,string session,string token,DateTimeOffset now)
     {
         var lease=ReadLease(c,t);
         if(lease is null || lease.Hold.Until<=now || !Owns(lease,officer,session,token))
@@ -74,11 +75,11 @@ public sealed partial class SqliteWorkspaceStore
     internal StaffReviewView LoadStaffReview(string officer,string session,string? token)
     {
         _=LoadOrCreate();
-        using var c=Open();using var t=c.BeginTransaction();
+        using var c=Open();using var t=BeginStore(c);
         var saved=ReadWorkspace(c,t);var lease=ReadLease(c,t);var now=reviewClock.GetUtcNow();
         if(lease is not null && (lease.Hold.Until<=now || !MatchesHead(saved.Workspace,lease.Hold.ApplicantId,lease.Hold.Revision)))lease=null;
         var activity=new List<ReviewActivity>();
-        using(var cmd=Command(c,t,"SELECT id,applicant_id,revision,officer,action,utc FROM review_activity ORDER BY id DESC LIMIT 20"))
+        using(var cmd=Command(c,t,sqlServer?"SELECT TOP(20) id,applicant_id,revision,officer,action,utc FROM review_activity ORDER BY id DESC":"SELECT id,applicant_id,revision,officer,action,utc FROM review_activity ORDER BY id DESC LIMIT 20"))
         using(var r=cmd.ExecuteReader())
             while(r.Read())activity.Add(new(r.GetInt64(0),r.GetString(1),r.GetInt32(2),r.GetString(3),r.GetString(4),DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(5))));
         t.Commit();return new(saved,lease?.Hold,lease is not null && Owns(lease,officer,session,token),activity);
@@ -86,7 +87,7 @@ public sealed partial class SqliteWorkspaceStore
     internal ReviewTicket ClaimReview(string officer,string session,long version,string id,int revision)
     {
         _=LoadOrCreate();
-        using var c=Open();using var t=c.BeginTransaction();
+        using var c=Open();using var t=BeginStore(c);
         var ws=AdmissionWorkspace.Restore(RequireVersion(c,t,version));
         if(!MatchesHead(ws,id,revision))throw new InvalidOperationException("Hồ sơ không còn ở đầu FIFO hoặc đã đổi phiên bản.");
         var now=reviewClock.GetUtcNow();var old=ReadLease(c,t);
@@ -99,12 +100,12 @@ public sealed partial class SqliteWorkspaceStore
         string token=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var hold=new ReviewHold(id,revision,officer,DateTimeOffset.FromUnixTimeSeconds(now.Add(ReviewHoldDuration).ToUnixTimeSeconds()));
         using(var cmd=Command(c,t,"INSERT INTO review_hold(id,applicant_id,revision,officer,session_id,token,until_utc) VALUES(1,$i,$r,$o,$s,$t,$u)",
-            ("$i",id),("$r",revision),("$o",officer),("$s",session),("$t",token),("$u",hold.Until.ToUnixTimeSeconds())))cmd.ExecuteNonQuery();
+            ("$i",id),("$r",revision),("$o",officer),("$s",LeaseValue(session)),("$t",LeaseValue(token)),("$u",hold.Until.ToUnixTimeSeconds())))cmd.ExecuteNonQuery();
         Activity(c,t,hold,"Nhận xử lý",now);t.Commit();return new(hold,token);
     }
     internal ReviewTicket RenewReview(string officer,string session,string token)
     {
-        using var c=Open();using var t=c.BeginTransaction();var now=reviewClock.GetUtcNow();
+        using var c=Open();using var t=BeginStore(c);var now=reviewClock.GetUtcNow();
         var lease=RequireLease(c,t,officer,session,token,now);
         if(!MatchesHead(ReadWorkspace(c,t).Workspace,lease.Hold.ApplicantId,lease.Hold.Revision))throw new InvalidOperationException("Hồ sơ đã thay đổi.");
         var hold=lease.Hold with {Until=DateTimeOffset.FromUnixTimeSeconds(now.Add(ReviewHoldDuration).ToUnixTimeSeconds())};
@@ -113,13 +114,13 @@ public sealed partial class SqliteWorkspaceStore
     }
     internal void ReleaseReview(string officer,string session,string token)
     {
-        using var c=Open();using var t=c.BeginTransaction();var now=reviewClock.GetUtcNow();
+        using var c=Open();using var t=BeginStore(c);var now=reviewClock.GetUtcNow();
         var lease=RequireLease(c,t,officer,session,token,now);
         Activity(c,t,lease.Hold,"Nhả hồ sơ",now);RemoveLease(c,t);t.Commit();
     }
     internal StaffReviewResult CompleteReview(string officer,string session,long version,string token,string id,int revision,ReviewDocuments? evidence,string? note)
     {
-        using var c=Open();using var t=c.BeginTransaction();var now=reviewClock.GetUtcNow();
+        using var c=Open();using var t=BeginStore(c);var now=reviewClock.GetUtcNow();
         var lease=RequireLease(c,t,officer,session,token,now);
         var ws=AdmissionWorkspace.Restore(RequireVersion(c,t,version));
         if(lease.Hold.ApplicantId!=id || lease.Hold.Revision!=revision || !MatchesHead(ws,id,revision))
@@ -133,7 +134,7 @@ public sealed partial class SqliteWorkspaceStore
         RemoveLease(c,t);t.Commit();return new(new(checked(version+1),ws),result);
     }
     // A general save may append or update unrelated records, but cannot invalidate a live FIFO hold.
-    private void ProtectHeldHead(SqliteConnection c,SqliteTransaction t,AdmissionWorkspace next)
+    private void ProtectHeldHead(DbConnection c,DbTransaction t,AdmissionWorkspace next)
     {
         var lease=ReadLease(c,t);
         if(lease is not null && lease.Hold.Until>reviewClock.GetUtcNow() && !MatchesHead(next,lease.Hold.ApplicantId,lease.Hold.Revision))

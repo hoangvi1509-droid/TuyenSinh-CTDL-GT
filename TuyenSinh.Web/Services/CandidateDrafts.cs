@@ -1,4 +1,5 @@
-using Microsoft.Data.Sqlite;
+using System.Data.Common;
+using Microsoft.Data.SqlClient;
 using System.Text;
 using System.Text.Json;
 using TuyenSinh.Core;
@@ -32,29 +33,29 @@ public sealed partial class SqliteWorkspaceStore
             year.ValidateShape();
         }
     }
-    private static void PurgeExpiredDrafts(SqliteConnection c,SqliteTransaction t)
+    private static void PurgeExpiredDrafts(DbConnection c,DbTransaction t)
     {
         using var cmd=Command(c,t,"DELETE FROM candidate_drafts WHERE expires_utc<=$u",("$u",DateTimeOffset.UtcNow.ToString("O")));
         cmd.ExecuteNonQuery();
     }
-    private static void RequireGrant(SqliteConnection c,SqliteTransaction t,CandidateIdentity own)
+    private static void RequireGrant(DbConnection c,DbTransaction t,CandidateIdentity own)
     {
-        using var cmd=Command(c,t,"SELECT count(*) FROM candidate_access WHERE applicant_id=$i AND phone=$p",("$i",own.ApplicantId),("$p",own.Phone));
+        using var cmd=Command(c,t,c is SqlConnection?"SELECT COUNT_BIG(*) FROM candidate_access WHERE applicant_id=$i AND phone=$p":"SELECT count(*) FROM candidate_access WHERE applicant_id=$i AND phone=$p",("$i",own.ApplicantId),("$p",own.Phone));
         if((long)cmd.ExecuteScalar()! != 1)throw new UnauthorizedAccessException("Mã tra cứu không còn hiệu lực.");
     }
-    private static int? EditableRevision(SqliteConnection c,SqliteTransaction t,string id)
+    private static int? EditableRevision(DbConnection c,DbTransaction t,string id)
     {
         using var cmd=Command(c,t,"SELECT snapshot FROM workspace WHERE id=1");
         var a=AdmissionWorkspace.Restore((string)cmd.ExecuteScalar()!).Find(id);
         return a is null?0:a.Status==FileStatus.NeedsCorrection?a.Revision:null;
     }
-    private static void CheckDraftTag(SqliteConnection c,SqliteTransaction t,string id,string? expected)
+    private static void CheckDraftTag(DbConnection c,DbTransaction t,string id,string? expected)
     {
         using var cmd=Command(c,t,"SELECT etag FROM candidate_drafts WHERE applicant_id=$i",("$i",id));
         if(cmd.ExecuteScalar() as string != expected)
             throw new InvalidOperationException("Phiếu nháp đã thay đổi hoặc hết hạn ở phiên khác. Tải lại trang để mở bản mới nhất.");
     }
-    private static void EraseDraft(SqliteConnection c,SqliteTransaction t,string id)
+    private static void EraseDraft(DbConnection c,DbTransaction t,string id)
     {
         using var cmd=Command(c,t,"DELETE FROM candidate_drafts WHERE applicant_id=$i",("$i",id));
         cmd.ExecuteNonQuery();
@@ -62,7 +63,7 @@ public sealed partial class SqliteWorkspaceStore
     internal StoredCandidateDraft? LoadDraft(CandidateIdentity own)
     {
         _=LoadOrCreate();
-        using var c=Open();using var t=c.BeginTransaction();
+        using var c=Open();using var t=BeginStore(c);
         RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);
         int? revision=EditableRevision(c,t,own.ApplicantId);
         StoredCandidateDraft? result=null;
@@ -86,24 +87,22 @@ public sealed partial class SqliteWorkspaceStore
         string payload=SerializeDraft(draft);
         if(Encoding.UTF8.GetByteCount(payload)>DraftLimit)throw new ArgumentException("Phiếu nháp vượt 64 KB.");
         _=LoadOrCreate();
-        using var c=Open();using var t=c.BeginTransaction();
+        using var c=Open();using var t=BeginStore(c);
         RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);
         if(EditableRevision(c,t,own.ApplicantId)!=baseRevision)
             throw new InvalidOperationException("Trạng thái hồ sơ đã thay đổi. Tải lại trang trước khi sửa tiếp.");
         CheckDraftTag(c,t,own.ApplicantId,expectedTag);
         string tag=Guid.NewGuid().ToString("N");var now=DateTimeOffset.UtcNow;
-        using(var cmd=Command(c,t,"""
-            INSERT INTO candidate_drafts(applicant_id,base_revision,etag,saved_utc,expires_utc,payload)
-            VALUES($i,$r,$e,$u,$x,$p) ON CONFLICT(applicant_id) DO UPDATE SET
-            base_revision=excluded.base_revision, etag=excluded.etag, saved_utc=excluded.saved_utc,
-            expires_utc=excluded.expires_utc, payload=excluded.payload
-            """,("$i",own.ApplicantId),("$r",baseRevision),("$e",tag),("$u",now.ToString("O")),("$x",now.AddDays(7).ToString("O")),("$p",payload)))cmd.ExecuteNonQuery();
+        var args=new (string Key,object Value)[]{("$i",own.ApplicantId),("$r",baseRevision),("$e",tag),("$u",now.ToString("O")),("$x",now.AddDays(7).ToString("O")),("$p",payload)};
+        using(var update=Command(c,t,"UPDATE candidate_drafts SET base_revision=$r,etag=$e,saved_utc=$u,expires_utc=$x,payload=$p WHERE applicant_id=$i",args))
+            if(update.ExecuteNonQuery()==0)
+            {using var insert=Command(c,t,"INSERT INTO candidate_drafts(applicant_id,base_revision,etag,saved_utc,expires_utc,payload) VALUES($i,$r,$e,$u,$x,$p)",args);insert.ExecuteNonQuery();}
         t.Commit();return new(draft,baseRevision,tag,now);
     }
     internal void DeleteDraft(CandidateIdentity own,string? expectedTag)
     {
         _=LoadOrCreate();
-        using var c=Open();using var t=c.BeginTransaction();
+        using var c=Open();using var t=BeginStore(c);
         RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);CheckDraftTag(c,t,own.ApplicantId,expectedTag);
         EraseDraft(c,t,own.ApplicantId);t.Commit();
     }

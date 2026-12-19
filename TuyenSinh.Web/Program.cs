@@ -52,7 +52,20 @@ if(!string.IsNullOrWhiteSpace(acceptancePath))
         throw new InvalidOperationException("Đường dẫn kho nghiệm thu phải tuyệt đối và có tên acceptance.sqlite3.");
     storePath=acceptancePath;
 }
-builder.Services.AddSingleton(new SqliteWorkspaceStore(storePath));
+var provider=Environment.GetEnvironmentVariable("TUYENSINH_STORE_PROVIDER")??"Sqlite";
+SqliteWorkspaceStore store;
+if(provider.Equals("SqlServer",StringComparison.OrdinalIgnoreCase))
+{
+    if(!string.IsNullOrWhiteSpace(acceptancePath))throw new InvalidOperationException("Không chạy SQL Server với đường dẫn SQLite nghiệm thu.");
+    store=SqliteWorkspaceStore.ForSqlServer(Environment.GetEnvironmentVariable("TUYENSINH_WEB_SQLSERVER")??"");
+    // Fail closed at startup. Never open the normal SQLite file if SQL is selected.
+    try{_=store.LoadOrCreate();}
+    catch(Exception){throw new InvalidOperationException("Không khởi tạo được kho SQL demo. Kiểm tra server, database riêng, quyền và cấu hình.");}
+}
+else if(provider.Equals("Sqlite",StringComparison.OrdinalIgnoreCase))store=new SqliteWorkspaceStore(storePath);
+else throw new InvalidOperationException("TUYENSINH_STORE_PROVIDER chỉ nhận Sqlite hoặc SqlServer.");
+Console.WriteLine("Storage provider: "+store.Provider);
+builder.Services.AddSingleton(store);
 builder.Services.AddSingleton<CandidateWorkspace>();
 builder.Services.AddSingleton<StaffReviewWorkflow>();
 var app = builder.Build();

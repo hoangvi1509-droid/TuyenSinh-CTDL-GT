@@ -81,15 +81,29 @@ jobs:
           docker run --rm -d --name ts-sql-v51 -p 127.0.0.1:14333:1433 \
             -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$password" -e MSSQL_PID=Developer \
             mcr.microsoft.com/mssql/server:2022-latest
-          trap 'docker rm -f ts-sql-v51 >/dev/null 2>&1 || true' EXIT
+          webpid=""
+          trap 'if [ -n "$webpid" ]; then kill "$webpid" 2>/dev/null || true; fi; docker rm -f ts-sql-v51 >/dev/null 2>&1 || true' EXIT
           export TUYENSINH_SQLSERVER="Server=127.0.0.1,14333;Database=master;User ID=sa;Password=$password;Encrypt=True;TrustServerCertificate=True"
           mkdir -p Results/sql-sandbox
           dotnet run --project TuyenSinh.SqlSandbox -c Release -- --verify | tee Results/sql-sandbox/verify.log
+          webdb=$(sed -n 's/^WEB_HTTP_DB=//p' Results/sql-sandbox/verify.log)
+          [[ "$webdb" =~ ^TuyenSinhWebDemo_[0-9a-f]{32}$ ]]
+          export TUYENSINH_STORE_PROVIDER=SqlServer
+          export TUYENSINH_WEB_SQLSERVER="Server=127.0.0.1,14333;Database=$webdb;User ID=sa;Password=$password;Encrypt=True;TrustServerCertificate=True"
+          dotnet run --project TuyenSinh.Web -c Release --no-build --no-launch-profile --urls http://127.0.0.1:5217 > Results/sql-sandbox/web.log 2>&1 &
+          webpid=$!
+          for attempt in {1..60}; do
+            if curl -fsS http://127.0.0.1:5217/ >/dev/null; then break; fi
+            if ! kill -0 "$webpid" 2>/dev/null; then cat Results/sql-sandbox/web.log; exit 1; fi
+            sleep 1
+          done
+          grep -F 'Storage provider: SqlServer' Results/sql-sandbox/web.log
+          python3 Tools/check_http_v22.py http://127.0.0.1:5217 | tee Results/sql-sandbox/http.log
       - name: Preserve SQL sandbox evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sql-sandbox-${{ github.run_id }}-${{ github.run_attempt }}
-          path: Results/sql-sandbox/verify.log
+          path: Results/sql-sandbox/*.log
           if-no-files-found: warn
           retention-days: 14

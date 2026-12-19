@@ -137,3 +137,8 @@ Xem [thiết kế và phạm vi RC3](Docs/V5_1_RC3_SQL_WORKFLOW.md). Luồng ghi
 ### V5.1 RC4 — Detailed SQL workflow sandbox
 
 Xem [phiếu chi tiết, nháp, OTP, chứng từ và OCR RC4](Docs/V5_1_RC4_DETAILED_SQL.md). Chưa nối Web, không chuyển kho SQLite.
+
+
+### V5.1 RC5 — SQL Server Web demo
+
+[Hướng dẫn chạy SQL Server với Visual Studio/SSMS](Docs/V5_1_RC5_WEB_SQL_SERVER.md). SQLite mặc định; SQL Server opt-in độc lập, không tự chuyển dữ liệu. Mô hình quan hệ RC4 và Web compatibility store còn riêng.

@@ -57,6 +57,7 @@ try
         await RelationalChecks.RunAsync(open,source);
         await NativeWorkflowChecks.RunAsync(open,source);
         await DetailedWorkflowChecks.RunAsync(open,source);
+        await WebStoreChecks.RunAsync(settings.Master);
         // Chỉ DB được tạo ngẫu nhiên trong tiến trình này; không cho chọn DB bên ngoài.
         await using(var db=open())
         {
