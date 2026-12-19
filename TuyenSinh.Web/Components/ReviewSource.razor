@@ -35,7 +35,7 @@
         var mode=kind switch {0=>"cover",1 or 2 or 3=>"year",4=>"family",6=>"merit",7=>"ielts",_=>""};
         if(mode.Length>0)
         {
-            <details class="stored-ocr" @key="generation">
+            <details class="stored-ocr" @key="(generation,file.Info.Id)">
                 <summary>Đọc OCR từ tệp này</summary>
                 <OcrDocument Title="@file.Info.Kind" Stored="file" Mode="@mode" Evidence="Evidence"
                     Applicant="Applicant" Form="Form" OnApplied="OnApplied"
