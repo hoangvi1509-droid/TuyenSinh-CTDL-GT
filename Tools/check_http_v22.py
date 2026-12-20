@@ -1,4 +1,4 @@
-"""Run against a LOCAL running V2.2 server. No admission records are modified.
+"""Run against a LOCAL isolated acceptance server. Creates synthetic receipt grants but no admission records.
 Usage: python Tools/check_http_v22.py (default http://localhost:5217).
 Verifies HTTP/SSR authorization, not interactive event handlers or production security.
 """
@@ -29,18 +29,68 @@ def call(opener,path,data=None):
 def token(opener,path):
     code,_,body=call(opener,path);assert code==200,(path,code);p=Tokens();p.feed(body);assert p.data;return p.data
 def redirect(result,target):
-    status,headers,_=result;assert status in (302,303,307,308),(status,target);assert target in headers.get('Location',''),headers.get('Location')
+    status,headers,_=result;assert status in (302,303,307,308),(status,target);assert urlparse(headers.get('Location','')).path==urlparse(target).path,headers.get('Location')
 def login(username,password,destination):
     o=client();d=token(o,'/login');d.update(username=username,password=password);redirect(call(o,'/login',d),destination);return o
-anon=client();redirect(call(anon,'/'),'/login');redirect(call(anon,'/candidate'),'/login')
+# Accountless candidate flow. Creates only synthetic access grants in the isolated acceptance DB.
+import re
+anon=client()
+status,_,body=call(anon,'/')
+assert status==200 and 'Không cần tài khoản' in body and 'name="username"' not in body
+assert call(anon,'/candidate')[0]==200
+redirect(call(anon,'/staff'),'/login')
+redirect(call(anon,'/candidate/ho-so'),'/')
+assert call(anon,'/candidate/start',{'phone':'0900000001'})[0]==400
+assert call(anon,'/candidate/access',{'receipt':'0'*32})[0]==400
+status,_,body=call(anon,'/huong-dan.html')
+assert status==200 and 'Hướng dẫn sử dụng' in body and 'Không nhập thông tin cá nhân thật' in body
+assert 'HS-TS01' not in body and 'HS-TS02' not in body
+assert call(anon,'/theme-v44.css')[0]==200
+assert call(anon,'/reconnect-v451.css')[0]==200
+status,_,script=call(anon,'/reconnect-v451.js');assert status==200 and 'Blazor.reconnect()' in script
+status,_,body=call(anon,'/login')
+assert status==200 and 'Đăng nhập cán bộ' in body and '/huong-dan.html' in body
 assert call(anon,'/login',{'username':'admin','password':'QuanTri!Demo22'})[0]==400
-for username,password in [('thisinh01','ThiSinh01!Demo'),('thisinh02','ThiSinh02!Demo')]:
-    o=login(username,password,'/candidate');status,_,body=call(o,'/candidate');assert status==200 and 'Hồ sơ dự tuyển của tôi' in body
-    own='HS-TS01' if username=='thisinh01' else 'HS-TS02';other='HS-TS02' if own=='HS-TS01' else 'HS-TS01';assert own in body and other not in body
-    redirect(call(o,'/'),'/denied');assert call(o,'/logout',{})[0]==400
-    d=token(o,'/logout');redirect(call(o,'/logout',d),'/login');redirect(call(o,'/candidate'),'/login')
+d=token(anon,'/login');d.update(username='thisinh01',password='ThiSinh01!Demo')
+redirect(call(anon,'/login',d),'/login')
+assert call(anon,'/staff')[0] in (302,303,307,308)
+def start(phone):
+    o=client();d=token(o,'/');d['phone']=phone
+    code,headers,body=call(o,'/candidate/start',d)
+    assert code==200 and 'no-store' in headers.get('Cache-Control',''),code
+    own=re.search(r'id="applicant-id">([A-Z0-9-]+)<',body).group(1)
+    receipt=re.search(r'id="receipt-code" readonly value="([A-F0-9]{32})"',body).group(1)
+    assert own.startswith('WEB-')
+    return o,own,receipt
+one,id1,r1=start('0900000001')
+two,id2,r2=start('0900000002')
+assert id1!=id2 and r1!=r2
+for o,own,other,receipt in [(one,id1,id2,r1),(two,id2,id1,r2)]:
+    status,_,body=call(o,'/candidate/ho-so')
+    assert status==200 and 'Hồ sơ dự tuyển của tôi' in body and 'Việc cần làm' in body
+    assert 'id="components-reconnect-modal"' in body and 'reconnect-v451.js' in body
+    assert own in body and other not in body and receipt not in body
+    redirect(call(o,'/staff'),'/denied')
+    assert call(o,'/candidate/start',{'phone':'0900000001'})[0]==403
+    assert call(o,'/logout',{})[0]==400
+    d=token(o,'/logout');redirect(call(o,'/logout',d),'/')
+    redirect(call(o,'/candidate/ho-so'),'/')
+bad=client();d=token(bad,'/');d['receipt']=id1
+status,headers,_=call(bad,'/candidate/access',d)
+assert status==302 and headers.get('Location')=='/?error=1'
+d=token(bad,'/');d['receipt']='0'*32
+status,headers,_=call(bad,'/candidate/access',d)
+assert status==302 and headers.get('Location')=='/?error=1'
+fresh=client();d=token(fresh,'/');d['receipt']=r1
+redirect(call(fresh,'/candidate/access',d),'/candidate/ho-so')
+status,_,body=call(fresh,'/candidate/ho-so');assert status==200 and id1 in body and id2 not in body and r1 not in body
 for username,password,is_admin in [('canbo','CanBo!Demo22',False),('admin','QuanTri!Demo22',True)]:
-    o=login(username,password,'/');status,_,body=call(o,'/');assert status==200 and 'Quản lý hồ sơ tuyển sinh' in body
+    o=login(username,password,'/staff');status,_,body=call(o,'/staff')
+    assert status==200 and 'Quản lý hồ sơ tuyển sinh' in body
+    assert 'Bạn muốn làm gì hôm nay?' in body and '/huong-dan.html' in body
+    assert 'id="components-reconnect-modal"' in body and 'reconnect-v451.js' in body
     assert ('Bắt đầu phiên trống' in body)==is_admin;assert ('Xuất JSON phiên làm việc' in body)==is_admin
-    redirect(call(o,'/candidate'),'/denied');d=token(o,'/logout');redirect(call(o,'/logout',d),'/login')
-print('HTTP/SSR: anonymous denial, CSRF, two candidate accounts, role routes, admin controls, logout: PASS')
+    redirect(call(o,'/candidate/ho-so'),'/denied')
+    assert call(o,'/candidate/access',{'receipt':r1})[0]==403
+    d=token(o,'/logout');redirect(call(o,'/logout',d),'/login')
+print('HTTP/SSR: public entry, accountless receipts, CSRF, two isolated candidate sessions, reopen, staff/admin routes, logout, guide: PASS')
