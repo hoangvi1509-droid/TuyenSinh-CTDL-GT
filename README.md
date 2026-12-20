@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V6.0 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V6.1 (mô phỏng)
+
+[Cảnh báo hồ sơ có thể trùng](Docs/V6_1_DUPLICATES.md)
 
 [Phân công song song theo FIFO](Docs/V6_0_PARALLEL.md)
 

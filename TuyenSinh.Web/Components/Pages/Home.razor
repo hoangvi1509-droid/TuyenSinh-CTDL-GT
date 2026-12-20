@@ -8,7 +8,7 @@
 @inject NavigationManager Navigation
 <PageTitle>Quản lý hồ sơ tuyển sinh | Bài tập lớn</PageTitle>
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V6.0 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
+<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V6.1 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
 @if (!loaded)
 {
     <main id="main-content" tabindex="-1"><section class="panel"><h1>Không mở được kho @StorageLabel</h1><p role="alert">@storageStatus</p><p>Dữ liệu cũ không bị tự động ghi đè. Kiểm tra cấu hình kết nối, thư mục lưu và quyền truy cập; tải lại trang.</p><button @onclick="Reload">Tải lại</button></section></main>
@@ -39,6 +39,7 @@ else
 </div>
 @if(Accounts.IsAdmin(actor))
 {
+    <DuplicatePanel Actor="actor" Store="Store" @key="storeVersion" />
     <IntakeManager Actor="actor" ActiveId="Store.IntakeId" Changed="RefreshIntake" />
     <section class="panel admin-center"><h2>Trung tâm quản trị</h2><p>Kho @StorageLabel phiên bản @storeVersion · @(dirty ? "Có thay đổi chưa lưu" : "Không có thay đổi chưa lưu trong phiên này")</p><p>Quản trị viên có quyền xuất JSON nghiệp vụ và đặt lại kho demo. JSON không bao gồm tệp gốc hoặc OCR; sao lưu database riêng trước khi đặt lại.</p><div class="actions"><button class="secondary" @onclick="Export">Xuất JSON</button><button class="secondary" @onclick="Statistics">Thống kê</button><button class="secondary" @onclick="Logs">Nhật ký AVL</button></div></section>
 }
@@ -99,6 +100,7 @@ else if(tab == 2)
 {
     if (current.Registration is RegistrationDetails detail)
     {
+        <DuplicatePanel Actor="actor" Store="Store" Token="@reviewToken" @key="(current.Id,current.Revision,storeVersion)" />
         <div class="grid">
             <section class="panel"><h2>Phiếu đã nộp · @current.Id</h2><p class="muted">Phiếu phiên bản @current.Revision · Lần kiểm tra tiếp theo: @(workspace.ReviewHistory(current.Id).Count + 1)</p><dl class="facts"><dt>Họ tên</dt><dd>@current.Name</dd><dt>Ngày sinh</dt><dd>@detail.BirthDate</dd><dt>Trường</dt><dd>@detail.School</dd><dt>Điểm 1 / 2 / 3</dt><dd>@(current.HasRankingScores ? $"{current.Score1} / {current.Score2} / {current.Score3}" : "Chưa đủ điểm cả năm để tính điểm mẫu")</dd><dt>Diện ưu tiên</dt><dd>@detail.Priority</dd></dl>@if(detail.Form2026 is Exam2026 f){<p>Phiếu 2026 · @f.Combination · @f.Major</p><p>Chứng chỉ: @f.LanguageCertificate</p>}
             @if(PracticeProfiles.Identify(current) is null)

@@ -44,6 +44,8 @@ public sealed partial class SqliteWorkspaceStore
         AssertFixture(Convert.ToInt64(FixtureRows(source,sourceTx,"SELECT count(*) FROM review_hold").Single()[0])==0,"nguồn còn lease");
         if(FixtureRows(source,sourceTx,"SELECT name FROM sqlite_master WHERE type='table' AND name='review_assignments'").Count>0)
             AssertFixture(Convert.ToInt64(FixtureRows(source,sourceTx,"SELECT count(*) FROM review_assignments").Single()[0])==0,"nguồn còn phân công");
+        if(FixtureRows(source,sourceTx,"SELECT name FROM sqlite_master WHERE type='table' AND name='duplicate_checks'").Count>0)
+            AssertFixture(Convert.ToInt64(FixtureRows(source,sourceTx,"SELECT count(*) FROM duplicate_checks").Single()[0])==0,"nguồn có lịch sử xác minh trùng");
         var schedule=FixtureRows(source,sourceTx,"SELECT name FROM sqlite_master WHERE type='table' AND name='admission_intakes'").Count==0
             ? null : FixtureRows(source,sourceTx,"SELECT id,title,opens,closes,enabled,revision FROM admission_intakes");
         if(schedule is not null)
@@ -96,6 +98,7 @@ public sealed partial class SqliteWorkspaceStore
         Execute(target,tx,SqlServerSchema);
         EnsureDirectory(target,tx,true);
         EnsureAssignments(target,tx);
+        EnsureDuplicateChecks(target,tx);
         if(schedule is not null)
         {
             var r=schedule[0];
