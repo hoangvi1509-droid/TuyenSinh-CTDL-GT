@@ -68,6 +68,7 @@
         @if(formOpen)
         {
             var checklist=CandidateFormChecklist.Inspect(CurrentDraft(),identity.Phone);
+            var corrections=CurrentCorrections();
             int blocking=checklist.Count(x=>x.BlocksReview);
             int reminders=checklist.Count-blocking;
             <section class="panel wizard-header guided-steps">
@@ -89,12 +90,16 @@
                 <p class="step-hint">@Tips[step-1]</p>
                 <small class="muted" role="status">@draftStatus</small>
             </section>
-            @if(view.Applicant?.Status==FileStatus.NeedsCorrection && view.Rounds.Count>0)
+            @if(corrections.Count>0)
             {
                 <details class="panel correction-reminder">
                     <summary>Đối chiếu với lần thẩm định trước · @(view.Rounds[^1].IssueCount) mục cần xem</summary>
-                    <CorrectionList Round="@(view.Rounds[^1])" Editing="true" Edit="OpenCorrection" />
+                    <CorrectionList Round="@(view.Rounds[^1])" Editing="true" Edit="OpenCorrection"
+                        ViewFile="@(item=>fileDialog.Open(ReviewFileRequest.Saved(view.Rounds[^1],view.Version,item)))" />
                 </details>
+                <CorrectionDesk Round="@(view.Rounds[^1])" Rows="corrections" Step="step" Active="activeCorrection"
+                    Edit="OpenCorrection" Restore="RestorePoint"
+                    ViewFile="@(item=>fileDialog.Open(ReviewFileRequest.Saved(view.Rounds[^1],view.Version,item)))" />
             }
             @if(step==1 && view.Applicant is null)
             {
@@ -113,7 +118,7 @@
             }
             <section class="panel" hidden="@(step != 1)"><h2>@(view.Applicant is null?"Nhập phiếu dự tuyển":"Chỉnh sửa phiếu")</h2><div class="fields form-columns"><label>Mã phiếu<input value="@identity.ApplicantId" readonly /></label><label>Họ tên mẫu<input placeholder="VD: Nguyễn Minh Anh" autocomplete="off" @bind="name" @bind:event="oninput" maxlength="100" /></label><label>Ngày sinh (yyyy-MM-dd)<input placeholder="2008-01-01" @bind="birth" @bind:event="oninput" maxlength="32" /></label><label>Nhóm xếp hạng mô phỏng<select @bind="group">@foreach(var g in Labels.Groups){<option value="@g">@g</option>}</select></label><label>Ưu tiên khai báo<select @bind="priority">@foreach(var p in RegistrationRules.Priorities){<option value="@p">@p</option>}</select></label><label>Điện thoại mẫu<input value="@identity.Phone" readonly /></label></div>
             @if(view.Applicant is null){<div class="actions"><button class="secondary" @onclick="FillSample">Điền mẫu</button><button class="secondary" @onclick="FillIncomplete">Mẫu thiếu điểm cả năm lớp 12</button></div>}</section>
-            <ExamFormFields Form="exam" VisibleStep="step" MarksChanged="AfterPhoto" />
+            <ExamFormFields Form="exam" VisibleStep="step" MarksChanged="AfterPhoto" Corrections="corrections" ScoreEdited="AfterScoreEdit" />
             <section class="panel" hidden="@(step != 5)"><h2>Rà soát và xác thực trước khi nộp</h2><dl class="facts"><dt>Họ tên</dt><dd>@name</dd><dt>Ngày sinh</dt><dd>@birth</dd><dt>Ngành</dt><dd>@exam.Major</dd><dt>Trường lớp 12</dt><dd>@exam.Years[2].School</dd><dt>Điểm cả năm lớp 12</dt><dd>@exam.Years[2].Period</dd><dt>Ưu tiên</dt><dd>@priority</dd><dt>Ngoại ngữ</dt><dd>@exam.LanguageCertificate @exam.IeltsBand</dd></dl><p>Phiên hồ sơ đã được cấp bằng mã tra cứu bí mật. Xác thực nội dung phiếu bằng OTP điện thoại mô phỏng, không gửi SMS thật; không phải xác minh chủ số điện thoại thật.</p><div class="fields"><button @onclick="RequestOtp">Gửi OTP mẫu</button>
             @if(!string.IsNullOrEmpty(sms)){<div class="demo-sms"><strong>Hộp SMS giả lập</strong><p>@sms</p><small>Hiệu lực 3 phút, tối đa 5 lần sai, gửi lại sau 30 giây.</small></div>}
             <label>Mã OTP<input @bind="code" maxlength="6" inputmode="numeric" autocomplete="off" /></label><button class="secondary" @onclick="ConfirmOtp">Xác nhận OTP</button><p>@(DraftVerified()?"Đã xác thực":"Chưa xác thực hoặc hết hạn")</p><div class="actions"><button @onclick="Submit" disabled="@(!DraftVerified())">Nộp phiếu để thẩm định</button></div></div></section>
@@ -204,11 +209,42 @@
         status="Bạn có tệp chưa lưu. Hãy lưu hoặc bỏ tệp đã chọn trước khi tiếp tục.";
         return true;
     }
-    private void OpenCorrection(CorrectionTarget target)
+    private CheckItem? activeCorrection;
+    private List<CorrectionRow> CurrentCorrections()
     {
-        if(view?.Applicant?.Status!=FileStatus.NeedsCorrection || target.Step is <1 or >4)return;
+        if(!formOpen || view?.Applicant is not {Status:FileStatus.NeedsCorrection} a || view.Rounds.Count==0 ||
+            view.Rounds[^1].ApplicantId!=a.Id || view.Rounds[^1].Revision!=a.Revision || draftRevision!=a.Revision)return [];
+        return CorrectionProgress.Compare(view.Rounds[^1],a,CurrentDraft());
+    }
+    private void OpenCorrection(CheckItem item)
+    {
+        if(view?.Applicant?.Status!=FileStatus.NeedsCorrection || item.Matches || view.Rounds.Count==0 ||
+            !view.Rounds[^1].Items.Contains(item) || CorrectionGuide.For(item.Field).Step==0)return;
         if(!formOpen)BeginEdit();
-        if(formOpen)GoToIssue(new(target.Step,target.Field,""));
+        var row=CurrentCorrections().Find(r=>r.Item==item);
+        if(row is null)return;
+        activeCorrection=item;
+        GoToIssue(new(row.Target.Step,row.Target.Field,""));
+    }
+    private void AfterScoreEdit()
+    {
+        if(activeCorrection is not null || view?.Applicant?.Status==FileStatus.NeedsCorrection)
+        {
+            ClearOtp();
+            exam.Declaration=false;
+            PersistDraft();
+        }
+    }
+    private void RestorePoint(CorrectionRow row)
+    {
+        if(!formOpen || step==5 || view?.Applicant is not Applicant a || !CurrentCorrections().Contains(row) ||
+            !Accounts.IsActive(actor) || !CorrectionProgress.RestoreNumber(view.Rounds[^1],a,CurrentDraft(),row))
+        {
+            status="Dữ liệu đã thay đổi. Xem lại ô điểm trước khi khôi phục.";
+            return;
+        }
+        ClearOtp();
+        status=PersistDraft()?"Đã khôi phục điểm theo phiếu trước. Kiểm tra và xác nhận lại ở bước 4.":draftStatus;
     }
     private async Task OpenUpload(string kind)
     {
@@ -412,7 +448,7 @@
     }
     private void ResetForm()
     {
-        formOpen=false;step=1;ClearOtp();
+        formOpen=false;step=1;activeCorrection=null;ClearOtp();
         draftTag=savedDraftJson=observedDraftJson=null;draftRevision=0;
         revealStep=focusPending=showChecklistAll=false;focusField=null;
         draftStatus="Phiếu nháp tự lưu sau khi nhập xong ô. Chỉ dùng dữ liệu mẫu.";

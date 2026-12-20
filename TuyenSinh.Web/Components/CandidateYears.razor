@@ -23,11 +23,23 @@
             {
                 int k = j;
                 string label = $"{Exam2026.Subjects[k]} lớp {grade}";
-                <label>@Exam2026.Subjects[k]<input aria-label="@label" type="number" min="0" max="10" step="0.1" inputmode="decimal" @bind="row.Marks[k]" /></label>
+                var correction=Corrections.Find(r=>r.Target.Step==3 && r.Target.Field==label);
+                string? hint=correction is null?null:$"correction-{grade}-{k}";
+                <label class="@(correction is null?null:"flagged-score")">@Exam2026.Subjects[k]
+                    <input aria-label="@label" aria-describedby="@hint" type="number" min="0" max="10" step="0.1" inputmode="decimal"
+                        @bind="row.Marks[k]" @bind:after="NotifyScoreEdited" />
+                    @if(correction is not null)
+                    {
+                        <small id="@hint">Phiếu trước @correction.Previous · Đối chiếu @correction.Item.Evidence</small>
+                    }
+                </label>
             }
         </div>
     </fieldset>
 }
 @code {
+    [Parameter] public List<CorrectionRow> Corrections {get;set;}=[];
+    [Parameter] public EventCallback ScoreEdited {get;set;}
+    private Task NotifyScoreEdited()=>ScoreEdited.InvokeAsync();
     [Parameter,EditorRequired] public SchoolYear[] Rows { get; set; } = [];
 }

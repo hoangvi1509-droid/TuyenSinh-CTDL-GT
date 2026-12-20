@@ -21,14 +21,14 @@
                     <span>Chứng từ <b>@Value(item.Evidence)</b></span>
                 </div>
                 <div class="actions">
-                    @if(!Editing && ViewFile.HasDelegate && CorrectionGuide.Documents(item).Length>0)
+                    @if(ViewFile.HasDelegate && CorrectionGuide.Documents(item).Length>0)
                     {
                         <button type="button" class="small secondary evidence-link" data-field-id="@item.FieldId"
                             @onclick="()=>ViewFile.InvokeAsync(item)" aria-label="@($"Xem tệp · {item.Caption}")">Xem tệp</button>
                     }
                     @if(target.Step!=0)
                     {
-                        <button type="button" class="small secondary" @onclick="()=>Edit.InvokeAsync(target)">Đến bước @target.Step · @target.Field</button>
+                        <button type="button" class="small secondary" @onclick="()=>Edit.InvokeAsync(item)">Sửa ngay · @target.Field</button>
                     }
                     @if(!Editing && target.DocumentKind.Length>0)
                     {
@@ -46,7 +46,7 @@
 @code {
     [Parameter,EditorRequired] public ReviewRound Round {get;set;}=default!;
     [Parameter] public bool Editing {get;set;}
-    [Parameter] public EventCallback<CorrectionTarget> Edit {get;set;}
+    [Parameter] public EventCallback<CheckItem> Edit {get;set;}
     [Parameter] public EventCallback<CheckItem> ViewFile {get;set;}
     [Parameter] public EventCallback<string> Attach {get;set;}
     private static string Value(string text)=>string.IsNullOrWhiteSpace(text)?"Để trống":text;
