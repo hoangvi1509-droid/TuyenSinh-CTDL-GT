@@ -29,11 +29,11 @@
         {
             <UploadBasket Actor="actor" Store="Store" Applicant="Applicant" Version="Version" Done="FinishBatch" @key="(Applicant.Id,Version)" />
         }
-        else
-        {
+        @* Keep the original InputFile mounted while changing modes so the browser retains its event handler. *@
+        <div class="single-upload" hidden="@batchMode">
         <button type="button" class="secondary begin-batch" disabled="@HasPendingUpload" @onclick="()=>batchMode=true">Thêm nhiều tệp</button>
         <p class="muted">Khi chọn tệp, máy chủ cục bộ sẽ đọc tạm để kiểm tra loại giấy tờ và số trang. Chỉ bấm Lưu chứng từ mới ghi vào hồ sơ.</p>
-        <div class="fields form-columns"><label>Loại chứng từ<select @bind="kind" disabled="@busy">@foreach(var item in SqliteWorkspaceStore.Kinds){<option value="@item">@item</option>}</select></label><label>Ảnh/PDF (tối đa 10 MB)<InputFile @key="fileKey" OnChange="Choose" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled="@busy" /></label></div>
+        <div class="fields form-columns"><label>Loại chứng từ<select @bind="kind" disabled="@busy">@foreach(var item in SqliteWorkspaceStore.Kinds){<option value="@item">@item</option>}</select></label><label>Ảnh/PDF (tối đa 10 MB)<InputFile @key="fileKey" OnChange="Choose" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled="@(busy || batchMode)" /></label></div>
         @if(chosen is not null)
         {
             <div class="document-check" aria-live="polite">
@@ -68,7 +68,7 @@
         }
         <button @onclick="Upload" disabled="@(busy || chosen is null || scanning || invalidFile)">Lưu chứng từ vào @StorageLabel</button>
         @if(chosen is not null){<button class="secondary" disabled="@busy" @onclick="ClearChoice">Bỏ tệp đã chọn</button>}
-        }
+        </div>
     }
     <button class="secondary" @onclick="Refresh" disabled="@busy">Làm mới danh sách</button>
     <p role="status">@status</p>
@@ -194,7 +194,7 @@
     }
     private async Task Choose(InputFileChangeEventArgs e)
     {
-        if(busy)return;
+        if(busy || batchMode)return;
         CancelScan();
         measurements=null;report=null;pageInfo="";notes.Clear();invalidFile=false;
         chosen=e.FileCount==1?e.File:null;

@@ -40,7 +40,7 @@ public class RecoveryTests
         var y=f.Years[2];
         a=new(own.ApplicantId,"Hồ sơ thử","Nhóm A",y.Marks[0]!.Value,y.Marks[1]!.Value,y.Marks[2]!.Value,false,
             Registration:new("2008-01-01",y.School,own.Phone,RegistrationRules.NoPriority,f));
-        otp=new();
+        otp=new(clock);
         Assert.IsTrue(otp.Confirm(otp.Issue("Demo@12345",a.Id,own.Phone),a.Id,own.Phone));
     }
     private const string Why="Đề nghị kiểm tra trang một của học bạ.";
@@ -114,6 +114,8 @@ public class RecoveryTests
         var f=a.Registration!.Form2026!.Copy();f.Years[2].Marks[0]=7.5m;
         var edited=a with {Registration=a.Registration with {Form2026=f},Score1=7.5m};
         var phone=a.Registration.Phone;
+        Assert.ThrowsException<InvalidOperationException>(()=>otp.Issue("Demo@12345",a.Id,phone));
+        clock.Now=clock.Now.AddSeconds(31);
         Assert.IsTrue(otp.Confirm(otp.Issue("Demo@12345",a.Id,phone),a.Id,phone));
         portal.Submit(candidate,version,edited,otp);
         var data=store.AppealHistory(candidate,accounts,a.Id);

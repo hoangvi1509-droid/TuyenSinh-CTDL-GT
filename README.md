@@ -1,5 +1,18 @@
 # Hệ thống quản lý hồ sơ tuyển sinh — V7.5 (mô phỏng)
 
+## Chạy thử nhanh V7.5
+
+Mở `TuyenSinh.sln` bằng Visual Studio, chọn `TuyenSinh.Web` làm dự án khởi động và nhấn Ctrl+F5. Truy cập [hướng dẫn theo vai trò](http://localhost:5217/huong-dan.html) trên máy chạy ứng dụng. Để thử đồng thời hai vai trò, dùng cửa sổ thường cho thí sinh và cửa sổ riêng tư cho cán bộ. Dùng hai phiên khác nhau để tránh thay đổi tài khoản của tab đang thao tác.
+
+1. Thí sinh chọn bộ A để xem trường hợp khớp hoặc bộ B để thử bốn mục cần xem lại. Nộp phiếu mẫu rồi đính kèm ảnh mẫu tương ứng.
+2. Cán bộ chọn đúng đợt và nhận hồ sơ theo hàng chờ. Mở thẩm định tập trung, đọc chứng từ và kiểm tra gợi ý trước khi ghi kết quả.
+3. Thí sinh cập nhật tiến độ. Sửa và xác thực lại nếu khai sai. Nếu nhận thấy cán bộ đọc nhầm, gửi đề nghị xem lại cho đúng lần thẩm định.
+4. Cán bộ mở **Bổ sung & tiến độ**, xử lý yêu cầu rồi kiểm tra lịch sử. Quản trị theo dõi hàng chờ và in các phiếu ở **Thống kê**.
+
+Giữ cấu hình SQL Server của nhóm hoặc xem [cách cấu hình SQL Server](Docs/V5_1_RC5_WEB_SQL_SERVER.md). Khi chưa cấu hình, web mặc định mở SQLite riêng. Chỉ thử trên dữ liệu mô phỏng. Không đặt lại kho khi nâng phiên bản.
+
+## Chức năng theo phiên bản
+
 [Đề nghị xem lại, phúc tra và lịch sử sửa phiếu](Docs/V7_5.md)
 
 [In phiếu, lưu PDF và tra cứu bằng QR](Docs/V7_4.md)
