@@ -51,7 +51,7 @@
                 @if(chosen is not null){<button class="secondary" disabled="@busy" @onclick="Unpin">Bỏ chọn</button>}
             </div>
         }
-        <p role="status">@status</p>
+        <p class="basis-status" role="status">@status</p>
         <document-preview @ref="host" @key="generation"></document-preview>
     }
 </dialog>

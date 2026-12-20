@@ -226,7 +226,7 @@ with sync_playwright() as p:
             expect(page_no).to_be_enabled()
             page_no.fill("3")
             popup.get_by_role("button",name="Chọn làm căn cứ").click()
-            expect(popup.locator("p[role=status]")).to_contain_text("Chưa xác nhận được trang",timeout=20000)
+            expect(popup.locator(".basis-status")).to_contain_text("Chưa xác nhận được trang",timeout=20000)
             page_no.fill("2")
             popup.get_by_role("button",name="Chọn làm căn cứ").click()
             expect(popup.locator(".basis-confirmed")).to_contain_text("Trang 2",timeout=20000)
