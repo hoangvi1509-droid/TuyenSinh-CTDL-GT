@@ -1,0 +1,99 @@
+@inject DemoAccounts Accounts
+@inject IJSRuntime JS
+
+<section class="panel intake-report" aria-labelledby="intake-report-title">
+    <div class="report-heading">
+        <div>
+            <h2 id="intake-report-title">Tiến độ thẩm định · @Current.Name</h2>
+            <p class="muted">Bản lưu @Version · @report.Generated.ToOffset(Intake.Vietnam).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam)</p>
+        </div>
+        <div class="actions">
+            <button type="button" class="secondary" disabled="@busy" @onclick="Update">Cập nhật thống kê</button>
+            @if(Accounts.IsAdmin(Actor))
+            {
+                <button type="button" class="report-export" disabled="@busy" @onclick="Download">@(busy?"Đang tạo tệp…":"Xuất Excel")</button>
+            }
+        </div>
+    </div>
+    <p role="status">@notice</p>
+    <dl class="report-numbers">
+        <div><dt>Tổng hồ sơ</dt><dd data-stat="total">@report.Total</dd></div>
+        <div><dt>Hồ sơ từng thẩm định</dt><dd data-stat="reviewed">@report.UniqueReviewed</dd></div>
+        <div><dt>Lượt thẩm định</dt><dd data-stat="rounds">@report.Reviews</dd></div>
+        <div><dt>Lượt thẩm định lại</dt><dd data-stat="repeat">@report.Rechecks</dd></div>
+    </dl>
+    <div class="report-columns">
+        <section>
+            <h3>Thống kê hồ sơ theo trạng thái</h3>
+            @foreach(var row in report.Outcomes)
+            {
+                <div class="report-bar">
+                    <span>@Labels.Status(row.Status)</span>
+                    <progress max="@Math.Max(1,report.Total)" value="@row.Count" aria-label="@Labels.Status(row.Status)"></progress>
+                    <strong>@row.Count</strong>
+                </div>
+            }
+            <p class="muted">Mỗi hồ sơ chỉ xuất hiện ở một trạng thái, kể cả hồ sơ lưu trữ.</p>
+        </section>
+        <section>
+            <h3>Các mục thường chưa khớp</h3>
+            @if(report.Issues.Count==0)
+            {
+                <p>@(report.Reviews==0?"Chưa có lượt thẩm định.":"Chưa ghi nhận mục nào sai lệch.")</p>
+            }
+            else
+            {
+                <ol class="report-issues">
+                    @foreach(var issue in report.Issues.Take(expanded?report.Issues.Count:5))
+                    {
+                        <li><span>@issue.Caption</span><strong>@issue.Count lần</strong></li>
+                    }
+                </ol>
+                @if(report.Issues.Count>5)
+                {
+                    <button type="button" class="small secondary" aria-expanded="@(expanded?"true":"false")" @onclick="()=>expanded=!expanded">@(expanded?"Thu gọn":$"Xem cả {report.Issues.Count} mục")</button>
+                }
+                <p class="muted">Tính tất cả các lần chưa khớp, kể cả lỗi đã sửa ở lượt sau.</p>
+            }
+        </section>
+    </div>
+    <details><summary>Cách đọc báo cáo</summary>
+        <p>Ví dụ, một hồ sơ được kiểm tra hai lần tính là một hồ sơ từng thẩm định, hai lượt thẩm định và một lượt thẩm định lại. Đếm theo mã hồ sơ, kể cả khi phiếu giữ nguyên phiên bản.</p>
+        <p>Quản trị viên có thể tải báo cáo của đợt này. Tệp chỉ gồm thống kê và danh sách theo mã hồ sơ, không kèm họ tên, số điện thoại, nội dung khai báo hoặc tệp đính kèm.</p>
+    </details>
+</section>
+
+@code {
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=default!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=default!;
+    [Parameter,EditorRequired] public Intake Current {get;set;}=default!;
+    [Parameter,EditorRequired] public long Version {get;set;}
+    [Parameter,EditorRequired] public AdmissionWorkspace Workspace {get;set;}=default!;
+    [Parameter] public EventCallback Update {get;set;}
+    private IntakeReport report=default!;
+    private bool expanded,busy;
+    private string notice="";
+
+    protected override void OnParametersSet()
+    {
+        if(report is not null && report.Version==Version && report.Intake==Current)return;
+        report=IntakeReport.Calculate(Current,new(Version,Workspace),DateTimeOffset.UtcNow);
+        notice="";expanded=false;
+    }
+    private async Task Download()
+    {
+        if(busy)return;
+        busy=true;notice="";
+        try
+        {
+            var bytes=new IntakeReports(Store,Accounts).Export(Actor,Version,Current.Revision);
+            using var stream=new DotNetStreamReference(new MemoryStream(bytes,writable:false));
+            await JS.InvokeVoidAsync("downloadStoredDocument",$"TuyenSinh-Dot{Current.Id}-v{Version}.xlsx",stream);
+            notice="Đã tạo tệp Excel gồm Tổng hợp, Lỗi theo mục và Hồ sơ.";
+        }
+        catch(UnauthorizedAccessException){notice="Bạn cần phiên quản trị viên hợp lệ của đợt này.";}
+        catch(InvalidOperationException){notice="Kiểm tra kết nối và cập nhật thống kê trước khi xuất lại.";}
+        catch(Exception){notice="Không tạo được tệp Excel. Hãy kiểm tra kết nối và thử lại.";}
+        finally{busy=false;}
+    }
+}
