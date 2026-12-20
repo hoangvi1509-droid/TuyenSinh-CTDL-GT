@@ -1,0 +1,74 @@
+@{
+    var rows=Rows;
+    int changed=rows.Count(row=>row.Changed),files=rows.Count(row=>!row.Comparable);
+    bool summary=Step==5;
+    var editable=rows.Where(row=>row.Target.Step>0).ToList();
+    var current=editable.FirstOrDefault(row=>row.Target.Step==Step && row.Item==Active)
+        ??editable.FirstOrDefault(row=>row.Target.Step==Step);
+    var next=current is null?editable.FirstOrDefault():
+        editable.Count>1?editable[(editable.IndexOf(current)+1)%editable.Count]:null;
+    var visible=summary?rows:rows.Where(row=>row==current).Take(1).ToList();
+}
+@if(rows.Count>0)
+{
+    <section class="panel correction-desk @(summary?"desk-summary":"")" aria-label="So sánh với phiếu đã nộp">
+        <h2>@(summary?"Kiểm tra trước khi nộp lại":"Hướng dẫn sửa phiếu")</h2>
+        <p class="desk-count" role="status">Đã đổi @changed/@rows.Count mục · Giữ nguyên @(rows.Count-changed-files) mục
+            @if(files>0){<span> · Cần đối chiếu riêng @files mục</span>}
+        </p>
+        @if(summary)
+        {
+            <p>Chỉ liệt kê các mục cán bộ yêu cầu xem lại. Thay đổi trên phiếu vẫn cần thẩm định. Nếu giấy tờ còn thiếu, hãy gắn tệp cho phiên bản mới sau khi nộp.</p>
+            @if(!string.IsNullOrWhiteSpace(Round.Note)){<p class="desk-note"><strong>Ghi chú cán bộ</strong> · @Round.Note</p>}
+        }
+        @foreach(var row in visible)
+        {
+            var item=row.Item;
+            <article data-change="@row.State" data-issue="@item.FieldId">
+                <h3>@item.Caption <small>@(!row.Comparable?"Đối chiếu riêng":row.Changed?"Đã đổi":"Giữ nguyên")</small></h3>
+                <dl>
+                    <div><dt>Phiếu trước · v@(Round.Revision)</dt><dd>@Value(row.Previous??item.Declared)</dd></div>
+                    <div><dt>Cán bộ đối chiếu</dt><dd>@Value(item.Evidence)</dd></div>
+                    <div><dt>Bạn đang khai</dt><dd>@(row.Comparable?Value(row.Current!):"Xem lại chứng từ")</dd></div>
+                </dl>
+                @if(item.FieldId is "family.certificate" or "ielts.report" or "priority.other")
+                {
+                    <p>Kiểm tra mục “@row.Target.Field”. Nếu đã khai đúng và chỉ thiếu giấy tờ, hãy giữ nguyên lựa chọn. Thay đổi lựa chọn không bổ sung tệp.</p>
+                }
+                else if(!row.Comparable)
+                {
+                    <p>Đọc ghi chú cán bộ và kiểm tra giấy tờ gốc. Mục này không thể so sánh tự động.</p>
+                }
+                <div class="actions">
+                    @if(CorrectionGuide.Documents(item).Length>0)
+                    {
+                        <button type="button" class="small secondary desk-evidence evidence-link" data-field-id="@item.FieldId" @onclick="()=>ViewFile.InvokeAsync(item)">Xem căn cứ</button>
+                    }
+                    @if(row.Target.Step>0)
+                    {
+                        <button type="button" class="small secondary" @onclick="()=>Edit.InvokeAsync(item)">@(summary?"Sửa mục này":"Đến ô nhập")</button>
+                    }
+                    @if(!summary && row.CanRestore)
+                    {
+                        <button type="button" class="small secondary" @onclick="()=>Restore.InvokeAsync(row)">Khôi phục điểm cũ</button>
+                    }
+                </div>
+            </article>
+        }
+        @if(!summary && next is not null)
+        {
+            <button type="button" class="small secondary desk-next" @onclick="()=>Edit.InvokeAsync(next.Item)">Mục tiếp theo · @next.Item.Caption</button>
+        }
+        @if(!summary && current is null){<p>Không có ô cần sửa ở bước này. Mở danh sách bên trên để xem từng yêu cầu.</p>}
+    </section>
+}
+@code {
+    [Parameter,EditorRequired] public ReviewRound Round {get;set;}=default!;
+    [Parameter,EditorRequired] public List<CorrectionRow> Rows {get;set;}=[];
+    [Parameter,EditorRequired] public int Step {get;set;}
+    [Parameter] public CheckItem? Active {get;set;}
+    [Parameter] public EventCallback<CheckItem> Edit {get;set;}
+    [Parameter] public EventCallback<CheckItem> ViewFile {get;set;}
+    [Parameter] public EventCallback<CorrectionRow> Restore {get;set;}
+    private static string Value(string text)=>string.IsNullOrWhiteSpace(text)?"Để trống":text;
+}
