@@ -122,6 +122,7 @@
     {
         generation++;pending=true;
         busy=index>=0 && index<files.Count;
+        page=busy && chosen is { IsPdf:true } basis && basis.FileId==files[index].Id ? basis.Page : 1;
         if(busy)status="Đang mở chứng từ…";
         StateHasChanged();
     }
