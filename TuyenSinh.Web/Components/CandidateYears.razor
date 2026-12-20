@@ -1,0 +1,45 @@
+@for (int i = 0; i < Rows.Length; i++)
+{
+    var row = Rows[i];
+    int grade = i + 10;
+    <fieldset class="candidate-year">
+        <legend>Lớp @grade</legend>
+        <div class="year-fields">
+            <label>Trường<input aria-label="Trường lớp @grade" placeholder="THPT mô phỏng" @bind="row.School" /></label>
+            <label>Khu vực<input aria-label="Khu vực lớp @grade" placeholder="2" @bind="row.Region" /></label>
+            <label>Mã tỉnh<input aria-label="Mã tỉnh lớp @grade" placeholder="MAU" @bind="row.ProvinceCode" /></label>
+            <label>Mã trường<input aria-label="Mã trường lớp @grade" placeholder="THPT-MAU" @bind="row.SchoolCode" /></label>
+        </div>
+        @if (row.Period != SchoolYear.FullYear)
+        {
+            <p>Chưa có cả năm. Nếu đã nhập điểm hoặc xếp loại, chọn “Xóa dữ liệu cả năm lớp 12” ở đầu bước này.</p>
+        }
+        <div class="year-fields">
+            <label>Học tập<input aria-label="Học tập lớp @grade" placeholder="Tốt / Khá" @bind="row.Academic" /></label>
+            <label>Rèn luyện<input aria-label="Rèn luyện lớp @grade" placeholder="Tốt / Khá" @bind="row.Conduct" /></label>
+        </div>
+        <div class="year-marks">
+            @for (int j = 0; j < Exam2026.Subjects.Length; j++)
+            {
+                int k = j;
+                string label = $"{Exam2026.Subjects[k]} lớp {grade}";
+                var correction=Corrections.Find(r=>r.Target.Step==3 && r.Target.Field==label);
+                string? hint=correction is null?null:$"correction-{grade}-{k}";
+                <label class="@(correction is null?null:"flagged-score")">@Exam2026.Subjects[k]
+                    <input aria-label="@label" aria-describedby="@hint" type="number" min="0" max="10" step="0.1" inputmode="decimal"
+                        @bind="row.Marks[k]" @bind:after="NotifyScoreEdited" />
+                    @if(correction is not null)
+                    {
+                        <small id="@hint">Phiếu trước @correction.Previous · Đối chiếu @correction.Item.Evidence</small>
+                    }
+                </label>
+            }
+        </div>
+    </fieldset>
+}
+@code {
+    [Parameter] public List<CorrectionRow> Corrections {get;set;}=[];
+    [Parameter] public EventCallback ScoreEdited {get;set;}
+    private Task NotifyScoreEdited()=>ScoreEdited.InvokeAsync();
+    [Parameter,EditorRequired] public SchoolYear[] Rows { get; set; } = [];
+}
