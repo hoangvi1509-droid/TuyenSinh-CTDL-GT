@@ -68,6 +68,9 @@ public sealed class IntakeReports(SqliteWorkspaceStore store,DemoAccounts accoun
         var report=Read(actor);
         if(report.Version!=expectedVersion || report.Intake.Revision!=expectedSchedule)
             throw new InvalidOperationException("Dữ liệu đã thay đổi. Cập nhật thống kê rồi xuất lại.");
-        return IntakeWorkbook.Create(report);
+        var bytes=IntakeWorkbook.Create(report);
+        accounts.RequireAdmin(actor);
+        store.RecordExport(actor.Identity!.Name!,"Tạo báo cáo Excel",report.Version,report.Intake.Revision);
+        return bytes;
     }
 }

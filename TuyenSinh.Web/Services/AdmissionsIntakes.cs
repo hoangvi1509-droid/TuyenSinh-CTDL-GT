@@ -35,7 +35,7 @@ public sealed class IntakeDirectory(SqliteWorkspaceStore root,DemoAccounts accou
     public Intake Save(ClaimsPrincipal actor,Intake proposed)
     {
         accounts.RequireAdmin(actor);
-        return root.SaveIntake(proposed);
+        return root.SaveIntake(proposed,actor.Identity!.Name!);
     }
 }
 
@@ -89,6 +89,7 @@ public sealed partial class SqliteWorkspaceStore
         using var count=Command(c,t,"SELECT COUNT(*) FROM admission_intakes WHERE id=0");
         if(Convert.ToInt32(count.ExecuteScalar())==0)
             Execute(c,t,"INSERT INTO admission_intakes(id,title,opens,closes,enabled,revision) VALUES(0,$title,0,4102444800,1,1)",("$title","Đợt mặc định"));
+        EnsureGovernance(c,t,server);
     }
     private static Intake ReadIntake(DbDataReader r)=>new(r.GetInt32(0),r.GetString(1),
         DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(2)),DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(3)),r.GetInt32(4)==1,r.GetInt64(5));
@@ -108,7 +109,7 @@ public sealed partial class SqliteWorkspaceStore
         if(!r.Read() || !ReadIntake(r).Accepts(reviewClock.GetUtcNow()))
             throw new IntakeClosedException();
     }
-    internal Intake SaveIntake(Intake input)
+    internal Intake SaveIntake(Intake input,string actor)
     {
         string name=input.Name.Trim();
         if(name.Length is <1 or >100 || name.Any(char.IsControl) || input.Opens.ToUnixTimeSeconds()>=input.Closes.ToUnixTimeSeconds())
@@ -130,10 +131,12 @@ public sealed partial class SqliteWorkspaceStore
             if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("Đợt đã thay đổi ở phiên khác. Hãy tải lại.");
         if(create)
         {
+            SeedGrants(c,t);
             var store=new SqliteWorkspaceStore(this,id);
             Scopes.Add(c,new(id));
             store.Initialize(c,t);
         }
+        AuditIntake(c,t,id,actor,create?"Tạo đợt":"Cập nhật đợt",name+" · "+(input.Enabled?"Nhận theo lịch":"Tạm đóng")+" · "+input.Schedule);
         t.Commit();
         return input with {Name=name,Id=id,Revision=create?1:input.Revision+1};
     }

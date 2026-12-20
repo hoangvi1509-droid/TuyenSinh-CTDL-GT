@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V6.1 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V6.2 (mô phỏng)
+
+[Phân quyền và kiểm tra nhật ký theo đợt](Docs/V6_2_ACCESS.md)
 
 [Cảnh báo hồ sơ có thể trùng](Docs/V6_1_DUPLICATES.md)
 

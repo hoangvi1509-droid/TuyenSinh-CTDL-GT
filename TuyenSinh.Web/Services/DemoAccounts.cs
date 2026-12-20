@@ -19,15 +19,17 @@ public sealed record CandidateIdentity(string ApplicantId, string Phone);
 public sealed class DemoAccounts
 {
     private sealed record Account(string Name, string Role, byte[] Salt, byte[] Hash);
-    private sealed record Session(string Id, string Name, string Role, CandidateIdentity? Candidate, DateTimeOffset Until,int Intake);
+    private sealed record Session(string Id, string Name, string Role, CandidateIdentity? Candidate, DateTimeOffset Until,int Intake,long GrantVersion);
     private readonly List<Account> accounts = new();
     private readonly List<Session> sessions = new();
     private readonly object gate = new();
     private readonly TimeProvider clock;
+    private readonly SqliteWorkspaceStore? permissions;
     public static readonly TimeSpan SessionDuration = TimeSpan.FromMinutes(30);
     public DemoAccounts() : this(TimeProvider.System) { }
-    public DemoAccounts(TimeProvider clock)
+    public DemoAccounts(TimeProvider clock,SqliteWorkspaceStore? permissions=null)
     {
+        this.permissions=permissions;
         this.clock = clock;
         Add("canbo", AdmissionRoles.Staff, "CanBo!Demo22");
         Add("canbo2", AdmissionRoles.Staff, "CanBo2!Demo22");
@@ -50,13 +52,19 @@ public sealed class DemoAccounts
         bool valid=CryptographicOperations.FixedTimeEquals(actual,check.Hash);
         CryptographicOperations.ZeroMemory(actual);
         if(account is null || !valid)return null;
-        return CreateSession(account.Name,account.Role,null,intake);
+        long grantVersion=0;
+        if(account.Role==AdmissionRoles.Staff && permissions is not null)
+        {
+            if(AllowedVersion(intake,account.Name) is not long revision)return null;
+            grantVersion=revision;
+        }
+        return CreateSession(account.Name,account.Role,null,intake,grantVersion);
     }
     // Called only by server code after creating or validating a receipt with the store.
     // No candidate account or password is created.
     public ClaimsPrincipal? OpenCandidateSession(CandidateIdentity own,int intake=0)
         => CreateSession(own.ApplicantId,AdmissionRoles.Candidate,own,intake);
-    private ClaimsPrincipal? CreateSession(string name,string role,CandidateIdentity? own,int intake)
+    private ClaimsPrincipal? CreateSession(string name,string role,CandidateIdentity? own,int intake,long grantVersion=0)
     {
         lock(gate)
         {
@@ -64,22 +72,32 @@ public sealed class DemoAccounts
             sessions.RemoveAll(s=>s.Until<=now);
             if(sessions.Count>=64)return null;
             string sid=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-            sessions.Add(new(sid,name,role,own,now+SessionDuration,intake));
+            sessions.Add(new(sid,name,role,own,now+SessionDuration,intake,grantVersion));
             return new(new ClaimsIdentity(new[] {new Claim(ClaimTypes.NameIdentifier,name),new Claim(ClaimTypes.Name,name),new Claim(ClaimTypes.Role,role),new Claim(AdmissionRoles.SessionClaim,sid)},"DemoCookie"));
         }
+    }
+    private long? AllowedVersion(int intake,string name)
+    {
+        try{return permissions?.PermissionVersion(intake,name);}
+        catch(Exception){return null;}
     }
     private Session? ActiveSession(ClaimsPrincipal user)
     {
         if(user.Identity?.IsAuthenticated!=true)return null;
         string? sid=user.FindFirstValue(AdmissionRoles.SessionClaim), name=user.FindFirstValue(ClaimTypes.NameIdentifier);
         if(sid is null || name is null)return null;
+        Session? session;
         lock(gate)
         {
             var now=clock.GetUtcNow();
             sessions.RemoveAll(s=>s.Until<=now);
-            foreach(var s in sessions) if(s.Id==sid && s.Name==name && user.IsInRole(s.Role))return s;
-            return null;
+            session=sessions.Find(s=>s.Id==sid && s.Name==name && user.IsInRole(s.Role));
         }
+        // Do not hold the process-wide session lock during I/O. An old cookie cannot
+        // become valid again if permission is revoked and granted again between polls.
+        if(session?.Role==AdmissionRoles.Staff && permissions is not null &&
+           AllowedVersion(session.Intake,session.Name)!=session.GrantVersion)return null;
+        return session;
     }
     public int IntakeId(ClaimsPrincipal user)=>ActiveSession(user)?.Intake??throw new UnauthorizedAccessException("Phiên đã hết hạn.");
     public void RequireIntake(ClaimsPrincipal user,int id)

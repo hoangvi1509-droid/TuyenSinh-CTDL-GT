@@ -8,7 +8,7 @@
 @inject NavigationManager Navigation
 <PageTitle>Quản lý hồ sơ tuyển sinh | Bài tập lớn</PageTitle>
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V6.1 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
+<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V6.2 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
 @if (!loaded)
 {
     <main id="main-content" tabindex="-1"><section class="panel"><h1>Không mở được kho @StorageLabel</h1><p role="alert">@storageStatus</p><p>Dữ liệu cũ không bị tự động ghi đè. Kiểm tra cấu hình kết nối, thư mục lưu và quyền truy cập; tải lại trang.</p><button @onclick="Reload">Tải lại</button></section></main>
@@ -40,7 +40,8 @@ else
 @if(Accounts.IsAdmin(actor))
 {
     <DuplicatePanel Actor="actor" Store="Store" @key="storeVersion" />
-    <IntakeManager Actor="actor" ActiveId="Store.IntakeId" Changed="RefreshIntake" />
+    <IntakeManager Actor="actor" ActiveId="Store.IntakeId" Changed="ScheduleSaved" />
+    <IntakeSecurity @ref="securityPanel" Actor="actor" ActiveId="Store.IntakeId" />
     <section class="panel admin-center"><h2>Trung tâm quản trị</h2><p>Kho @StorageLabel phiên bản @storeVersion · @(dirty ? "Có thay đổi chưa lưu" : "Không có thay đổi chưa lưu trong phiên này")</p><p>Quản trị viên có quyền xuất JSON nghiệp vụ và đặt lại kho demo. JSON không bao gồm tệp gốc hoặc OCR; sao lưu database riêng trước khi đặt lại.</p><div class="actions"><button class="secondary" @onclick="Export">Xuất JSON</button><button class="secondary" @onclick="Statistics">Thống kê</button><button class="secondary" @onclick="Logs">Nhật ký AVL</button></div></section>
 }
 <div class="grid"><section class="panel"><h2>Quy trình mô phỏng</h2><ol class="steps"><li>Nhập phiếu và xác thực mật khẩu + OTP mô phỏng.</li><li>Tiếp nhận bằng danh sách liên kết, chống trùng bằng bảng băm và đưa vào FIFO.</li><li>Đối chiếu học bạ, chứng nhận ưu tiên; yêu cầu bổ sung khi sai lệch.</li><li>Xếp hạng điểm mẫu bằng Max-Heap, giới hạn theo chỉ tiêu giả lập.</li><li>Tra cứu, thống kê và ghi nhật ký AVL.</li></ol><div class="actions"><button @onclick="NewRegistration">Nhập phiếu đăng ký dự thi</button>@if(Accounts.IsAdmin(actor)){<button class="secondary" @onclick="AskEmpty">Bắt đầu phiên trống</button>}</div>@if(askEmpty){<p>Xóa toàn bộ hồ sơ, lịch sử, chứng từ, OCR và mã tra cứu trong kho @StorageLabel demo. Xuất JSON trước nếu cần (JSON không chứa tệp). Xác nhận?</p><div class="actions"><button @onclick="StartEmpty">Xác nhận</button><button class="secondary" @onclick="CancelEmpty">Hủy</button></div>}</section><section class="panel"><h2>Toàn vẹn dữ liệu</h2><p class="integrity">@(workspace.CheckInvariant() ? "Đạt kiểm tra nội bộ" : "Phát hiện bất nhất")</p><p>Hồ sơ chờ phải xuất hiện đúng một lần trong hàng đợi; hồ sơ khác không được xuất hiện. Lịch sử thẩm định vẫn được lưu khi nộp lại phiếu.</p><p>Dữ liệu nghiệp vụ được tự lưu sau mỗi thay đổi thành công. Phiếu đang nhập, OTP và dữ liệu đối chiếu chưa ghi kết quả chỉ tồn tại trong phiên.</p></section></div>
@@ -335,6 +336,8 @@ else
     private SqliteWorkspaceStore Store=default!;
     private Intake? intake;
     private StaffReviewWorkflow StaffFlow=default!;
+    private IntakeSecurity? securityPanel;
+    private void ScheduleSaved(){RefreshIntake();securityPanel?.RefreshFromParent();}
     private void RefreshIntake()=>intake=Store.CurrentIntake();
     private ReviewFileDialog fileDialog=default!;
 private string StorageLabel => Store?.Provider == "SqlServer" ? "SQL Server" : "SQLite";
@@ -555,5 +558,5 @@ private void ConfirmOtp(){bool ok=verification.Confirm(otpInput,rId,rPhone);mess
 private void SubmitRegistration(){try{Accounts.RequireStaff(actor);if(AdmissionRoles.IsReservedId(rId))throw new InvalidOperationException("Mã dành riêng cho hồ sơ thí sinh; đăng ký tại cổng thí sinh.");var a=RegistrationDraft();if(otpDraft!=DraftKey(a))throw new InvalidOperationException("Phiếu đã thay đổi sau khi yêu cầu OTP. Xác thực lại nội dung mới.");workspace.SubmitRegistration(a,verification,registrationEditing);Persist();ResetRegistration();Go(1);message=dirty?$"Phiếu đã vào FIFO trong phiên nhưng CHƯA lưu {StorageLabel}.":"Đã nộp phiếu và đưa vào hàng chờ FIFO.";}catch(Exception e) when(e is ArgumentException or InvalidOperationException or UnauthorizedAccessException){message=e.Message;}}
 
 private Applicant[] Visible(){List<Applicant> rows;if(searchMode=="trie")rows=workspace.SearchPrefix(query);else if(searchMode=="hash"||searchMode=="binary"){rows=new();var a=searchMode=="hash"?workspace.Find(query):workspace.FindBinary(query);if(a is not null)rows.Add(a);}else rows=workspace.All();return ApplicantAlgorithms.MergeSort(rows,sortMode=="score"?ApplicantAlgorithms.CompareScore:ApplicantAlgorithms.CompareId);}
-private async Task Export(){try{Accounts.RequireAdmin(actor);await JS.InvokeVoidAsync("exportAdmission",workspace.ExportJson());message="Đã xuất bản chụp dữ liệu mô phỏng.";}catch(Exception e) when(e is JSException or UnauthorizedAccessException){message="Không xuất được dữ liệu: "+e.Message;}}
+private async Task Export(){try{Accounts.RequireAdmin(actor);Accounts.RequireIntake(actor,Store.IntakeId);var json=workspace.ExportJson();Store.RecordExport(actor.Identity!.Name!,dirty?"Tạo JSON có thay đổi chưa lưu":"Tạo bản JSON",storeVersion);await JS.InvokeVoidAsync("exportAdmission",json);message="Đã xuất bản chụp dữ liệu mô phỏng.";}catch(Exception){message="Không xuất được dữ liệu. Kiểm tra quyền quản trị và kết nối.";}}
 }

@@ -139,7 +139,7 @@
     }
     private async Task Download(StoredDocument doc)
     {
-        try{Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,Applicant.Id);var content=Store.GetDocument(Version,Applicant.Id,doc.Id);using var stream=new MemoryStream(content.Data,writable:false);using var reference=new DotNetStreamReference(stream);await JS.InvokeVoidAsync("downloadStoredDocument",doc.Name,reference);status="Đã gửi bản gốc tới trình duyệt.";}
+        try{Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,Applicant.Id);var content=Store.GetDocument(Version,Applicant.Id,doc.Id);if(!CandidateMode){Accounts.RequireStaff(actor);Store.RecordExport(actor.Identity!.Name!,"Chuẩn bị tải chứng từ #"+doc.Id,Version);}using var stream=new MemoryStream(content.Data,writable:false);using var reference=new DotNetStreamReference(stream);await JS.InvokeVoidAsync("downloadStoredDocument",doc.Name,reference);status="Đã gửi bản gốc tới trình duyệt.";}
         catch(Exception e){status=e.Message;}
     }
     private void Select(StoredDocument doc){selected=doc;page=1;LoadOcr();}

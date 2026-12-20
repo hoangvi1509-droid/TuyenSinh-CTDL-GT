@@ -20,7 +20,8 @@ builder.Services.AddRazorComponents().AddInteractiveServerComponents(options =>
 });
 builder.Services.AddScoped<CircuitHandler, ConnectionDiagnostics>();
 builder.Services.AddCascadingAuthenticationState();
-builder.Services.AddSingleton<DemoAccounts>();
+builder.Services.AddSingleton(sp=>new DemoAccounts(TimeProvider.System,sp.GetRequiredService<SqliteWorkspaceStore>()));
+builder.Services.AddSingleton<IntakeAccess>();
 builder.Services.AddScoped<AuthenticationStateProvider, DemoRevalidatingStateProvider>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options => {
     options.Cookie.Name="TuyenSinhBTL.V22.Session";

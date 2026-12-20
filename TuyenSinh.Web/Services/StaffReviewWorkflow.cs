@@ -121,12 +121,16 @@ public sealed partial class SqliteWorkspaceStore
         return active;
     }
     private Lease RequireLease(DbConnection c,DbTransaction t,string officer,string session,string token,DateTimeOffset now)
-        =>Leases(c,t).Find(x=>x.Hold.Until>now && Owns(x,officer,session,token))
+    {
+        RequireGrantForOfficer(c,t,officer);
+        return Leases(c,t).Find(x=>x.Hold.Until>now && Owns(x,officer,session,token))
             ??throw new InvalidOperationException("Bạn không còn quyền giữ hồ sơ. Cập nhật phân công trước khi tiếp tục.");
+    }
     internal StaffReviewView LoadStaffReview(string officer,string session,string? token)
     {
         _=LoadOrCreate();
         using var c=Open();using var t=BeginStore(c);
+        RequireGrantForOfficer(c,t,officer);
         var saved=ReadWorkspace(c,t);
         var active=ActiveAssignments(c,t,saved.Workspace,reviewClock.GetUtcNow());
         var mine=active.Find(l=>Owns(l,officer,session,token));
@@ -145,6 +149,7 @@ public sealed partial class SqliteWorkspaceStore
     {
         _=LoadOrCreate();
         using var c=Open();using var t=BeginStore(c);
+        RequireGrantForOfficer(c,t,officer);
         var saved=ReadWorkspace(c,t);
         var ws=saved.Workspace;
         var now=reviewClock.GetUtcNow();
