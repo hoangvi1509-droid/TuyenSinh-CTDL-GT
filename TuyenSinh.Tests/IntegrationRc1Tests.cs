@@ -12,6 +12,11 @@ public class IntegrationRc1Tests
     private SqliteWorkspaceStore store = null!;
     private DemoAccounts accounts = null!;
     private CandidateWorkspace portal = null!;
+    private CandidateReceipt first=null!,second=null!;
+    private string id1=>first.Identity.ApplicantId;
+    private string id2=>second.Identity.ApplicantId;
+    private System.Security.Claims.ClaimsPrincipal One()=>accounts.OpenCandidateSession(store.ResolveCandidateAccess(first.AccessCode)!)!;
+    private System.Security.Claims.ClaimsPrincipal Two()=>accounts.OpenCandidateSession(store.ResolveCandidateAccess(second.AccessCode)!)!;
     [TestInitialize] public void Setup()
     {
         dir = Path.Combine(Path.GetTempPath(), "ts-rc1-" + Guid.NewGuid().ToString("N"));
@@ -19,7 +24,7 @@ public class IntegrationRc1Tests
         accounts = new(); portal = new(store,accounts);
     }
     [TestCleanup] public void Cleanup(){SqliteConnection.ClearAllPools();if(Directory.Exists(dir))Directory.Delete(dir,true);}
-    private long Empty(){var s=store.LoadOrCreate();return store.Save(new AdmissionWorkspace(),s.Version,true);}
+    private long Empty(){var s=store.LoadOrCreate();long v=store.Save(new AdmissionWorkspace(),s.Version,true);first=store.CreateCandidateAccess("0900000001");second=store.CreateCandidateAccess("0900000002");return v;}
     private static Applicant Form(string id,string phone,bool incomplete=false)
     {
         var f=Exam2026.Sample();f.Identity="CC-MAU-"+id;f.LanguageCertificate="IELTS";f.IeltsBand=6.5m;
@@ -38,8 +43,8 @@ public class IntegrationRc1Tests
     }
     [TestMethod] public void TwoCandidatesCorrectionThenRecheckAndRestart()
     {
-        long v=Empty();var one=accounts.SignIn("thisinh01","ThiSinh01!Demo")!;var two=accounts.SignIn("thisinh02","ThiSinh02!Demo")!;
-        var a=Form("HS-TS01","0900000001");var b=Form("HS-TS02","0900000002");
+        long v=Empty();var one=One();var two=Two();
+        var a=Form(id1,"0900000001");var b=Form(id2,"0900000002");
         var first=portal.Submit(one,v,a,Otp(a));var second=portal.Submit(two,first.Version,b,Otp(b));
         var loaded=store.LoadOrCreate();var wrong=Evidence(a);wrong.Extended!.Years[0].Marks[0]=1;wrong.Extended.IeltsBand=7;
         Assert.AreEqual(FileStatus.NeedsCorrection,loaded.Workspace.ReviewNext(wrong).Status);v=store.Save(loaded.Workspace,loaded.Version);
@@ -55,14 +60,14 @@ public class IntegrationRc1Tests
     }
     [TestMethod] public void SemesterOnlyAndIncorrectFamilyCannotRankEvenAfterRestart()
     {
-        long v=Empty();var a=Form("HS-TS01","0900000001",true);var user=accounts.SignIn("thisinh01","ThiSinh01!Demo")!;
+        long v=Empty();var a=Form(id1,"0900000001",true);var user=One();
         var submitted=portal.Submit(user,v,a,Otp(a));var saved=store.LoadOrCreate();var evidence=Evidence(a);evidence.Extended!.Relatives.Clear();
         var reviewed=saved.Workspace.ReviewNext(evidence);Assert.AreEqual(FileStatus.NeedsCorrection,reviewed.Status);Assert.IsNull(reviewed.RankingTotal);store.Save(saved.Workspace,submitted.Version);
         var reloaded=store.LoadOrCreate().Workspace;Assert.AreEqual(0,reloaded.Rank("Nhóm A",10).Count);Assert.IsTrue(reloaded.CheckInvariant());Assert.IsTrue(reloaded.ReviewHistory(a.Id)[0].IssueCount>=2);
     }
     [TestMethod] public void DocumentRevisionAndRevokedAccountStayIsolated()
     {
-        long v=Empty();var a=Form("HS-TS01","0900000001");var one=accounts.SignIn("thisinh01","ThiSinh01!Demo")!;var two=accounts.SignIn("thisinh02","ThiSinh02!Demo")!;
+        long v=Empty();var a=Form(id1,"0900000001");var one=One();var two=Two();
         var submitted=portal.Submit(one,v,a,Otp(a));accounts.RequireDocument(one,a.Id);
         byte[] data=System.Text.Encoding.ASCII.GetBytes("%PDF-1.4\n% synthetic storage fixture\n");
         long doc=store.AddDocument(submitted.Version,a.Id,1,SqliteWorkspaceStore.Kinds[0],"demo.pdf",data);

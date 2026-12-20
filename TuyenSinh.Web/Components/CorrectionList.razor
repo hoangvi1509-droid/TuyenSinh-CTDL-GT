@@ -1,0 +1,53 @@
+<div class="portal-alert correction-list">
+    <h3>@(Editing?"Kết quả lần trước":"Mục cần xem lại") · @Round.IssueCount mục</h3>
+    @if(!string.IsNullOrWhiteSpace(Round.Note)){<p><strong>Ghi chú cán bộ</strong> · @Round.Note</p>}
+    @if(Editing)
+    {
+        <p>Số liệu bên dưới là của phiếu đã nộp. Kiểm tra bản gốc trước khi sửa. Bạn cần xác nhận lại ở bước 4 và nhập OTP mới ở bước 5.</p>
+    }
+    else
+    {
+        <p>Kiểm tra giấy tờ gốc. Nếu khai sai, hãy sửa phiếu trước rồi đính kèm tệp cho phiên bản mới. Nếu chỉ thiếu tệp, lưu tệp vào phiếu hiện tại rồi gửi yêu cầu thẩm định lại.</p>
+    }
+    <ul class="review-issues">
+        @foreach(var item in Round.Items)
+        {
+            if(item.Matches)continue;
+            var target=CorrectionGuide.For(item.Field);
+            <li>
+                <strong>@item.Caption</strong>
+                <div class="correction-values">
+                    <span>Phiếu đã nộp <b>@Value(item.Declared)</b></span>
+                    <span>Chứng từ <b>@Value(item.Evidence)</b></span>
+                </div>
+                <div class="actions">
+                    @if(!Editing && ViewFile.HasDelegate && CorrectionGuide.Documents(item).Length>0)
+                    {
+                        <button type="button" class="small secondary evidence-link" data-field-id="@item.FieldId"
+                            @onclick="()=>ViewFile.InvokeAsync(item)" aria-label="@($"Xem tệp · {item.Caption}")">Xem tệp</button>
+                    }
+                    @if(target.Step!=0)
+                    {
+                        <button type="button" class="small secondary" @onclick="()=>Edit.InvokeAsync(target)">Đến bước @target.Step · @target.Field</button>
+                    }
+                    @if(!Editing && target.DocumentKind.Length>0)
+                    {
+                        <button type="button" class="small secondary" @onclick="()=>Attach.InvokeAsync(target.DocumentKind)">Chọn tệp · @target.DocumentKind</button>
+                    }
+                    @if(target.Step==0 && target.DocumentKind.Length==0)
+                    {
+                        <span>Đọc ghi chú của cán bộ. Nếu chưa rõ, liên hệ cán bộ trước khi nộp lại.</span>
+                    }
+                </div>
+            </li>
+        }
+    </ul>
+</div>
+@code {
+    [Parameter,EditorRequired] public ReviewRound Round {get;set;}=default!;
+    [Parameter] public bool Editing {get;set;}
+    [Parameter] public EventCallback<CorrectionTarget> Edit {get;set;}
+    [Parameter] public EventCallback<CheckItem> ViewFile {get;set;}
+    [Parameter] public EventCallback<string> Attach {get;set;}
+    private static string Value(string text)=>string.IsNullOrWhiteSpace(text)?"Để trống":text;
+}
