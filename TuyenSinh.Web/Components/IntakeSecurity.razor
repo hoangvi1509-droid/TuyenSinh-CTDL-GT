@@ -1,0 +1,103 @@
+@inject IntakeAccess Access
+@inject IntakeDirectory Directory
+
+<details class="panel intake-security">
+    <summary>Phân quyền và nhật ký theo đợt</summary>
+    <p>Chọn đợt để quản lý cán bộ. Quản trị viên có quyền quản lý tất cả các đợt.</p>
+    <div class="grant-controls">
+        <label>Đợt cần phân quyền
+            <select @bind="selected" @bind:after="Reset">
+                @foreach(var intake in intakes)
+                {
+                    <option value="@intake.Id">@intake.Name</option>
+                }
+            </select>
+        </label>
+        <button class="secondary" type="button" @onclick="Refresh">Cập nhật phân quyền</button>
+    </div>
+    @foreach(var grant in grants)
+    {
+        <div class="grant-row" data-officer="@grant.Officer">
+            <strong>@grant.Officer</strong>
+            <span>@(grant.Enabled?"Được truy cập":"Chưa có quyền")</span>
+            @if(grant.Enabled)
+            {
+                <button class="small secondary" type="button" @onclick="()=>confirm=grant">Thu hồi quyền</button>
+            }
+            else
+            {
+                <button class="small" type="button" @onclick="()=>Set(grant,true)">Cấp quyền</button>
+            }
+        </div>
+    }
+    @if(confirm is OfficerGrant item)
+    {
+        <div class="notice">
+            <p>Thu hồi quyền của @item.Officer ở đợt đang chọn sẽ làm mất hiệu lực các phiên của tài khoản này trong đợt và nhả hồ sơ đang giữ. Nội dung thẩm định chưa ghi sẽ mất.</p>
+            <div class="actions">
+                <button type="button" @onclick="()=>Set(item,false)">Xác nhận thu hồi</button>
+                <button type="button" class="secondary" @onclick="()=>confirm=null">Hủy</button>
+            </div>
+        </div>
+    }
+    <p role="status">@notice</p>
+    <h3>50 thao tác gần nhất</h3>
+    <label class="check"><input type="checkbox" @bind="all" @bind:after="ReloadLog" /> Xem nhật ký tất cả các đợt</label>
+    <p class="muted">Giờ Việt Nam. Nhật ký xuất tệp xác nhận máy chủ đã tạo tệp. Trình duyệt có thể hủy tải sau đó.</p>
+    @if(events.Count==0){<p>Chưa có thao tác được ghi.</p>}
+    else
+    {
+        <div class="tablewrap" tabindex="0" role="region" aria-label="Nhật ký theo đợt">
+            <table class="access-log">
+                <thead><tr><th>Thời gian</th><th>Đợt</th><th>Tài khoản</th><th>Thao tác</th><th>Chi tiết</th></tr></thead>
+                <tbody>
+                @foreach(var entry in events)
+                {
+                    <tr @key="entry.Sequence">
+                        <td>@entry.Time.ToOffset(Intake.Vietnam).ToString("dd/MM/yyyy HH:mm:ss")</td>
+                        <td>@entry.Name</td><td>@entry.Actor</td><td>@entry.Action</td><td>@entry.Detail</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</details>
+@code {
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=default!;
+    [Parameter] public int ActiveId {get;set;}
+    private int selected;
+    private bool all;
+    private OfficerGrant? confirm;
+    private string notice="";
+    private List<Intake> intakes=new();
+    private List<OfficerGrant> grants=new();
+    private List<IntakeAudit> events=new();
+    protected override void OnInitialized(){selected=ActiveId;Refresh();}
+    private void Reset(){all=false;Refresh();}
+    private void ReloadLog()
+    {
+        try{events=Access.Recent(Actor,all?null:selected);}
+        catch(Exception){events.Clear();notice="Không đọc được nhật ký. Kiểm tra quyền quản trị và kết nối.";}
+    }
+    public void Refresh()
+    {
+        confirm=null;notice="";
+        try{intakes=Directory.All();grants=Access.List(Actor,selected);ReloadLog();}
+        catch(Exception){grants.Clear();events.Clear();notice="Không đọc được phân quyền. Kiểm tra kết nối.";}
+    }
+    public void RefreshFromParent(){Refresh();StateHasChanged();}
+    private void Set(OfficerGrant item,bool enabled)
+    {
+        if(item.IntakeId!=selected || (!enabled && item!=confirm))return;
+        try
+        {
+            Access.Set(Actor,item,enabled);
+            Refresh();
+            if(notice.Length==0)notice=(enabled?"Đã cấp quyền cho ":"Đã thu hồi quyền của ")+item.Officer+".";
+        }
+        catch(InvalidOperationException){notice="Quyền đã thay đổi hoặc kho đang bận. Cập nhật phân quyền rồi thử lại.";}
+        catch(Exception){notice="Chưa thay đổi quyền. Kiểm tra phiên quản trị và kết nối.";}
+        finally{confirm=null;}
+    }
+}

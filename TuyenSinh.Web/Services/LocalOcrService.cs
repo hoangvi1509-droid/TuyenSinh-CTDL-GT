@@ -52,6 +52,29 @@ public sealed class LocalOcrService(IConfiguration config)
         catch (System.ComponentModel.Win32Exception) { throw new InvalidOperationException("Chưa cài Tesseract/Poppler hoặc chưa cấu hình đường dẫn. Xem Docs/OCR_V1_4.md."); }
         finally { try { if (Directory.Exists(dir)) Directory.Delete(dir,true); } catch (IOException) { } catch (UnauthorizedAccessException) { } finally { gate.Release(); } }
     }
+    public async Task CheckPdfPageAsync(DocumentContent document,int page)
+    {
+        if(document.Info.Mime!="application/pdf" || page is <1 or >30 || document.Data.LongLength>MaxBytes)
+            throw new InvalidOperationException("Không thể kiểm tra trang PDF.");
+        var folder=Path.Combine(Path.GetTempPath(),"ts-page-"+Guid.NewGuid().ToString("N"));
+        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        if(!await gate.WaitAsync(0))throw new InvalidOperationException("Công cụ đang bận, vui lòng thử lại.");
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var pdf=Path.Combine(folder,"source.pdf");var output=Path.Combine(folder,"verify");
+            await File.WriteAllBytesAsync(pdf,document.Data,timeout.Token);
+            string n=page.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            await Run(config["Ocr:PdfToPpm"]??"pdftoppm",["-f",n,"-l",n,"-scale-to","96","-singlefile","-png",pdf,output],timeout.Token);
+            if(!File.Exists(output+".png"))throw new InvalidOperationException();
+        }
+        catch(Exception){throw new InvalidOperationException("Chưa xác nhận được trang. Kiểm tra số trang, tệp PDF và công cụ pdftoppm.");}
+        finally
+        {
+            gate.Release();
+            try{Directory.Delete(folder,true);}catch(IOException){}catch(UnauthorizedAccessException){}
+        }
+    }
     private static bool ValidHeader(string path,string ext)
     {
         using var stream=File.OpenRead(path); Span<byte> b=stackalloc byte[12]; int n=stream.Read(b);

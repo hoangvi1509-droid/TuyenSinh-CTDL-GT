@@ -1,0 +1,148 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using System.Globalization
+@inject LocalOcrService Ocr
+@inject IJSRuntime JS
+@implements IDisposable
+
+<details class="grade-photo" @ref="root">
+    <summary>Điền điểm cả năm từ ảnh học bạ</summary>
+    <p>Chọn lớp rồi chọn ảnh chụp thẳng, đủ tiêu đề HK I, HK II và Cả năm. Ảnh chỉ dùng để đọc điểm trên máy chủ cục bộ. Bạn vẫn cần đính kèm chứng từ sau khi nộp.</p>
+    <div class="photo-tools">
+        <label>Lớp trên ảnh
+            <select @bind="grade" @bind:after="Reset" disabled="@busy">
+                @for(int i=0;i<3;i++){<option value="@i">Lớp @(i+10)</option>}
+            </select>
+        </label>
+        <label>Ảnh học bạ · tối đa 10 MB
+            <InputFile OnChange="Choose" accept="image/jpeg,image/png,image/webp" disabled="@busy" />
+        </label>
+        <button class="secondary" type="button" disabled="@(busy || file is null || !FullYear)" @onclick="Read">
+            @(busy?"Đang đọc ảnh…":"Đọc điểm từ ảnh")
+        </button>
+    </div>
+    @if(!FullYear)
+    {
+        <p>Chưa có kết quả cả năm lớp @(grade+10). Không dùng điểm học kỳ thay thế.</p>
+    }
+    <p role="status" class="photo-status">@status</p>
+    @if(options.Count>0 && FullYear)
+    {
+        <div class="photo-grid">
+            <div>
+                <h3>Điểm lớp @(grade+10)</h3>
+                <p>Chọn từng môn đã kiểm tra. Nếu điểm trên phiếu khác ảnh, ô đã chọn sẽ được thay thế.</p>
+                @foreach(var row in options)
+                {
+                    var cell=row.Cell;
+                    var label=Exam2026.Subjects[cell.Subject];
+                    <div class="photo-choice" data-subject="@cell.Subject">
+                        <label><input type="checkbox" @bind="row.Checked" disabled="@(row.Before==cell.Mark)" />
+                            <span><strong>@label</strong> · @Score(cell.Mark)
+                            <small>@(row.Before==cell.Mark?"Đã khớp phiếu":row.Before is decimal old?"Đang có "+Score(old):"Ô trống")</small></span>
+                        </label>
+                        <button type="button" class="small secondary" aria-label="Xem ô điểm @label" disabled="@drawing" @onclick="()=>Zoom(cell)">Xem ô</button>
+                    </div>
+                }
+                <button type="button" disabled="@(Selected==0 || drawing)" @onclick="Apply">Điền @Selected ô đã chọn</button>
+            </div>
+            <aside class="photo-zoom">
+                <h3>@(shown is null?"Đối chiếu ảnh gốc":Exam2026.Subjects[shown.Subject]+" · cả năm lớp "+(grade+10))</h3>
+                <canvas @key="canvasKey" hidden="@(!ready)" aria-label="Vùng điểm trên ảnh gốc"></canvas>
+                <p aria-live="polite">@(drawing?"Đang mở vùng ảnh…":zoomStatus)</p>
+            </aside>
+        </div>
+    }
+    @if(last.Count>0)
+    {
+        <button type="button" class="small secondary" @onclick="Undo" disabled="@(busy || !FullYear)">Hoàn tác lần điền lớp @(grade+10)</button>
+    }
+</details>
+
+@code {
+    [Parameter,EditorRequired] public SchoolYear[] Rows {get;set;}=[];
+    [Parameter] public EventCallback Changed {get;set;}
+    private sealed class Choice(AnnualCell cell,decimal? before)
+    {
+        public AnnualCell Cell {get;}=cell;
+        public decimal? Before {get;}=before;
+        public bool Checked {get;set;}
+    }
+    private ElementReference root;
+    private IBrowserFile? file;
+    private readonly CancellationTokenSource lifetime=new();
+    private List<Choice> options=new();
+    private List<MarkChange> last=new();
+    private int grade,canvasKey;
+    private bool busy,drawing,ready,disposed;
+    private AnnualCell? shown;
+    private string status="",zoomStatus="";
+    private bool FullYear=>Rows[grade].Period==SchoolYear.FullYear;
+    private int Selected=>options.Count(x=>x.Checked);
+    private static string Score(decimal n)=>n.ToString("0.0",CultureInfo.GetCultureInfo("vi-VN"));
+    private void Reset()
+    {
+        options.Clear();last.Clear();shown=null;ready=false;status="";canvasKey++;
+        zoomStatus="Chọn Xem ô để kiểm tra vùng điểm trên ảnh.";
+    }
+    private void Choose(InputFileChangeEventArgs e)
+    {
+        Reset();file=e.File;
+        if(file.Size is <1 or >LocalOcrService.MaxBytes || Path.GetExtension(file.Name).ToLowerInvariant() is not (".jpg" or ".jpeg" or ".png" or ".webp"))
+        {file=null;status="Chọn ảnh JPG, PNG hoặc WebP từ 1 byte đến 10 MB.";return;}
+        status="Đã chọn "+file.Name+". Kiểm tra lại lớp trước khi đọc.";
+    }
+    private async Task Read()
+    {
+        if(file is null || busy || !FullYear)return;
+        Reset();busy=true;status="Đang nhận dạng cột Cả năm…";
+        var initial=(decimal?[])Rows[grade].Marks.Clone();
+        try
+        {
+            var data=await Ocr.ReadAsync(file,1,lifetime.Token);
+            if(disposed || !FullYear)return;
+            foreach(var cell in GradeTableOcr.AnnualCells(data.Tsv))
+                options.Add(new(cell,initial[cell.Subject]));
+            status=options.Count==0?"Chưa đọc được điểm cả năm. Chụp rõ tiêu đề ba cột hoặc nhập bằng tay.":
+                $"Đọc được {options.Count}/10 môn. Các ô còn lại giữ nguyên. Chưa thay đổi phiếu.";
+        }
+        catch(OperationCanceledException){status="Đã dừng đọc ảnh.";}
+        catch(InvalidOperationException e){status=e.Message;}
+        catch(Exception){status="Chưa thể đọc ảnh. Thử ảnh rõ hơn hoặc nhập bằng tay.";}
+        finally{busy=false;}
+    }
+    private async Task Zoom(AnnualCell cell)
+    {
+        if(drawing)return;
+        int ticket=canvasKey;
+        shown=cell;ready=false;drawing=true;
+        try
+        {
+            bool ok=await JS.InvokeAsync<bool>("tsGradePhoto",root,cell.X,cell.Y,cell.Width,cell.Height);
+            if(disposed || ticket!=canvasKey)return;
+            ready=ok;
+            zoomStatus=ok?"Khung xanh đánh dấu ô đề xuất "+Score(cell.Mark)+". Nếu chưa đúng, bỏ chọn môn này rồi nhập tay.":
+                "Không mở được vùng ảnh. Kiểm tra lại bản gốc trước khi chọn.";
+        }
+        catch(JSException){zoomStatus="Không mở được vùng ảnh. Hãy kiểm tra bản gốc.";}
+        finally{drawing=false;}
+    }
+    private async Task Apply()
+    {
+        if(Selected==0 || busy || drawing)return;
+        var changes=options.Where(x=>x.Checked).Select(x=>new MarkChange(x.Cell.Subject,x.Before,x.Cell.Mark)).ToList();
+        try{MarkChange.Apply(Rows[grade],changes);}
+        catch(InvalidOperationException e){status=e.Message;return;}
+        last=changes;options.Clear();ready=false;
+        status=$"Đã điền {last.Count} ô lớp {grade+10}. Kiểm tra điểm và xác nhận lại ở bước 4.";
+        await Changed.InvokeAsync();
+    }
+    private async Task Undo()
+    {
+        if(busy || last.Count==0)return;
+        try{MarkChange.Apply(Rows[grade],last,true);}
+        catch(InvalidOperationException e){status=e.Message;return;}
+        last.Clear();status="Đã hoàn tác các ô vừa điền.";
+        await Changed.InvokeAsync();
+    }
+    public void Dispose(){disposed=true;lifetime.Cancel();lifetime.Dispose();}
+}

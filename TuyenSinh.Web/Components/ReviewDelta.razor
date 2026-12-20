@@ -1,0 +1,41 @@
+@{
+    var changes=ReviewComparison.Compare(Previous,ApplicantId,Current);
+}
+@if(changes.Count>0)
+{
+    <details class="review-delta">
+        <summary>
+            So với lần trước · @changes.Count(x=>x.Change==IssueChange.Resolved) đã khớp
+            · @changes.Count(x=>x.Change==IssueChange.StillOpen) còn vướng
+            · @changes.Count(x=>x.Change==IssueChange.NewIssue) mới
+            @if(changes.Any(x=>x.Change==IssueChange.NotRechecked))
+            {
+                <span> · @changes.Count(x=>x.Change==IssueChange.NotRechecked) chưa đối chiếu lại</span>
+            }
+        </summary>
+        <div class="delta-entries">
+            @foreach(var row in changes)
+            {
+                <div class="delta-item">
+                    <strong>@row.Field</strong>
+                    <span class="@(row.Change==IssueChange.Resolved?"integrity":"check-fail")">@Title(row.Change)</span>
+                    <div><small>Lần trước</small><span>@Description(row.Before)</span></div>
+                    <div><small>Lần này</small><span>@Description(row.Now)</span></div>
+                </div>
+            }
+        </div>
+        <p class="muted">Mục chưa được đối chiếu lại vẫn cần kiểm tra. Bảng này chỉ giúp đọc lịch sử.</p>
+    </details>
+}
+@code {
+    [Parameter,EditorRequired] public ReviewRound Previous {get;set;}=default!;
+    [Parameter,EditorRequired] public string ApplicantId {get;set;}="";
+    [Parameter,EditorRequired] public CheckItem[] Current {get;set;}=[];
+    private static string Title(IssueChange kind)=>kind switch
+    {
+        IssueChange.Resolved=>"Đã khớp", IssueChange.StillOpen=>"Còn vướng",
+        IssueChange.NewIssue=>"Mới phát sinh", _=>"Chưa đối chiếu lại"
+    };
+    private static string Description(CheckItem? item)=>item is null?"Không có dòng đối chiếu":
+        $"Phiếu {item.Declared} · Giấy tờ {item.Evidence}";
+}
