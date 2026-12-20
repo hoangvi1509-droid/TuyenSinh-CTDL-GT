@@ -9,7 +9,7 @@
 @implements IAsyncDisposable
 <PageTitle>Quản lý hồ sơ tuyển sinh | Bài tập lớn</PageTitle>
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V7.4 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
+<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V7.5 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
 @if (!loaded)
 {
     <main id="main-content" tabindex="-1"><section class="panel"><h1>Không mở được kho @StorageLabel</h1><p role="alert">@storageStatus</p><p>Dữ liệu cũ không bị tự động ghi đè. Kiểm tra cấu hình kết nối, thư mục lưu và quyền truy cập; tải lại trang.</p><button @onclick="Reload">Tải lại</button></section></main>
@@ -264,6 +264,7 @@ else
 }
 else if(tab == 8)
 {
+    @if(!dirty){<AppealInbox Store="Store" Actor="actor" Selected="OpenAppeal" />}
     <section class="panel"><h2>Tiến độ thẩm định hồ sơ</h2><p>Theo dõi hồ sơ đang chờ, cần bổ sung, đã kiểm tra hoặc lưu trữ. Lịch sử mỗi lần kiểm tra không bị xóa khi nộp lại phiếu.</p>
         <div class="fields inline"><label>Trạng thái<select @bind="trackerFilter"><option value="all">Tất cả</option>@foreach(var state in Enum.GetValues<FileStatus>()){<option value="@(state.ToString())">@Labels.Status(state)</option>}</select></label><label>Mã hồ sơ<input @bind="trackerQuery" @bind:event="oninput" placeholder="Tìm theo mã" /></label></div>
         <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Mã hồ sơ</th><th>Tên mẫu</th><th>Phiên bản phiếu</th><th>Trạng thái</th><th>Vị trí FIFO</th><th>Thao tác</th></tr></thead><tbody>
@@ -274,6 +275,10 @@ else if(tab == 8)
     </section>
     @if(Tracked is Applicant selected)
     {
+        @if(!dirty && selected.Registration is not null)
+        {
+            <AppealPanel Store="Store" Actor="actor" File="selected" Last="@(LatestRound(selected.Id))" Updated="RefreshReview" @key="(selected.Id,selected.Revision)" />
+        }
         <section class="panel"><h2>Hồ sơ @selected.Id · @selected.Name</h2><div class="review-stage"><span>Phiếu v@(selected.Revision)</span><strong>@Labels.Status(selected.Status)</strong><span>FIFO: @QueueLabel(selected.Id)</span></div>
             @if(selected.Status==FileStatus.NeedsCorrection){
                 <h3>Yêu cầu bổ sung đang mở</h3>
@@ -449,6 +454,14 @@ private void OpenCorrections(){TrackReviews();trackerFilter=FileStatus.NeedsCorr
 private List<Applicant> TrackedRows(){var rows=new List<Applicant>();foreach(var a in workspace.All())if((trackerFilter=="all"||a.Status.ToString()==trackerFilter)&&a.Id.Contains(trackerQuery.Trim(),StringComparison.OrdinalIgnoreCase))rows.Add(a);return rows;}
 private string QueueLabel(string key){var ids=workspace.Pending();for(int i=0;i<ids.Length;i++)if(ids[i]==key)return (i+1).ToString();return "—";}
 private ReviewRound? LatestRound(string key){var history=workspace.ReviewHistory(key);return history.Count==0?null:history[^1];}
+private async Task OpenAppeal(string key)
+{
+    if(dirty)return;
+    RefreshReview();SelectTracked(key);
+    StateHasChanged();
+    await Task.Yield();
+    try{await JS.InvokeVoidAsync("appealFocus");}catch(JSException){}
+}
 private void SelectTracked(string key){trackedId=key;supplementNote="";message="";}
 private void EditTracked(Applicant a){Go(1);BeginEdit(a);}
 private void ResubmitTracked(){if(Tracked is not Applicant a)return;try{Accounts.RequireStaff(actor);workspace.ResubmitEvidence(a.Id,supplementNote);Persist();supplementNote="";trackerFilter="all";message=(dirty?$"CHƯA lưu {StorageLabel}; trong phiên đã đưa hồ sơ ":"Đã ghi nhận bổ sung và đưa hồ sơ ")+a.Id+" về cuối FIFO. Chưa thẩm định lại.";}catch(Exception e) when(e is ArgumentException or InvalidOperationException or UnauthorizedAccessException){message=e.Message;}}

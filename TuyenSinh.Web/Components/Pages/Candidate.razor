@@ -179,6 +179,10 @@
                 <section class="panel"><h2>Phiếu đã nộp</h2><PrintLink File="selected" Scope="Store.IntakeId" />
                 <p class="muted">Mở bản in A4 trong thẻ mới. Chọn “Lưu dưới dạng PDF” trong hộp thoại in.</p></section>
             }
+            @if(selected.Registration is not null)
+            {
+                <AppealPanel Store="Store" Actor="actor" File="selected" Last="@(view.Rounds.LastOrDefault())" Candidate="true" @key="(selected.Id,selected.Revision)" />
+            }
             <DocumentArchive Store="Store" @ref="archive" Applicant="selected" Version="view.Version" CandidateMode="true" @key="selected.Id" />
             @if(selected.Status==FileStatus.NeedsCorrection)
             {

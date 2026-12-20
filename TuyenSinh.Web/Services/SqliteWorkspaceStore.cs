@@ -109,6 +109,7 @@ public sealed partial class SqliteWorkspaceStore
     {
         using(var cmd=Command(c,t,sqlServer?SqlServerSchema:Schema))cmd.ExecuteNonQuery();
         EnsureAssignments(c,t);
+        EnsureAppeals(c,t);
         EnsureRecovery(c,t);
         EnsureDuplicateChecks(c,t);
         if(IntakeId==0)EnsureDirectory(c,t,sqlServer);
@@ -190,8 +191,12 @@ public sealed partial class SqliteWorkspaceStore
         var previous=AdmissionWorkspace.Restore(RequireVersion(c,t,expectedVersion));
         if(workspace.All().Any(a=>previous.Find(a.Id) is null))RequireWindow(c,t);
         if(own is not null){RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);CheckDraftTag(c,t,own.ApplicantId,draftTag);EraseDraft(c,t,own.ApplicantId);}
-        if(reset){using var erase=Command(c,t,"DELETE FROM submission_receipts; DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
-        else ProtectAssignments(c,t,previous,workspace,checked(expectedVersion+1));
+        if(reset){using var erase=Command(c,t,"DELETE FROM appeal_cases; DELETE FROM edit_history; DELETE FROM submission_receipts; DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
+        else
+        {
+            ProtectAssignments(c,t,previous,workspace,checked(expectedVersion+1));
+            SaveEdits(c,t,previous,workspace,own is not null);
+        }
         using var cmd=Command(c,t,"UPDATE workspace SET version=version+1,snapshot=$s WHERE id=1 AND version=$v",("$s",snapshot),("$v",expectedVersion));
         if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("Xung đột phiên bản dữ liệu.");
         if(sqlServer)WriteRelational(c,t,workspace,reset);

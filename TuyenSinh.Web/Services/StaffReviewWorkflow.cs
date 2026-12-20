@@ -203,6 +203,7 @@ public sealed partial class SqliteWorkspaceStore
         using(var cmd=Command(c,t,"UPDATE workspace SET version=version+1,snapshot=$s WHERE id=1 AND version=$v",("$s",snapshot),("$v",saved.Version)))
             if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("Xung đột phiên bản.");
         if(sqlServer)WriteRelational(c,t,ws,false);
+        FinishAppeal(c,t,ws.ReviewHistory(id)[^1],now);
         Activity(c,t,lease.Hold,"Ghi kết quả: "+Labels.Status(result.Status),now);
         RemoveLease(c,t,lease);t.Commit();return new(new(checked(saved.Version+1),ws),result);
     }

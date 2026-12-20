@@ -43,6 +43,113 @@ public class RecoveryTests
         otp=new();
         Assert.IsTrue(otp.Confirm(otp.Issue("Demo@12345",a.Id,own.Phone),a.Id,own.Phone));
     }
+    private const string Why="Đề nghị kiểm tra trang một của học bạ.";
+    private ReviewRound FirstReview()
+    {
+        var sent=portal.Submit(candidate,version,a,otp);
+        var ticket=flow.ClaimNext(officer);
+        var review=flow.Complete(officer,sent.Version,ticket.Token,a.Id,1,new(null,null),"");
+        version=review.Saved.Version;
+        return review.Saved.Workspace.ReviewHistory(a.Id).Single();
+    }
+    [TestMethod] public void AppealRequiresCurrentRoundAndOneRequest()
+    {
+        var r=FirstReview();
+        Assert.ThrowsException<ArgumentException>(()=>store.FileAppeal(candidate,accounts,1,r.Sequence,"  "));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.FileAppeal(candidate,accounts,2,r.Sequence,Why));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.FileAppeal(candidate,accounts,1,r.Sequence+1,Why));
+        store.FileAppeal(candidate,accounts,1,r.Sequence,Why);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.FileAppeal(candidate,accounts,1,r.Sequence,Why));
+        Assert.AreEqual(1,store.AppealInbox(officer,accounts).Length);
+    }
+    [TestMethod] public void OtherCandidateAndRevokedOfficerCannotRead()
+    {
+        var r=FirstReview();store.FileAppeal(candidate,accounts,1,r.Sequence,Why);
+        var other=accounts.OpenCandidateSession(store.CreateCandidateAccess("0900000002").Identity)!;
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.AppealHistory(other,accounts,a.Id));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.AppealInbox(candidate,accounts));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.HandleAppeal(candidate,accounts,a.Id,r.Sequence,AppealAction.Take));
+        accounts.Revoke(officer);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.AppealHistory(officer,accounts,a.Id));
+    }
+    [TestMethod] public void DecisionNeedsOwnershipAndIsFinal()
+    {
+        var r=FirstReview();store.FileAppeal(candidate,accounts,1,r.Sequence,Why);
+        var second=accounts.SignIn("canbo2","CanBo2!Demo22")!;
+        store.HandleAppeal(officer,accounts,a.Id,r.Sequence,AppealAction.Take);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.HandleAppeal(second,accounts,a.Id,r.Sequence,AppealAction.Take));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.HandleAppeal(second,accounts,a.Id,r.Sequence,AppealAction.Confirm,Why));
+        Assert.ThrowsException<ArgumentException>(()=>store.HandleAppeal(officer,accounts,a.Id,r.Sequence,AppealAction.Confirm,"X"));
+        store.HandleAppeal(officer,accounts,a.Id,r.Sequence,AppealAction.Confirm,Why);
+        var row=store.AppealHistory(candidate,accounts,a.Id).Cases.Single();
+        Assert.AreEqual(AppealStep.Confirmed,row.Step);
+        Assert.AreEqual("",row.Officer);
+        Assert.AreEqual(0,store.AppealInbox(officer,accounts).Length);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.HandleAppeal(officer,accounts,a.Id,r.Sequence,AppealAction.Recheck,Why));
+        Assert.AreEqual(0,store.LoadOrCreate().Workspace.Pending().Length);
+    }
+    [TestMethod] public void RecheckPreservesFirstRoundAndLinksTheSecond()
+    {
+        var r=FirstReview();store.FileAppeal(candidate,accounts,1,r.Sequence,Why);
+        store.HandleAppeal(officer,accounts,a.Id,r.Sequence,AppealAction.Take);
+        store.HandleAppeal(officer,accounts,a.Id,r.Sequence,AppealAction.Recheck,Why);
+        var snapshot=store.LoadOrCreate();
+        Assert.AreEqual(a.Id,snapshot.Workspace.Pending().Single());
+        Assert.IsTrue(snapshot.Workspace.CheckInvariant());
+        var ticket=flow.ClaimNext(officer);
+        var next=flow.Complete(officer,snapshot.Version,ticket.Token,a.Id,1,new(null,null),Why);
+        var rows=next.Saved.Workspace.ReviewHistory(a.Id);
+        Assert.AreEqual(2,rows.Count);
+        Assert.AreEqual(r.Sequence,rows[0].Sequence);
+        var item=store.AppealHistory(candidate,accounts,a.Id).Cases.Single();
+        Assert.AreEqual(AppealStep.Reviewed,item.Step);
+        Assert.AreEqual(rows[1].Sequence,item.FinalRound);
+        store.FileAppeal(candidate,accounts,1,rows[1].Sequence,Why);
+        Assert.AreEqual(2,store.AppealHistory(candidate,accounts,a.Id).Cases.Length);
+    }
+    [TestMethod] public void EditsInvalidateStaleRequestAndTrackChangedFields()
+    {
+        var r=FirstReview();store.FileAppeal(candidate,accounts,1,r.Sequence,Why);
+        store.HandleAppeal(officer,accounts,a.Id,r.Sequence,AppealAction.Take);
+        var f=a.Registration!.Form2026!.Copy();f.Years[2].Marks[0]=7.5m;
+        var edited=a with {Registration=a.Registration with {Form2026=f},Score1=7.5m};
+        var phone=a.Registration.Phone;
+        Assert.IsTrue(otp.Confirm(otp.Issue("Demo@12345",a.Id,phone),a.Id,phone));
+        portal.Submit(candidate,version,edited,otp);
+        var data=store.AppealHistory(candidate,accounts,a.Id);
+        Assert.AreEqual(AppealStep.Superseded,data.Cases.Single().Step);
+        var field=data.Edits.Single().Items.Single();
+        Assert.AreEqual("Lớp 12 · Toán · Cả năm",field.Field);
+        Assert.AreEqual("8.4",field.Before);Assert.AreEqual("7.5",field.After);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.HandleAppeal(officer,accounts,a.Id,r.Sequence,AppealAction.Recheck,Why));
+        Assert.AreEqual(2,store.LoadOrCreate().Workspace.Find(a.Id)!.Revision);
+    }
+    [TestMethod] public void ResetRemovesAppealRows()
+    {
+        var r=FirstReview();store.FileAppeal(candidate,accounts,1,r.Sequence,Why);
+        store.Save(new AdmissionWorkspace(),version,true);
+        Assert.AreEqual(0,store.AppealInbox(officer,accounts).Length);
+        Assert.AreEqual(0,store.AppealHistory(officer,accounts,a.Id).Cases.Length);
+    }
+    [TestMethod] public void ReopenedCaseQueuesBehindExistingWork()
+    {
+        var r=FirstReview();var ws=store.LoadOrCreate().Workspace;
+        ws.Add(new Applicant("A01","Tên mẫu","Nhóm A",8,8,8,true));
+        ws.ReopenReview(a.Id,1,r.Sequence);
+        CollectionAssert.AreEqual(new[]{"A01",a.Id},ws.Pending());
+        Assert.ThrowsException<InvalidOperationException>(()=>ws.ReopenReview(a.Id,1,r.Sequence));
+        Assert.IsTrue(AdmissionWorkspace.Restore(ws.SnapshotJson()).CheckInvariant());
+    }
+    [TestMethod] public void CompareShowsMissingAndSemesterMarksSeparately()
+    {
+        var r=a.Registration!;var f=r.Form2026!.Copy();
+        f.Years[0].Term1Marks[3]=0;
+        f.Years[0].Term2Marks[3]=6;
+        var rows=FormEdits.Compare(a,a with {Registration=r with {Form2026=f}});
+        Assert.AreEqual(2,rows.Length);
+        Assert.AreEqual("—",rows[0].Before);
+        Assert.AreEqual("0",rows[0].After);
+    }
     [TestMethod] public void SnapshotDoesNotKeepOldAccessAfterReset()
     {
         var sent=portal.Submit(candidate,version,a,otp,requestId:Guid.NewGuid());

@@ -131,6 +131,19 @@ public sealed class AdmissionWorkspace
         queue.Remove(a.Id); queue.Enqueue(a.Id);
         Log(a.Id, $"Bổ sung chứng từ (giữ phiếu v{a.Revision}); về cuối FIFO. Ghi chú: {note}");
     }
+    /// <summary>Chỉ mở lại lần thẩm định cuối. Kết quả cũ vẫn nằm trong lịch sử.</summary>
+    public void ReopenReview(string id,int revision,long sequence)
+    {
+        var node=index.Find(NormalizeId(id))??throw new InvalidOperationException("Không tìm thấy phiếu.");
+        var a=node.Value;
+        var last=rounds.FindLast(r=>r.ApplicantId==a.Id);
+        if(a.Registration is null || a.Revision!=revision || last is null || last.Sequence!=sequence ||
+           last.Outcome!=a.Status || last.Revision!=revision || !Workflow.CanMove(a.Status,FileStatus.Pending))
+            throw new InvalidOperationException("Lần thẩm định đã thay đổi. Vui lòng tải lại.");
+        node.Value=a with {Status=FileStatus.Pending,Check=null,Evidence=null,HasDocuments=false};
+        queue.Enqueue(a.Id);
+        Log(a.Id,$"Phúc tra lần #{sequence}, giữ phiếu v{revision} và đưa về cuối hàng chờ.");
+    }
     public Applicant ReviewNext(ReviewDocuments? evidence = null, string? note = null)
         => ReviewAssigned(queue.Peek()??throw new InvalidOperationException("Hàng chờ đang rỗng."),evidence,note);
 

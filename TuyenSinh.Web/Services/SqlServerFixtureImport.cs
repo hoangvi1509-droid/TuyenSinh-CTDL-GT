@@ -20,7 +20,9 @@ public sealed partial class SqliteWorkspaceStore
         new("ocr_results",["document_id","page","text","tsv","read_utc"],"document_id,page"),
         new("review_activity",["id","applicant_id","revision","officer","action","utc"],"id",true),
         new("review_basis",["round_id","applicant_id","revision","field_id","document_id","page_no"],"round_id,field_id"),
-        new("submission_receipts",["seq","applicant_id","request_id","operation","digest","revision","utc"],"seq",true)
+        new("submission_receipts",["seq","applicant_id","request_id","operation","digest","revision","utc"],"seq",true),
+        new("appeal_cases",["applicant_id","revision","round_seq","reason","opened","phase","officer","taken","response","decided","final_seq","finished"],"applicant_id,round_seq"),
+        new("edit_history",["applicant_id","revision","changed_utc","actor_kind","changes_json"],"applicant_id,revision")
     ];
     private static List<object[]> FixtureRows(DbConnection db,DbTransaction tx,string sql)
     {
@@ -57,7 +59,7 @@ public sealed partial class SqliteWorkspaceStore
         for(int i=0;i<FixtureTables.Length;i++)
         {
             var table=FixtureTables[i];
-            if((table.Name is "review_basis" or "submission_receipts") &&
+            if((table.Name is "review_basis" or "submission_receipts" or "appeal_cases" or "edit_history") &&
                 FixtureRows(source,sourceTx,$"SELECT name FROM sqlite_master WHERE type='table' AND name='{table.Name}'").Count==0)
             { sourceRows[i]=new();continue; }
             sourceRows[i]=FixtureRows(source,sourceTx,$"SELECT {Columns(table)} FROM [{table.Name}] ORDER BY {table.Order}");
@@ -102,6 +104,7 @@ public sealed partial class SqliteWorkspaceStore
         Execute(target,tx,SqlServerSchema);
         EnsureDirectory(target,tx,true);
         EnsureAssignments(target,tx);
+        EnsureAppeals(target,tx);
         EnsureRecovery(target,tx);
         EnsureDuplicateChecks(target,tx);
         if(schedule is not null)

@@ -60,7 +60,7 @@ public sealed partial class SqliteWorkspaceStore
     private sealed record IntakeScope(int Id);
     private static readonly ConditionalWeakTable<DbConnection,IntakeScope> Scopes=new();
     private static readonly Regex StoreObjects=new(
-        @"(?<![\w$@])(?:workspace|candidate_access|candidate_drafts|review_hold|review_assignments|submission_receipts|review_drafts|duplicate_checks|review_activity|review_basis|documents|ocr_results|idx_candidate_drafts_expiry|idx_documents_applicant|ts_web_marker|CK_ts_web_schema_v2|rel_[a-z_]+)\b",
+        @"(?<![\w$@])(?:workspace|candidate_access|candidate_drafts|review_hold|review_assignments|submission_receipts|review_drafts|duplicate_checks|appeal_cases|edit_history|review_activity|review_basis|documents|ocr_results|idx_candidate_drafts_expiry|idx_documents_applicant|ts_web_marker|CK_ts_web_schema_v2|rel_[a-z_]+)\b",
         RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
     private static string ScopeSql(DbConnection c,string sql)
     {
