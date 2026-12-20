@@ -1,39 +1,48 @@
-@page "/"
-@* V4.3 presentation over V4.2 RC1; business logic unchanged. *@
+@page "/staff"
+@* V4.4 presentation; existing business logic and actions unchanged. *@
 @attribute [Authorize(Roles = AdmissionRoles.StaffOrAdmin)]
 @inject AuthenticationStateProvider AuthState
 @inject DemoAccounts Accounts
 @inject IJSRuntime JS
-@inject TuyenSinh.Web.Services.SqliteWorkspaceStore Store
+@inject IntakeDirectory Intakes
 @inject NavigationManager Navigation
 <PageTitle>Quản lý hồ sơ tuyển sinh | Bài tập lớn</PageTitle>
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-<header class="top"><div class="identity"><span class="mark" aria-hidden="true">TS</span><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V4.3 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
+<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V6.0 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
 @if (!loaded)
 {
-    <main id="main-content" tabindex="-1"><section class="panel"><h1>Không mở được kho SQLite</h1><p role="alert">@storageStatus</p><p>Dữ liệu cũ không bị tự động ghi đè. Kiểm tra thư mục lưu và quyền truy cập; tải lại trang.</p><button @onclick="Reload">Tải lại</button></section></main>
+    <main id="main-content" tabindex="-1"><section class="panel"><h1>Không mở được kho @StorageLabel</h1><p role="alert">@storageStatus</p><p>Dữ liệu cũ không bị tự động ghi đè. Kiểm tra cấu hình kết nối, thư mục lưu và quyền truy cập; tải lại trang.</p><button @onclick="Reload">Tải lại</button></section></main>
 }
 else
 {
-<div class="nav-shell"><nav aria-label="Chức năng" class="nav"><button class="@TabClass(0)" aria-current="@(tab == 0 ? "page" : null)" @onclick="Overview"><span class="nav-index" aria-hidden="true">01</span><span class="nav-label">Tổng quan</span></button><button class="@TabClass(7)" aria-current="@(tab == 7 ? "page" : null)" @onclick="NewRegistration"><span class="nav-index" aria-hidden="true">02</span><span class="nav-label">Phiếu đăng ký dự thi</span></button><button class="@TabClass(1)" aria-current="@(tab == 1 ? "page" : null)" @onclick="Records"><span class="nav-index" aria-hidden="true">03</span><span class="nav-label">Hồ sơ</span></button><button class="@TabClass(2)" aria-current="@(tab == 2 ? "page" : null)" @onclick="Review"><span class="nav-index" aria-hidden="true">04</span><span class="nav-label">Kiểm tra FIFO</span></button><button class="@TabClass(8)" aria-current="@(tab == 8 ? "page" : null)" @onclick="TrackReviews"><span class="nav-index" aria-hidden="true">05</span><span class="nav-label">Bổ sung &amp; tiến độ</span></button><button class="@TabClass(3)" aria-current="@(tab == 3 ? "page" : null)" @onclick="Ranking"><span class="nav-index" aria-hidden="true">06</span><span class="nav-label">Xếp hạng mẫu</span></button><button class="@TabClass(4)" aria-current="@(tab == 4 ? "page" : null)" @onclick="Statistics"><span class="nav-index" aria-hidden="true">07</span><span class="nav-label">Thống kê</span></button><button class="@TabClass(5)" aria-current="@(tab == 5 ? "page" : null)" @onclick="Logs"><span class="nav-index" aria-hidden="true">08</span><span class="nav-label">Nhật ký</span></button><button class="@TabClass(6)" aria-current="@(tab == 6 ? "page" : null)" @onclick="Lab"><span class="nav-index" aria-hidden="true">09</span><span class="nav-label">CTDL &amp; GT</span></button><button class="@TabClass(9)" aria-current="@(tab == 9 ? "page" : null)" @onclick="Experiments"><span class="nav-index" aria-hidden="true">10</span><span class="nav-label">Thực nghiệm</span></button></nav></div>
+<div class="nav-shell"><nav aria-label="Chức năng" class="nav"><button class="@TabClass(0)" aria-current="@(tab == 0 ? "page" : null)" @onclick="Overview"><span class="nav-label">Tổng quan</span></button><button class="@TabClass(7)" aria-current="@(tab == 7 ? "page" : null)" @onclick="NewRegistration"><span class="nav-label">Nhập phiếu</span></button><button class="@TabClass(1)" aria-current="@(tab == 1 ? "page" : null)" @onclick="Records"><span class="nav-label">Hồ sơ</span></button><button class="@TabClass(2)" aria-current="@(tab == 2 ? "page" : null)" @onclick="Review"><span class="nav-label">Thẩm định</span></button><button class="@TabClass(8)" aria-current="@(tab == 8 ? "page" : null)" @onclick="TrackReviews"><span class="nav-label">Bổ sung &amp; tiến độ</span></button><button class="@TabClass(3)" aria-current="@(tab == 3 ? "page" : null)" @onclick="Ranking"><span class="nav-label">Xếp hạng mẫu</span></button><button class="@TabClass(4)" aria-current="@(tab == 4 ? "page" : null)" @onclick="Statistics"><span class="nav-label">Thống kê</span></button><button class="@TabClass(5)" aria-current="@(tab == 5 ? "page" : null)" @onclick="Logs"><span class="nav-label">Nhật ký</span></button><button class="@TabClass(6)" aria-current="@(tab == 6 ? "page" : null)" @onclick="Lab"><span class="nav-label">CTDL &amp; GT</span></button><button class="@TabClass(9)" aria-current="@(tab == 9 ? "page" : null)" @onclick="Experiments"><span class="nav-label">Thực nghiệm</span></button></nav></div>
 <main id="main-content" tabindex="-1">
 <div class="heading"><div><p class="eyebrow">Nghiệp vụ tuyển sinh / Mô phỏng</p><h1>@Title</h1><p>Không phải cổng tuyển sinh chính thức. Không nhập dữ liệu cá nhân thật.</p></div>@if(Accounts.IsAdmin(actor)){<button class="secondary" @onclick="Export">Xuất JSON phiên làm việc</button>}</div>
-<section class="panel storage-strip"><div class="storage-copy"><strong>Kho SQLite cục bộ · bản lưu @storeVersion</strong><p role="status">@storageStatus</p></div><div class="actions">@if(dirty){<button @onclick="RetrySave">Thử lưu lại</button>}<button class="secondary" @onclick="AskReload">Nạp lại từ SQLite</button></div>@if(askReload){<div class="storage-confirm"><p>Nạp lại sẽ bỏ các thay đổi chưa lưu và phiếu đang nhập.</p><button @onclick="Reload">Xác nhận nạp lại</button><button class="secondary" @onclick="CancelReload">Hủy</button></div>}</section>
+@if(intake is not null)
+{
+    <div class="intake-banner"><strong>@intake.Name · @intake.State(DateTimeOffset.UtcNow)</strong><span>@intake.Schedule</span></div>
+}
+<section class="panel storage-strip"><div class="storage-copy"><strong>Kho @StorageLabel cục bộ · bản lưu @storeVersion</strong><p role="status">@storageStatus</p></div><div class="actions">@if(dirty){<button @onclick="RetrySave">Thử lưu lại</button>}<button class="secondary" @onclick="AskReload">Nạp lại từ @StorageLabel</button></div>@if(askReload){<div class="storage-confirm"><p>Nạp lại sẽ bỏ các thay đổi chưa lưu và phiếu đang nhập.</p><button @onclick="Reload">Xác nhận nạp lại</button><button class="secondary" @onclick="CancelReload">Hủy</button></div>}</section>
 @if (!string.IsNullOrEmpty(message)) { <div role="status" class="notice">@message <button class="small" @onclick="ClearMessage">Đóng</button></div> }
 @if (tab == 0)
 {
 <div class="metrics" aria-label="Thống kê tình trạng hồ sơ"><article class="metric-total"><span>Tổng hồ sơ</span><strong>@workspace.All().Count</strong></article><article class="metric-pending"><span>Chờ kiểm tra</span><strong>@Count(FileStatus.Pending)</strong></article><article class="metric-verified"><span>Đã kiểm tra</span><strong>@Count(FileStatus.Verified)</strong></article><article class="metric-correction"><span>Cần bổ sung</span><strong>@Count(FileStatus.NeedsCorrection)</strong><button class="small secondary" @onclick="OpenCorrections">Xem yêu cầu</button></article><article class="metric-archived"><span>Đã lưu trữ</span><strong>@Count(FileStatus.Archived)</strong></article></div>
+<section class="panel task-start" aria-labelledby="staff-start-title">
+    <div><h2 id="staff-start-title">Bạn muốn làm gì hôm nay?</h2><p>Chọn công việc cần thực hiện. Các chức năng học thuật vẫn có trên thanh điều hướng.</p></div>
+    <div class="task-actions"><button @onclick="NewRegistration">Nhập phiếu mới</button><button class="secondary" @onclick="Records">Tìm hồ sơ</button><button class="secondary" @onclick="TrackReviews">Theo dõi tiến độ</button></div>
+</section>
 <div class="grid portal-desk">
-<section class="panel"><h2>Bàn làm việc cán bộ</h2><p>Hàng đợi FIFO · @workspace.Pending().Length hồ sơ</p>
-@if(Head is Applicant next){<div class="next-file"><small>Hồ sơ đầu hàng</small><strong>@next.Id</strong><span>@next.Name · phiếu v@(next.Revision)</span></div><button @onclick="Review">Thẩm định hồ sơ đầu hàng</button>}else{<p>Không còn hồ sơ chờ.</p>}
-<h3>5 hồ sơ đầu hàng</h3><ol class="desk-queue">@foreach(var pendingId in QueuePreview()){<li>@pendingId</li>}</ol><button class="secondary" @onclick="Review">Xem toàn bộ FIFO</button></section>
+<section class="panel"><h2>Hồ sơ cần thẩm định</h2><p>@workspace.Pending().Length hồ sơ đang chờ kiểm tra theo thứ tự tiếp nhận (FIFO).</p>
+@if(Head is Applicant next){<div class="next-file"><small>Hồ sơ đầu hàng</small><strong>@next.Id</strong><span>@next.Name · phiếu v@(next.Revision)</span></div><button @onclick="Review">Bắt đầu thẩm định</button>}else{<p>Không còn hồ sơ chờ.</p>}
+<h3>5 hồ sơ đầu hàng</h3><ol class="desk-queue">@foreach(var pendingId in QueuePreview()){<li>@pendingId</li>}</ol><button class="secondary" @onclick="Review">Xem hàng chờ</button></section>
 <section class="panel"><h2>Cần theo dõi</h2><p><strong>@Count(FileStatus.NeedsCorrection)</strong> hồ sơ cần bổ sung</p><button @onclick="OpenCorrections">Mở danh sách cần bổ sung</button><p><strong>@Count(FileStatus.Verified)</strong> hồ sơ đã kiểm tra (chưa chắc đủ điểm xếp hạng)</p><div class="actions"><button class="secondary" @onclick="TrackReviews">Tra cứu tiến độ</button><button class="secondary" @onclick="Ranking">Xếp hạng mẫu</button></div></section>
 </div>
 @if(Accounts.IsAdmin(actor))
 {
-    <section class="panel admin-center"><h2>Trung tâm quản trị</h2><p>Kho SQLite phiên bản @storeVersion · @(dirty ? "Có thay đổi chưa lưu" : "Không có thay đổi chưa lưu trong phiên này")</p><p>Quản trị viên có quyền xuất JSON nghiệp vụ và đặt lại kho demo. JSON không bao gồm tệp gốc hoặc OCR; sao lưu database riêng trước khi đặt lại.</p><div class="actions"><button class="secondary" @onclick="Export">Xuất JSON</button><button class="secondary" @onclick="Statistics">Thống kê</button><button class="secondary" @onclick="Logs">Nhật ký AVL</button></div></section>
+    <IntakeManager Actor="actor" ActiveId="Store.IntakeId" Changed="RefreshIntake" />
+    <section class="panel admin-center"><h2>Trung tâm quản trị</h2><p>Kho @StorageLabel phiên bản @storeVersion · @(dirty ? "Có thay đổi chưa lưu" : "Không có thay đổi chưa lưu trong phiên này")</p><p>Quản trị viên có quyền xuất JSON nghiệp vụ và đặt lại kho demo. JSON không bao gồm tệp gốc hoặc OCR; sao lưu database riêng trước khi đặt lại.</p><div class="actions"><button class="secondary" @onclick="Export">Xuất JSON</button><button class="secondary" @onclick="Statistics">Thống kê</button><button class="secondary" @onclick="Logs">Nhật ký AVL</button></div></section>
 }
-<div class="grid"><section class="panel"><h2>Quy trình mô phỏng</h2><ol class="steps"><li>Nhập phiếu và xác thực mật khẩu + OTP mô phỏng.</li><li>Tiếp nhận bằng danh sách liên kết, chống trùng bằng bảng băm và đưa vào FIFO.</li><li>Đối chiếu học bạ, chứng nhận ưu tiên; yêu cầu bổ sung khi sai lệch.</li><li>Xếp hạng điểm mẫu bằng Max-Heap, giới hạn theo chỉ tiêu giả lập.</li><li>Tra cứu, thống kê và ghi nhật ký AVL.</li></ol><div class="actions"><button @onclick="NewRegistration">Nhập phiếu đăng ký dự thi</button>@if(Accounts.IsAdmin(actor)){<button class="secondary" @onclick="AskEmpty">Bắt đầu phiên trống</button>}</div>@if(askEmpty){<p>Xóa toàn bộ hồ sơ, lịch sử, chứng từ và OCR trong kho SQLite demo. Xuất JSON trước nếu cần (JSON không chứa tệp). Xác nhận?</p><div class="actions"><button @onclick="StartEmpty">Xác nhận</button><button class="secondary" @onclick="CancelEmpty">Hủy</button></div>}</section><section class="panel"><h2>Toàn vẹn dữ liệu</h2><p class="integrity">@(workspace.CheckInvariant() ? "Đạt kiểm tra nội bộ" : "Phát hiện bất nhất")</p><p>Hồ sơ chờ phải xuất hiện đúng một lần trong hàng đợi; hồ sơ khác không được xuất hiện. Lịch sử thẩm định vẫn được lưu khi nộp lại phiếu.</p><p>Dữ liệu nghiệp vụ được tự lưu sau mỗi thay đổi thành công. Phiếu đang nhập, OTP và dữ liệu đối chiếu chưa ghi kết quả chỉ tồn tại trong phiên.</p></section></div>
+<div class="grid"><section class="panel"><h2>Quy trình mô phỏng</h2><ol class="steps"><li>Nhập phiếu và xác thực mật khẩu + OTP mô phỏng.</li><li>Tiếp nhận bằng danh sách liên kết, chống trùng bằng bảng băm và đưa vào FIFO.</li><li>Đối chiếu học bạ, chứng nhận ưu tiên; yêu cầu bổ sung khi sai lệch.</li><li>Xếp hạng điểm mẫu bằng Max-Heap, giới hạn theo chỉ tiêu giả lập.</li><li>Tra cứu, thống kê và ghi nhật ký AVL.</li></ol><div class="actions"><button @onclick="NewRegistration">Nhập phiếu đăng ký dự thi</button>@if(Accounts.IsAdmin(actor)){<button class="secondary" @onclick="AskEmpty">Bắt đầu phiên trống</button>}</div>@if(askEmpty){<p>Xóa toàn bộ hồ sơ, lịch sử, chứng từ, OCR và mã tra cứu trong kho @StorageLabel demo. Xuất JSON trước nếu cần (JSON không chứa tệp). Xác nhận?</p><div class="actions"><button @onclick="StartEmpty">Xác nhận</button><button class="secondary" @onclick="CancelEmpty">Hủy</button></div>}</section><section class="panel"><h2>Toàn vẹn dữ liệu</h2><p class="integrity">@(workspace.CheckInvariant() ? "Đạt kiểm tra nội bộ" : "Phát hiện bất nhất")</p><p>Hồ sơ chờ phải xuất hiện đúng một lần trong hàng đợi; hồ sơ khác không được xuất hiện. Lịch sử thẩm định vẫn được lưu khi nộp lại phiếu.</p><p>Dữ liệu nghiệp vụ được tự lưu sau mỗi thay đổi thành công. Phiếu đang nhập, OTP và dữ liệu đối chiếu chưa ghi kết quả chỉ tồn tại trong phiên.</p></section></div>
 }
 else if (tab == 1)
 {
@@ -44,30 +53,196 @@ else if (tab == 1)
 }
 else if(tab == 2)
 {
-<section class="panel"><h2>Hàng đợi kiểm tra · @workspace.Pending().Length hồ sơ</h2><p>FIFO: hồ sơ vào trước được kiểm tra trước. Phiếu chi tiết phải đối chiếu từng trường; hồ sơ mẫu V1.0 giữ quy tắc cũ.</p><div class="queue">@foreach(var q in workspace.Pending()){<span>@q</span>}</div></section>
-@if (Head is Applicant current)
+<section class="panel"><h2>Hàng đợi kiểm tra · @workspace.Pending().Length hồ sơ</h2><p>Hệ thống giao hồ sơ trống đầu tiên theo FIFO. Các cán bộ có thể xử lý cùng lúc và hoàn tất theo thứ tự khác nhau.</p><div class="queue">@foreach(var q in workspace.Pending()){<span>@q</span>}</div></section>
+<section class="panel">
+    <h2>Phân công thẩm định</h2>
+    @if (ownsReview && reviewHold is ReviewHold hold)
+    {
+        <p role="status" class="my-assignment" data-code="@hold.ApplicantId">Bạn đang giữ <strong>@hold.ApplicantId</strong> · phiếu v@(hold.Revision) · đến @hold.Until.ToOffset(Intake.Vietnam).ToString("HH:mm:ss") (giờ Việt Nam).</p>
+    }
+    else if(nextAvailable is not null)
+    {
+        <p role="status">Hồ sơ trống đầu tiên khi cập nhật · <strong>@nextAvailable</strong></p>
+    }
+    else if(activeHolds.Any(x=>x.Officer==actor.Identity?.Name))
+    {
+        <p role="status">Bạn đang giữ hồ sơ ở tab khác. Quay lại tab đã nhận hoặc chờ hết hạn.</p>
+    }
+    else if(workspace.Pending().Length>0)
+    {
+        <p role="status">Mọi hồ sơ đang được xử lý. Cập nhật phân công sau khi có người nhả hoặc hết hạn.</p>
+    }
+    @if(activeHolds.Length>0)
+    {
+        <ul class="active-reviews">
+        @foreach(var item in activeHolds)
+        {
+            <li><strong>@item.ApplicantId</strong> · cán bộ @item.Officer · giữ đến @item.Until.ToOffset(Intake.Vietnam).ToString("HH:mm:ss")</li>
+        }
+        </ul>
+    }
+    <div class="actions">
+        <button class="secondary" @onclick="RefreshReview">Cập nhật phân công</button>
+        @if (ownsReview)
+        {
+            <button class="secondary" @onclick="RenewReview">Gia hạn 5 phút</button>
+            <button class="secondary" @onclick="ReleaseReview">Nhả hồ sơ</button>
+        }
+        else if (nextAvailable is not null && !dirty)
+        {
+            <button @onclick="ClaimReview">Nhận hồ sơ tiếp theo</button>
+        }
+    </div>
+    <p class="muted">Chỉ cán bộ đang giữ hồ sơ trong tab này được ghi kết quả. Nhả hồ sơ để cán bộ khác tiếp tục; không đổi vị trí FIFO. Nếu đóng tab, quyền giữ tự hết hạn.</p>
+</section>
+@if (Head is Applicant current && ownsReview)
 {
     if (current.Registration is RegistrationDetails detail)
     {
         <div class="grid">
-            <section class="panel"><h2>Phiếu đã nộp · @current.Id</h2><p class="muted">Phiếu phiên bản @current.Revision · Lần kiểm tra tiếp theo: @(workspace.ReviewHistory(current.Id).Count + 1)</p><dl class="facts"><dt>Họ tên</dt><dd>@current.Name</dd><dt>Ngày sinh</dt><dd>@detail.BirthDate</dd><dt>Trường</dt><dd>@detail.School</dd><dt>Điểm 1 / 2 / 3</dt><dd>@(current.HasRankingScores ? $"{current.Score1} / {current.Score2} / {current.Score3}" : "Chưa đủ điểm cả năm để tính điểm mẫu")</dd><dt>Diện ưu tiên</dt><dd>@detail.Priority</dd></dl>@if(detail.Form2026 is Exam2026 f){<p>Phiếu 2026 · @f.Combination · @f.Major</p><p>Chứng chỉ: @f.LanguageCertificate</p>}<p class="muted">Nhập nội dung từ giấy tờ mẫu ở bên cạnh, không sửa phiếu tại đây.</p><button class="secondary" @onclick="FillMatchingEvidence">Tạo dữ liệu khớp phiếu (chỉ demo, không đọc chứng từ)</button></section>
-            <section class="panel"><h2>Đối chiếu giấy tờ</h2><label class="check"><input type="checkbox" @bind="hasTranscript" /> Có học bạ mẫu</label>
+            <section class="panel"><h2>Phiếu đã nộp · @current.Id</h2><p class="muted">Phiếu phiên bản @current.Revision · Lần kiểm tra tiếp theo: @(workspace.ReviewHistory(current.Id).Count + 1)</p><dl class="facts"><dt>Họ tên</dt><dd>@current.Name</dd><dt>Ngày sinh</dt><dd>@detail.BirthDate</dd><dt>Trường</dt><dd>@detail.School</dd><dt>Điểm 1 / 2 / 3</dt><dd>@(current.HasRankingScores ? $"{current.Score1} / {current.Score2} / {current.Score3}" : "Chưa đủ điểm cả năm để tính điểm mẫu")</dd><dt>Diện ưu tiên</dt><dd>@detail.Priority</dd></dl>@if(detail.Form2026 is Exam2026 f){<p>Phiếu 2026 · @f.Combination · @f.Major</p><p>Chứng chỉ: @f.LanguageCertificate</p>}
+            @if(PracticeProfiles.Identify(current) is null)
+            {
+                <details class="local-ocr"><summary>Thử quy tắc bằng phiếu mẫu</summary>
+                    <button class="secondary" @onclick="FillMatchingEvidence">Tạo dữ liệu khớp phiếu (chỉ demo, không đọc chứng từ)</button>
+                </details>
+            }
+            </section>
+            <section class="panel review-guide" id="review-guide">
+                <h2>Đối chiếu giấy tờ</h2>
+                <ol><li>Xem các tệp đã nộp bên dưới.</li><li>Nhập từ giấy tờ hoặc kiểm tra từng gợi ý OCR.</li><li>Xem đối chiếu rồi ghi kết quả.</li></ol>
+                <label class="check"><input type="checkbox" @bind="hasTranscript" /> Có học bạ để đối chiếu</label>
+                @if(PracticeProfiles.Identify(current) is PracticeCase sample)
+                {
+                    <div class="review-practice">
+                        @if(!practiceLoaded)
+                        {
+                            <p>Chỉ dùng khi đã xem bộ ảnh thực hành. Nút này thay phần đối chiếu đang nhập bằng dữ liệu soạn sẵn theo ảnh, không chạy OCR.</p>
+                            <button type="button" class="secondary" @onclick="LoadPractice">Điền theo bộ ảnh @(sample==PracticeCase.MinhAnh?"A":"B")</button>
+                        }
+                        else
+                        {
+                            <p>Đã điền theo ảnh mẫu. Kiểm tra lại trước khi ghi.</p>
+                            <label class="check"><input type="checkbox" @bind="extended.RelationshipReviewed" /> Đã rà soát thủ công quan hệ và định danh trong danh sách thân nhân</label>
+                            <div class="actions"><button @onclick="PreviewCheck">Xem nhanh kết quả</button>
+                                <button class="secondary" @onclick="ClearEvidence">Bỏ dữ liệu điền nhanh</button></div>
+                        }
+                        @if(practiceError.Length>0){<p role="alert" class="check-fail">@practiceError</p>}
+                    </div>
+                }
             @if(hasTranscript && detail.Form2026 is null){<div class="fields"><label>Mã hồ sơ trên học bạ<input @bind="tId" /></label><label>Họ tên<input @bind="tName" /></label><label>Ngày sinh (yyyy-MM-dd)<input @bind="tBirth" /></label><label>Trường<input @bind="tSchool" /></label><div class="scores"><label>Điểm 1<input type="number" step="0.1" @bind="t1" /></label><label>Điểm 2<input type="number" step="0.1" @bind="t2" /></label><label>Điểm 3<input type="number" step="0.1" @bind="t3" /></label></div></div>}
             @if(detail.Form2026 is null){<hr/><label class="check"><input type="checkbox" @bind="hasCertificate" /> Có chứng nhận ưu tiên mẫu</label>
             @if(hasCertificate){<div class="fields"><label>Mã hồ sơ trên giấy<input @bind="cId" /></label><label>Họ tên<input @bind="cName" /></label><label>Ngày sinh (yyyy-MM-dd)<input @bind="cBirth" /></label><label>Diện ưu tiên<select @bind="cCategory">@foreach(var item in RegistrationRules.Priorities){<option value="@item">@item</option>}</select></label><label>Số chứng nhận mẫu<input @bind="cNumber" maxlength="50" /></label></div>}}
             </section>
         </div>
-        @if (!dirty){<DocumentArchive Applicant="current" Version="storeVersion" @key="current.Id" />}
-        @if(detail.Form2026 is Exam2026 full){<ExtendedReview Evidence="extended" Form="full" Applicant="current" Priority="@detail.Priority" @key="extended"/>}
-        <section class="panel review-actions"><h2>Hoàn tất đối chiếu</h2><p class="muted">Xem kết quả trước khi ghi. Chỉ đánh giá dữ liệu đã nhập; OCR không xác minh giấy tờ.</p><label>Ghi chú thẩm định (tối đa 500 ký tự, chỉ dữ liệu mẫu)<textarea class="review-note" maxlength="500" rows="3" @bind="reviewNote"></textarea></label><div class="actions"><button class="secondary" @onclick="PreviewCheck">Xem đối chiếu</button><button @onclick="ReviewNext">Ghi kết quả kiểm tra</button></div></section>
+        @if(detail.Form2026 is Exam2026 full)
+        {
+            <div class="review-pair">
+                @if (!dirty)
+                {
+                    <ReviewSource Store="Store" Actor="actor" Applicant="current" Version="storeVersion" Evidence="extended"
+                        Form="full" OnApplied="OnSourceApplied" @key="(current.Id,current.Revision,storeVersion,extended)"/>
+                }
+                <div class="review-inputs">
+                    <ExtendedReview Evidence="extended" Form="full" Applicant="current" Priority="@detail.Priority"
+                        ShowRelationship="@(!practiceLoaded)" @key="extended"/>
+                </div>
+            </div>
+        }
+        @if (!dirty)
+        {
+            <details class="panel review-archive"><summary>Kho chứng từ · quản lý tệp, phiên bản cũ và kết quả OCR đã lưu</summary>
+                <DocumentArchive Store="Store" Applicant="current" Version="storeVersion" @key="current.Id" />
+            </details>
+        }
+        <section class="panel review-actions">
+            <h2>Hoàn tất đối chiếu</h2>
+            <p class="muted">Xem các mục cần sửa trước khi ghi. Kết quả chỉ phản ánh dữ liệu đã nhập.</p>
+            @if(lastCheck is null)
+            {
+                <label>Ghi chú thẩm định (tối đa 500 ký tự, chỉ dữ liệu mẫu)<textarea class="review-note" maxlength="500" rows="3" @bind="reviewNote"></textarea></label>
+            }
+            <div class="actions"><button @onclick="PreviewCheck">Xem đối chiếu</button></div>
+        </section>
     }
-    else {<section class="panel"><p>Hồ sơ mẫu V1.0: @current.Id · @current.Name. Chưa có học bạ chi tiết.</p><button @onclick="ReviewNext">Kiểm tra hồ sơ đầu hàng theo quy tắc mẫu cũ</button></section>}
+    else {<section class="panel"><p>Hồ sơ mẫu V1.0: @current.Id · @current.Name. Chưa có học bạ chi tiết.</p><button @onclick="ReviewNext">Ghi kết quả hồ sơ mẫu V1.0</button></section>}
 }
-else {<section class="panel"><p>Không còn hồ sơ chờ.</p></section>}
+else if (Head is null) {<section class="panel"><p>Không còn hồ sơ chờ.</p></section>}
 @if (lastCheck is DocumentCheck result)
 {
-    <section class="panel"><h2>Kết quả đối chiếu · @checkedId</h2><p class="@(result.Passed ? "integrity" : "check-fail")">@(result.Passed ? "Thông tin khớp" : "Cần bổ sung / chỉnh sửa")</p><div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Trường</th><th>Phiếu khai</th><th>Giấy tờ</th><th>Kết quả</th></tr></thead><tbody>@foreach(var row in result.Items){<tr class="@(row.Matches ? "" : "ocr-difference")"><td>@row.Field</td><td>@row.Declared</td><td>@row.Evidence</td><td class="@(row.Matches ? "integrity" : "check-fail")">@(row.Matches ? "Khớp" : "Không khớp / thiếu")</td></tr>}</tbody></table></div><p class="muted">Kết quả tại thời điểm xem/ghi. Nếu sửa dữ liệu, nhấn Xem đối chiếu lại. Không xác minh nguồn gốc hoặc tính pháp lý giấy tờ.</p></section>
+    int issues=result.Items.Count(x=>!x.Matches);
+    var history=workspace.ReviewHistory(checkedId);
+    int previousIndex=history.Count-(ownsReview?1:2);
+    <section class="panel review-outcome" tabindex="-1" id="review-outcome">
+        <h2>@(ownsReview?"Xem trước":"Đã ghi kết quả") · @checkedId</h2>
+        @if(previewWarning.Length!=0){<p class="check-fail" role="alert">@previewWarning</p>}
+        <p class="@(result.Passed ? "integrity" : "check-fail")" role="status">
+            @(result.Passed ? "Thông tin khớp" : $"Cần xử lý {issues} mục") · @(result.Items.Length-issues)/@result.Items.Length mục khớp
+        </p>
+        @if(previousIndex>=0)
+        {
+            <ReviewDelta ApplicantId="@checkedId" Previous="@(history[previousIndex])" Current="result.Items" />
+        }
+        @if(ownsReview)
+        {
+            <p class="basis-info">Đã chọn căn cứ cho @pins.Count mục. Bấm Xem tệp rồi Chọn làm căn cứ. Khi thay đổi kết quả đối chiếu, hãy chọn lại.</p>
+            <ReviewRequest Result="result" @bind-Note="reviewNote" @key="result" />
+            <label>Ghi chú gửi thí sinh · @reviewNote.Length/500
+                <textarea class="review-note" maxlength="500" rows="3" @bind="reviewNote" @bind:event="oninput"></textarea>
+            </label>
+        }
+        else if(history.Count>0 && !string.IsNullOrWhiteSpace(history[^1].Note))
+        {
+            <p class="saved-note"><strong>Ghi chú đã lưu</strong> · @(history[^1].Note)</p>
+        }
+        <div class="actions">
+            @if(issues>0)
+            {
+                <button class="secondary" aria-pressed="@(issuesOnly?"true":"false")" @onclick="ToggleIssues">
+                    @(issuesOnly ? "Xem tất cả" : "Chỉ xem mục cần xử lý")
+                </button>
+            }
+            @if(ownsReview)
+            {
+                <a href="#review-guide">Quay lại nhập liệu</a>
+                <button @onclick="ReviewNext">Ghi kết quả kiểm tra</button>
+            }
+        </div>
+        <div class="tablewrap" tabindex="0" role="region" aria-label="Kết quả đối chiếu">
+            <table><thead><tr><th>Trường</th><th>Phiếu khai</th><th>Giấy tờ</th><th>Kết quả</th></tr></thead>
+            <tbody>
+                @foreach(var row in result.Items)
+                {
+                    if(issuesOnly && row.Matches)continue;
+                    <tr class="@(row.Matches ? "" : "ocr-difference")">
+                        <td>@row.Caption</td><td>@row.Declared</td><td>@row.Evidence
+                            @if(!dirty && CorrectionGuide.Documents(row).Length>0)
+                            {
+                                <button type="button" class="small secondary evidence-link" data-field-id="@row.FieldId"
+                                    aria-label="@($"Xem tệp · {row.Caption}")" @onclick="()=>OpenReviewFile(row)">Xem tệp</button>
+                                @if(ownsReview && pins.Find(x=>x.FieldId==row.FieldId) is ReviewBasis pin)
+                                {
+                                    <small class="basis-tag">Đã chọn #@pin.FileId @(pin.IsPdf?$"trang {pin.Page}":"")</small>
+                                }
+                            }
+                        </td>
+                        <td class="@(row.Matches ? "integrity" : "check-fail")">@(row.Matches ? "Khớp" : "Không khớp / thiếu")</td>
+                    </tr>
+                }
+            </tbody></table>
+        </div>
+        <p class="muted">Đối chiếu dữ liệu mô phỏng. Cán bộ vẫn cần kiểm tra giấy tờ gốc.</p>
+    </section>
 }
+<section class="panel"><h2>Nhật ký phân công gần đây</h2>
+@if (reviewActivity.Count==0) { <p>Chưa có thao tác phân công.</p> }
+else
+{
+    <div class="tablewrap" tabindex="0" role="region" aria-label="Nhật ký phân công"><table><thead><tr><th>Hồ sơ</th><th>Cán bộ</th><th>Thao tác</th><th>Thời gian</th></tr></thead><tbody>
+    @foreach (var item in reviewActivity) { <tr><td>@item.ApplicantId · v@item.Revision</td><td>@item.Officer</td><td>@item.Action</td><td>@item.Time.ToLocalTime().ToString("dd/MM HH:mm:ss")</td></tr> }
+    </tbody></table></div>
+}
+</section>
 }
 else if(tab == 8)
 {
@@ -84,23 +259,30 @@ else if(tab == 8)
         <section class="panel"><h2>Hồ sơ @selected.Id · @selected.Name</h2><div class="review-stage"><span>Phiếu v@(selected.Revision)</span><strong>@Labels.Status(selected.Status)</strong><span>FIFO: @QueueLabel(selected.Id)</span></div>
             @if(selected.Status==FileStatus.NeedsCorrection){
                 <h3>Yêu cầu bổ sung đang mở</h3>
-                @if(LatestRound(selected.Id) is ReviewRound latest){<p class="check-fail">@latest.IssueCount mục cần xử lý</p><ul class="review-issues">@foreach(var issue in latest.Items){if(!issue.Matches){<li><strong>@issue.Field</strong> — Phiếu: @issue.Declared; Giấy tờ: @issue.Evidence</li>}}</ul>@if(!string.IsNullOrWhiteSpace(latest.Note)){<p class="review-comment">Ghi chú: @latest.Note</p>}}
+                @if(LatestRound(selected.Id) is ReviewRound latest){<p class="check-fail">@latest.IssueCount mục cần xử lý</p><ul class="review-issues">@foreach(var issue in latest.Items){if(!issue.Matches){<li><strong>@issue.Caption</strong> — Phiếu: @issue.Declared; Giấy tờ: @issue.Evidence</li>}}</ul>@if(!string.IsNullOrWhiteSpace(latest.Note)){<p class="review-comment">Ghi chú: @latest.Note</p>}}
                 <p>Đối chiếu lại các mục không khớp ở lần thẩm định gần nhất bên dưới. Chỉnh phiếu cần OTP mới; bổ sung chứng từ không đổi nội dung phiếu.</p>
-                <div class="actions">@if(!AdmissionRoles.IsReservedId(selected.Id)){<button @onclick="@(() => EditTracked(selected))">Chỉnh sửa phiếu</button>}else{<p>Thí sinh tự chỉnh phiếu tại cổng tài khoản của mình.</p>}</div>
+                <div class="actions">@if(!AdmissionRoles.IsReservedId(selected.Id)){<button @onclick="@(() => EditTracked(selected))">Chỉnh sửa phiếu</button>}else{<p>Thí sinh tự chỉnh phiếu tại cổng hồ sơ của mình.</p>}</div>
                 @if(selected.Registration is not null){<label>Nội dung chứng từ bổ sung (mẫu, bắt buộc)<textarea class="review-note" maxlength="500" rows="3" @bind="supplementNote" placeholder="Ví dụ: bổ sung bản học bạ cả năm, không sửa phiếu"></textarea></label><button class="secondary" @onclick="ResubmitTracked">Ghi nhận bổ sung và xếp lại FIFO</button><p class="muted">Chỉ ghi nhận yêu cầu kiểm tra lại; không tự xác nhận giấy tờ. Đính kèm chứng từ bên dưới; khi đến lượt phải đối chiếu lại đầy đủ.</p>}
             }
             else if(selected.Status==FileStatus.Pending){<p>Hồ sơ đang chờ. Không được kiểm tra vượt thứ tự FIFO.</p><button @onclick="Review">Mở hàng đợi kiểm tra</button>}
             else if(selected.Status==FileStatus.Verified){<p>Đã đối chiếu dữ liệu mẫu. @(selected.HasRankingScores ? "Có đủ điểm cho công thức xếp hạng mẫu." : "Chưa đủ điểm cho công thức xếp hạng mẫu.")</p>}
             else {<p>Hồ sơ đã lưu trữ; chỉ xem lịch sử.</p>}
         </section>
-        @if (!dirty){<DocumentArchive Applicant="selected" Version="storeVersion" @key="selected.Id" />}
+        @if (!dirty){<DocumentArchive Store="Store" Applicant="selected" Version="storeVersion" @key="selected.Id" />}
         else {<p>Hãy lưu dữ liệu nghiệp vụ trước khi sử dụng kho chứng từ.</p>}
         <section class="panel"><h2>Lịch sử các lần thẩm định</h2>
             @if(workspace.ReviewHistory(selected.Id).Count==0){<p>Chưa có lần thẩm định nào.</p>}
             @foreach(var round in workspace.ReviewHistory(selected.Id)){
                 <details class="review-round" @key="round.Sequence"><summary>#@round.Sequence · @round.Time.ToString("dd/MM/yyyy HH:mm:ss") · Phiếu v@(round.Revision) · @Labels.Status(round.Outcome) · @round.IssueCount mục cần xử lý</summary>
                     @if(!string.IsNullOrWhiteSpace(round.Note)){<p class="review-comment">Ghi chú: @round.Note</p>}
-                    <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Trường</th><th>Phiếu khai</th><th>Giấy tờ</th><th>Kết quả</th></tr></thead><tbody>@foreach(var item in round.Items){<tr class="@(item.Matches ? "" : "ocr-difference")"><td>@item.Field</td><td>@item.Declared</td><td>@item.Evidence</td><td>@(item.Matches ? "Khớp / đủ" : "Cần xử lý")</td></tr>}</tbody></table></div>
+                    <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Trường</th><th>Phiếu khai</th><th>Giấy tờ</th><th>Kết quả</th></tr></thead><tbody>@foreach(var item in round.Items){<tr class="@(item.Matches ? "" : "ocr-difference")"><td>@item.Caption</td><td>@item.Declared</td><td>@item.Evidence
+                        @if(!dirty && CorrectionGuide.Documents(item).Length>0)
+                        {
+                            <button class="small secondary evidence-link" type="button" data-field-id="@item.FieldId"
+                                aria-label="@($"Xem tệp · {item.Caption}")"
+                                @onclick="()=>fileDialog.Open(ReviewFileRequest.Saved(round,storeVersion,item))">Xem tệp</button>
+                        }
+                    </td><td>@(item.Matches ? "Khớp / đủ" : "Cần xử lý")</td></tr>}</tbody></table></div>
                 </details>
             }
         </section>
@@ -120,7 +302,16 @@ else if(tab == 3)
 }
 else if(tab == 4)
 {
-<section class="panel"><h2>Thống kê hồ sơ theo trạng thái</h2>@foreach(var s in Enum.GetValues<FileStatus>()){<div class="barrow"><span>@Labels.Status(s)</span><progress max="@(Math.Max(1,workspace.All().Count))" value="@Count(s)" aria-label="@Labels.Status(s)"></progress><strong>@Count(s)</strong></div>}</section><section class="panel"><h2>Truy vấn khoảng tổng điểm</h2><p>Chỉ xét hồ sơ đã kiểm tra và đủ điểm mẫu. Merge Sort theo điểm tăng dần, tìm hai biên bằng Binary Search.</p><div class="fields inline"><label>Từ<input type="number" step="0.1" @bind="minScore" /></label><label>Đến<input type="number" step="0.1" @bind="maxScore" /></label></div><p class="result">@(minScore<=maxScore ? workspace.CountRange(minScore,maxScore).ToString()+" hồ sơ" : "Khoảng không hợp lệ")</p></section>
+    @if(!dirty && intake is not null)
+    {
+        <IntakeDashboard Store="Store" Actor="actor" Current="intake" Version="storeVersion" Workspace="workspace" Update="Statistics" />
+    }
+    else
+    {
+        <p class="notice" role="status">Có dữ liệu chưa lưu. Lưu hoặc nạp lại trước khi xuất báo cáo.</p>
+        <section class="panel"><h2>Thống kê hồ sơ theo trạng thái</h2>@foreach(var s in Enum.GetValues<FileStatus>()){<div class="barrow"><span>@Labels.Status(s)</span><progress max="@(Math.Max(1,workspace.All().Count))" value="@Count(s)" aria-label="@Labels.Status(s)"></progress><strong>@Count(s)</strong></div>}</section>
+    }
+    <section class="panel"><h2>Truy vấn khoảng tổng điểm</h2><p>Chỉ xét hồ sơ đã kiểm tra và đủ điểm mẫu. Merge Sort theo điểm tăng dần, tìm hai biên bằng Binary Search.</p><div class="fields inline"><label>Từ<input type="number" step="0.1" @bind="minScore" /></label><label>Đến<input type="number" step="0.1" @bind="maxScore" /></label></div><p class="result">@(minScore<=maxScore ? workspace.CountRange(minScore,maxScore).ToString()+" hồ sơ" : "Khoảng không hợp lệ")</p></section>
 }
 else if(tab == 5)
 {
@@ -135,24 +326,73 @@ else
 <LearningLabView />
 <section class="panel"><h2>Đồ thị chuyển trạng thái hồ sơ</h2><p>BFS tìm đường qua các trạng thái; kết quả chỉ để minh họa, không tự thay đổi hồ sơ.</p><div class="fields inline"><label>Bắt đầu<select @bind="fromStatus">@foreach(var s in Enum.GetValues<FileStatus>()){<option value="@s">@Labels.Status(s)</option>}</select></label><label>Đích<select @bind="toStatus">@foreach(var s in Enum.GetValues<FileStatus>()){<option value="@s">@Labels.Status(s)</option>}</select></label></div><div class="queue">@foreach(var s in Workflow.Path(fromStatus,toStatus)){<span>@Labels.Status(s)</span>}</div>@if(Workflow.Path(fromStatus,toStatus).Count==0){<p>Không có đường chuyển trạng thái.</p>}</section><section class="panel"><h2>Kiến thức áp dụng</h2><div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>CTDL / GT</th><th>Vai trò</th></tr></thead><tbody><tr><td>Linked List</td><td>Lưu hồ sơ theo thứ tự tiếp nhận</td></tr><tr><td>Hash Table</td><td>Tra mã và chống trùng</td></tr><tr><td>Circular Queue</td><td>Hàng đợi kiểm tra</td></tr><tr><td>Trie</td><td>Tìm tiền tố tên</td></tr><tr><td>Merge Sort / Binary Search</td><td>Sắp xếp và truy vấn</td></tr><tr><td>Max-Heap</td><td>Xếp hạng mẫu</td></tr><tr><td>AVL Tree</td><td>Nhật ký theo khóa duy nhất</td></tr><tr><td>Graph / BFS</td><td>Mô hình hóa quy trình</td></tr></tbody></table></div></section>
 }
+<ReviewFileDialog Store="Store" @ref="fileDialog" Picked="PinFile" Removed="UnpinFile" />
 </main><footer>Đề tài CTDL&amp;GT · Bản mô phỏng độc lập · Không sử dụng cho quyết định tuyển sinh thật</footer>
 }
 @code {
+    private SqliteWorkspaceStore Store=default!;
+    private Intake? intake;
+    private StaffReviewWorkflow StaffFlow=default!;
+    private void RefreshIntake()=>intake=Store.CurrentIntake();
+    private ReviewFileDialog fileDialog=default!;
+private string StorageLabel => Store?.Provider == "SqlServer" ? "SQL Server" : "SQLite";
 private AdmissionWorkspace workspace = new();
 private bool loaded,dirty,askReload;
 private long storeVersion;
-private string storageStatus="Đang mở kho SQLite…";
+private string storageStatus="Đang mở kho dữ liệu…";
 private ClaimsPrincipal actor = new(new ClaimsIdentity());
+private string? reviewToken;
+private ReviewHold? reviewHold;
+private ReviewHold[] activeHolds=[];
+private string? nextAvailable;
+private bool ownsReview;
+private List<ReviewActivity> reviewActivity=new();
+private void RefreshReview()
+{
+    try
+    {
+        if(dirty)throw new InvalidOperationException("Còn thay đổi chưa lưu. Nạp lại hoặc lưu trước khi cập nhật phân công.");
+        var view=StaffFlow.Load(actor,reviewToken);
+        if((!view.OwnsHold && view.Saved.Version!=storeVersion) || (ownsReview && !view.OwnsHold)) { ClearEvidence();lastCheck=null; }
+        workspace=view.Saved.Workspace;storeVersion=view.Saved.Version;
+        activeHolds=view.Active;nextAvailable=view.NextId;
+        reviewHold=view.Hold;ownsReview=view.OwnsHold;reviewActivity=view.Activity;
+        if(!ownsReview)reviewToken=null;
+        storageStatus=$"Đã cập nhật dữ liệu {StorageLabel}.";
+    }
+    catch(Exception e) { message=e.Message; }
+}
+private void ClaimReview()
+{
+    try
+    {
+        if(dirty || ownsReview)throw new InvalidOperationException("Hãy lưu dữ liệu hoặc nhả hồ sơ trước khi nhận.");
+        reviewToken=StaffFlow.ClaimNext(actor).Token;
+        ClearEvidence();lastCheck=null;RefreshReview();
+        if(ownsReview)message="Đã nhận hồ sơ trong 5 phút.";
+    }
+    catch(Exception e) { RefreshReview();message=e.Message; }
+}
+private void RenewReview()
+{
+    try { if(reviewToken is null)return;StaffFlow.Renew(actor,reviewToken);RefreshReview();if(ownsReview)message="Đã gia hạn quyền giữ."; }
+    catch(Exception e) { RefreshReview();message=e.Message; }
+}
+private void ReleaseReview()
+{
+    try { if(reviewToken is null)return;StaffFlow.Release(actor,reviewToken);reviewToken=null;ClearEvidence();lastCheck=null;RefreshReview();message="Đã nhả hồ sơ; cán bộ khác có thể nhận."; }
+    catch(Exception e) { RefreshReview();message=e.Message; }
+}
 protected override async Task OnInitializedAsync()
 {
     actor=(await AuthState.GetAuthenticationStateAsync()).User;
-    try {Accounts.RequireStaff(actor);var saved=Store.LoadOrCreate();workspace=saved.Workspace;storeVersion=saved.Version;loaded=true;storageStatus="Đã nạp dữ liệu SQLite.";}
-    catch(Exception e) {storageStatus="Không mở được SQLite: "+e.Message;}
+    try {Accounts.RequireStaff(actor);Store=Intakes.For(actor);StaffFlow=new(Store,Accounts);var saved=Store.LoadOrCreate();RefreshIntake();workspace=saved.Workspace;storeVersion=saved.Version;loaded=true;storageStatus=$"Đã nạp dữ liệu {StorageLabel}.";}
+    catch(Exception e) {storageStatus=$"Không mở được {StorageLabel}: "+e.Message;}
 }
 private void Persist()
 {
     dirty=true;
-    try{Accounts.RequireStaff(actor);storeVersion=Store.Save(workspace,storeVersion);dirty=false;storageStatus="Đã lưu dữ liệu và lịch sử vào SQLite.";}
+    try{Accounts.RequireStaff(actor);storeVersion=Store.Save(workspace,storeVersion);dirty=false;storageStatus=$"Đã lưu dữ liệu và lịch sử vào {StorageLabel}.";}
     catch(Exception e){storageStatus="CHƯA LƯU — "+e.Message;}
 }
 private void RetrySave()=>Persist();
@@ -164,8 +404,15 @@ private decimal score1,score2,score3,minScore=15,maxScore=30; private bool docs=
 private FileStatus fromStatus=FileStatus.NeedsCorrection,toStatus=FileStatus.Verified;
 private string Title => tab switch {0=>"Tổng quan",1=>"Quản lý hồ sơ",2=>"Hàng chờ kiểm tra",3=>"Xếp hạng mô phỏng",4=>"Thống kê",5=>"Nhật ký",7=>"Phiếu đăng ký dự thi",8=>"Bổ sung và tiến độ thẩm định",9=>"Phòng thực nghiệm",_=>"Phòng cấu trúc dữ liệu"};
 private string TabClass(int n)=>tab==n?"active":"";
-private void Go(int n){if(n!=tab && n==2){ClearEvidence();lastCheck=null;}tab=n;message="";archiveId=null;askEmpty=false;}
-private void Overview()=>Go(0);private void Records()=>Go(1);private void Review()=>Go(2);private void Ranking()=>Go(3);private void Statistics()=>Go(4);private void Logs()=>Go(5);private void Lab()=>Go(6);private void Experiments()=>Go(9);
+private void Go(int n){if(n!=tab && n==2 && !ownsReview){ClearEvidence();lastCheck=null;}tab=n;message="";archiveId=null;askEmpty=false;}
+private void Overview()=>Go(0);private void Records()=>Go(1);private void Review(){Go(2);RefreshReview();}private void Ranking()=>Go(3);private void Statistics()
+{
+    Go(4);
+    if(dirty)return;
+    RefreshReview();
+    try{RefreshIntake();}catch(Exception){message="Chưa cập nhật được tên đợt. Kiểm tra kết nối và thử lại.";}
+}
+private void Logs()=>Go(5);private void Lab()=>Go(6);private void Experiments()=>Go(9);
 private List<string> QueuePreview(){var result=new List<string>();var ids=workspace.Pending();for(int i=0;i<ids.Length&&i<5;i++)result.Add(ids[i]);return result;}
 private int Count(FileStatus s){int n=0;foreach(var a in workspace.All())if(a.Status==s)n++;return n;}
 private bool askEmpty;
@@ -179,31 +426,115 @@ private string QueueLabel(string key){var ids=workspace.Pending();for(int i=0;i<
 private ReviewRound? LatestRound(string key){var history=workspace.ReviewHistory(key);return history.Count==0?null:history[^1];}
 private void SelectTracked(string key){trackedId=key;supplementNote="";message="";}
 private void EditTracked(Applicant a){Go(1);BeginEdit(a);}
-private void ResubmitTracked(){if(Tracked is not Applicant a)return;try{Accounts.RequireStaff(actor);workspace.ResubmitEvidence(a.Id,supplementNote);Persist();supplementNote="";trackerFilter="all";message=(dirty?"CHƯA lưu SQLite; trong phiên đã đưa hồ sơ ":"Đã ghi nhận bổ sung và đưa hồ sơ ")+a.Id+" về cuối FIFO. Chưa thẩm định lại.";}catch(Exception e) when(e is ArgumentException or InvalidOperationException or UnauthorizedAccessException){message=e.Message;}}
+private void ResubmitTracked(){if(Tracked is not Applicant a)return;try{Accounts.RequireStaff(actor);workspace.ResubmitEvidence(a.Id,supplementNote);Persist();supplementNote="";trackerFilter="all";message=(dirty?$"CHƯA lưu {StorageLabel}; trong phiên đã đưa hồ sơ ":"Đã ghi nhận bổ sung và đưa hồ sơ ")+a.Id+" về cuối FIFO. Chưa thẩm định lại.";}catch(Exception e) when(e is ArgumentException or InvalidOperationException or UnauthorizedAccessException){message=e.Message;}}
 
 private void AskEmpty()=>askEmpty=true;
 private void CancelEmpty()=>askEmpty=false;
 private void StartEmpty(){try{Accounts.RequireAdmin(actor);var empty=new AdmissionWorkspace();storeVersion=Store.Save(empty,storeVersion,reset:true);workspace=empty;dirty=false;storageStatus="Đã tạo kho demo trống và xóa chứng từ cũ.";}catch(Exception e){storageStatus="Không xóa được kho: "+e.Message;return;}trackedId=null;supplementNote=reviewNote="";askEmpty=false;ResetForm();ResetRegistration();ClearEvidence();lastCheck=null;Go(0);message="Đã bắt đầu phiên trống.";}
 private void ClearMessage()=>message="";
 private void ResetForm(){id="";name="";group="Nhóm A";score1=score2=score3=0;docs=true;editing=false;}
-private void Save(){if(!Accounts.IsActive(actor))return;if(!editing){NewRegistration();return;}try{var a=new Applicant(id,name,group,score1,score2,score3,docs);if(editing)workspace.Edit(a);else workspace.Add(a);Persist();message=(dirty?"Đã cập nhật trong phiên, CHƯA lưu SQLite: ":"Đã lưu hồ sơ ")+AdmissionWorkspace.NormalizeId(id);ResetForm();}catch(ArgumentException e){message=e.Message;}catch(InvalidOperationException e){message=e.Message;}}
-private void BeginEdit(Applicant a){if(AdmissionRoles.IsReservedId(a.Id)){message="Phiếu của tài khoản thí sinh phải do chính thí sinh sửa.";return;}if(a.Registration is not null){EditRegistration(a);return;}editing=true;id=a.Id;name=a.Name;group=a.Group;score1=a.Score1;score2=a.Score2;score3=a.Score3;docs=a.HasDocuments;message="Đang chỉnh sửa "+a.Id;}
+private void Save(){if(!Accounts.IsActive(actor))return;if(!editing){NewRegistration();return;}try{var a=new Applicant(id,name,group,score1,score2,score3,docs);if(editing)workspace.Edit(a);else workspace.Add(a);Persist();message=(dirty?$"Đã cập nhật trong phiên, CHƯA lưu {StorageLabel}: ":"Đã lưu hồ sơ ")+AdmissionWorkspace.NormalizeId(id);ResetForm();}catch(ArgumentException e){message=e.Message;}catch(InvalidOperationException e){message=e.Message;}}
+private void BeginEdit(Applicant a){if(AdmissionRoles.IsReservedId(a.Id)){message="Phiếu do thí sinh nộp phải do chính thí sinh sửa.";return;}if(a.Registration is not null){EditRegistration(a);return;}editing=true;id=a.Id;name=a.Name;group=a.Group;score1=a.Score1;score2=a.Score2;score3=a.Score3;docs=a.HasDocuments;message="Đang chỉnh sửa "+a.Id;}
 private void AskArchive(string key)=>archiveId=key;
 private void CancelArchive()=>archiveId=null;
 private void ConfirmArchive(){if(archiveId is null)return;try{Accounts.RequireStaff(actor);workspace.Archive(archiveId);Persist();message=(dirty?"CHƯA lưu thao tác lưu trữ: ":"Đã lưu trữ ")+archiveId;if(editing&&id==archiveId)ResetForm();}catch(Exception e) when(e is InvalidOperationException or UnauthorizedAccessException){message=e.Message;}archiveId=null;}
-private void ReviewNext(){try{Accounts.RequireStaff(actor);if(dirty)throw new InvalidOperationException("Còn thay đổi chưa lưu. Lưu lại hoặc nạp lại SQLite trước khi thẩm định tiếp.");var a=workspace.ReviewNext(Head?.Registration is not null ? Evidence() : null, reviewNote);Persist();message=(dirty?"CHƯA lưu kết quả vào SQLite: ":"Đã lưu kết quả: ")+a.Id+": "+Labels.Status(a.Status);lastCheck=a.Check;checkedId=a.Id;ClearEvidence();}catch(Exception e) when(e is InvalidOperationException or ArgumentException or UnauthorizedAccessException){message=e.Message;}}
-private Applicant? Head { get { var ids=workspace.Pending();return ids.Length==0 ? null : workspace.Find(ids[0]); } }
+private void ReviewNext()
+{
+    try
+    {
+        if(dirty || !ownsReview || reviewToken is null || Head is not Applicant head)throw new InvalidOperationException("Cần nhận hồ sơ và lưu mọi thay đổi trước khi thẩm định.");
+        var documents=head.Registration is not null?Evidence():null;
+        if(documents is not null)
+        {
+            var now=DocumentVerifier.Compare(head,documents);
+            if(lastCheck is null || checkedId!=head.Id || !lastCheck.Items.SequenceEqual(now.Items))
+            {
+                ShowPreview(head,now);
+                previewWarning="Dữ liệu đã thay đổi. Hãy kiểm tra kết quả mới trước khi ghi.";
+                return;
+            }
+        }
+        var result=StaffFlow.Complete(actor,storeVersion,reviewToken,head.Id,head.Revision,documents,reviewNote,practiceLoaded,pins);
+        workspace=result.Saved.Workspace;storeVersion=result.Saved.Version;reviewToken=null;ownsReview=false;reviewHold=null;
+        ClearEvidence();RefreshReview();
+        lastCheck=result.Applicant.Check;checkedId=result.Applicant.Id;checkedRevision=result.Applicant.Revision;
+        issuesOnly=lastCheck is {Passed:false};revealReview=lastCheck is not null;
+        message="Đã lưu kết quả: "+result.Applicant.Id+": "+Labels.Status(result.Applicant.Status);
+    }
+    catch(Exception e) { RefreshReview();message=e.Message; }
+}
+private Applicant? Head
+{
+    get
+    {
+        if(tab==2 && ownsReview && reviewHold is not null)return workspace.Find(reviewHold.ApplicantId);
+        var ids=workspace.Pending();
+        return ids.Length==0?null:workspace.Find(ids[0]);
+    }
+}
 private bool hasTranscript,hasCertificate;
-private ExtendedEvidence extended=new();
+private ExtendedEvidence extended=new(){ComparePresentCertificatesOnly=true};
 private Exam2026 exam=new();
 private string tId="",tName="",tBirth="",tSchool="",cId="",cName="",cBirth="",cCategory=RegistrationRules.NoPriority,cNumber="",checkedId="";
 private decimal t1,t2,t3;
 private DocumentCheck? lastCheck;
 private ReviewDocuments Evidence(){if(Head?.Registration?.Form2026 is not null){var y=extended.Years[2];return new(hasTranscript?new Transcript(Head.Id,extended.TranscriptName,extended.TranscriptBirth,y.School,y.Marks[0]??0,y.Marks[1]??0,y.Marks[2]??0):null,null,extended.Copy());}return new(hasTranscript ? new Transcript(tId,tName,tBirth,tSchool,t1,t2,t3) : null,hasCertificate ? new PriorityCertificate(cId,cName,cBirth,cCategory,cNumber) : null);}
-private void ClearEvidence(){reviewNote="";extended=new();hasTranscript=hasCertificate=false;tId=tName=tBirth=tSchool=cId=cName=cBirth=cNumber="";cCategory=RegistrationRules.NoPriority;t1=t2=t3=0;}
+private void ClearEvidence(){pins.Clear();lastCheck=null;practiceLoaded=false;practiceError=previewWarning="";reviewNote="";extended=new(){ComparePresentCertificatesOnly=true};hasTranscript=hasCertificate=false;tId=tName=tBirth=tSchool=cId=cName=cBirth=cNumber="";cCategory=RegistrationRules.NoPriority;t1=t2=t3=0;}
 private void FillMatchingEvidence(){if(Head is not Applicant a || a.Registration is not RegistrationDetails d)return;ClearEvidence();hasTranscript=true;tId=a.Id;tName=a.Name;tBirth=d.BirthDate;tSchool=d.School;t1=a.Score1;t2=a.Score2;t3=a.Score3;hasCertificate=d.Priority!=RegistrationRules.NoPriority;cId=a.Id;cName=a.Name;cBirth=d.BirthDate;cCategory=d.Priority;cNumber="GC-MAU-01";if(d.Form2026 is Exam2026 f){extended.TranscriptName=a.Name;extended.TranscriptBirth=d.BirthDate;extended.TranscriptSex=f.Sex;extended.TranscriptBirthplace=f.Birthplace;extended.TranscriptEthnicity=f.Ethnicity;extended.Years=f.Copy().Years;if(f.Years[2].Period==SchoolYear.FirstSemester){extended.Years[2].Term1Marks[0]=8.1m;extended.Years[2].Term1Marks[1]=7.9m;extended.Years[2].Term1Marks[7]=8.6m;extended.Years[2].Term1Academic=extended.Years[2].Term1Conduct="Tốt";}extended.HasFamilyCertificate=extended.HasMeritCertificate=d.Priority==RegistrationRules.FamilyPriority;extended.FamilyMartyr=extended.MeritMartyr="Người được ghi công mẫu";extended.FamilyReference=extended.MeritReference="BANG-MAU-01";extended.Relatives.Add(new(){Name=a.Name,Birth=d.BirthDate,Relationship="Con (mẫu)"});extended.RelationshipReviewed=true;extended.HasIelts=f.LanguageCertificate=="IELTS";extended.IeltsName=a.Name;extended.IeltsBirth=d.BirthDate;extended.IeltsIdentity=f.Identity;extended.IeltsBand=f.IeltsBand;extended.IeltsTrf="TRF-MAU-01";extended.HasOtherCertificate=f.LanguageCertificate=="Khác";extended.OtherCertificateName=f.OtherCertificate;extended.OtherCertificateReviewed=true;}lastCheck=null;}
 private void ShowSavedCheck(Applicant a){Go(8);trackerFilter="all";trackerQuery="";SelectTracked(a.Id);}
-private void PreviewCheck(){if(Head is Applicant a && a.Registration is not null){lastCheck=DocumentVerifier.Compare(a,Evidence());checkedId=a.Id;message="Kết quả xem trước; chưa thay đổi trạng thái.";}}
+private bool practiceLoaded,issuesOnly,revealReview;
+private int checkedRevision;
+private readonly List<ReviewBasis> pins=new();
+private void UnpinFile(string key)=>pins.RemoveAll(x=>x.FieldId==key);
+private void PinFile(ReviewBasis pin)
+{
+    if(!ownsReview || lastCheck is null || !lastCheck.Items.Any(x=>x.FieldId==pin.FieldId))return;
+    UnpinFile(pin.FieldId);pins.Add(pin);
+}
+private async Task OpenReviewFile(CheckItem item)
+{
+    if(dirty || lastCheck is null || !lastCheck.Items.Contains(item))return;
+    if(ownsReview && Head is Applicant held && held.Id==checkedId && held.Revision==checkedRevision)
+        await fileDialog.Open(new(checkedId,checkedRevision,storeVersion,null,item),pins.Find(x=>x.FieldId==item.FieldId));
+    else if(!ownsReview && LatestRound(checkedId) is ReviewRound round && round.Revision==checkedRevision && round.Items.Contains(item))
+        await fileDialog.Open(ReviewFileRequest.Saved(round,storeVersion,item));
+}
+private string practiceError="",previewWarning="";
+private void LoadPractice()
+{
+    if(!ownsReview || reviewToken is null || dirty || Head is not Applicant a)return;
+    try
+    {
+        var transcription=StaffFlow.PracticeEvidence(actor,storeVersion,reviewToken,a.Id,a.Revision);
+        pins.Clear();extended=transcription;
+        practiceLoaded=hasTranscript=true;
+        lastCheck=null;practiceError=previewWarning="";
+    }
+    catch(Exception e) when(e is InvalidOperationException or UnauthorizedAccessException)
+    {
+        practiceError=e.Message;
+    }
+}
+private void OnSourceApplied(){pins.Clear();lastCheck=null;previewWarning="";}
+private void ToggleIssues()=>issuesOnly=!issuesOnly;
+private void ShowPreview(Applicant a,DocumentCheck check)
+{
+    if(lastCheck is null || !lastCheck.Items.SequenceEqual(check.Items))pins.Clear();
+    lastCheck=check;checkedId=a.Id;checkedRevision=a.Revision;issuesOnly=!check.Passed;
+    revealReview=true;previewWarning="";message="Đang xem trước, chưa ghi kết quả.";
+}
+private void PreviewCheck()
+{
+    if(ownsReview && Head is Applicant a && a.Registration is not null)
+        ShowPreview(a,DocumentVerifier.Compare(a,Evidence()));
+}
+protected override async Task OnAfterRenderAsync(bool firstRender)
+{
+    if(!revealReview)return;
+    revealReview=false;
+    try{await JS.InvokeVoidAsync("scrollReviewResult");}
+    catch(JSDisconnectedException){}
+}
 private DemoPhoneVerification verification=new();
 private string? otpDraft;
 private Applicant RegistrationDraft(){exam.Validate();var y=exam.Years[2];return new Applicant(rId,rName,rGroup,y.Marks[0]??0,y.Marks[1]??0,y.Marks[2]??0,false,Registration:new RegistrationDetails(rBirth,y.School,rPhone,rPriority,exam.Copy()));}
@@ -219,7 +550,7 @@ private void FillIncompleteRegistration(){if(registrationEditing)return;FillRegi
 private void EditRegistration(Applicant a){ResetForm();ResetRegistration();var d=a.Registration!;registrationEditing=true;rId=a.Id;rName=a.Name;rBirth=d.BirthDate;rSchool=d.School;rGroup=a.Group;rPriority=d.Priority;rPhone=d.Phone;r1=a.Score1;r2=a.Score2;r3=a.Score3;exam=d.Form2026?.Copy()??new Exam2026();if(d.Form2026 is null){exam.Years[2].School=d.School;exam.Years[2].Marks[0]=a.Score1;exam.Years[2].Marks[1]=a.Score2;exam.Years[2].Marks[2]=a.Score3;}Go(7);}
 private void RequestOtp(){try{Accounts.RequireStaff(actor);var draft=RegistrationDraft();RegistrationRules.Validate(draft.Registration!);if(string.IsNullOrWhiteSpace(draft.Name)||string.IsNullOrWhiteSpace(draft.Id)||AdmissionRoles.IsReservedId(draft.Id))throw new ArgumentException("Nhập mã và họ tên mẫu hợp lệ trước khi lấy OTP.");demoSms=verification.Issue(password,rId,rPhone);otpDraft=DraftKey(draft);otpInput="";message="Mật khẩu đúng; đã tạo mã SMS mô phỏng.";}catch(Exception e) when(e is ArgumentException or InvalidOperationException or UnauthorizedAccessException){message=e.Message;}finally{password="";}}
 private void ConfirmOtp(){bool ok=verification.Confirm(otpInput,rId,rPhone);message=ok?"OTP hợp lệ. Có thể nộp phiếu.":"OTP không hợp lệ, hết hạn hoặc quá số lần thử.";otpInput="";if(ok)demoSms="";}
-private void SubmitRegistration(){try{Accounts.RequireStaff(actor);if(AdmissionRoles.IsReservedId(rId))throw new InvalidOperationException("Mã dành riêng cho tài khoản thí sinh; đăng ký tại cổng thí sinh.");var a=RegistrationDraft();if(otpDraft!=DraftKey(a))throw new InvalidOperationException("Phiếu đã thay đổi sau khi yêu cầu OTP. Xác thực lại nội dung mới.");workspace.SubmitRegistration(a,verification,registrationEditing);Persist();ResetRegistration();Go(1);message=dirty?"Phiếu đã vào FIFO trong phiên nhưng CHƯA lưu SQLite.":"Đã nộp phiếu và đưa vào hàng chờ FIFO.";}catch(Exception e) when(e is ArgumentException or InvalidOperationException or UnauthorizedAccessException){message=e.Message;}}
+private void SubmitRegistration(){try{Accounts.RequireStaff(actor);if(AdmissionRoles.IsReservedId(rId))throw new InvalidOperationException("Mã dành riêng cho hồ sơ thí sinh; đăng ký tại cổng thí sinh.");var a=RegistrationDraft();if(otpDraft!=DraftKey(a))throw new InvalidOperationException("Phiếu đã thay đổi sau khi yêu cầu OTP. Xác thực lại nội dung mới.");workspace.SubmitRegistration(a,verification,registrationEditing);Persist();ResetRegistration();Go(1);message=dirty?$"Phiếu đã vào FIFO trong phiên nhưng CHƯA lưu {StorageLabel}.":"Đã nộp phiếu và đưa vào hàng chờ FIFO.";}catch(Exception e) when(e is ArgumentException or InvalidOperationException or UnauthorizedAccessException){message=e.Message;}}
 
 private Applicant[] Visible(){List<Applicant> rows;if(searchMode=="trie")rows=workspace.SearchPrefix(query);else if(searchMode=="hash"||searchMode=="binary"){rows=new();var a=searchMode=="hash"?workspace.Find(query):workspace.FindBinary(query);if(a is not null)rows.Add(a);}else rows=workspace.All();return ApplicantAlgorithms.MergeSort(rows,sortMode=="score"?ApplicantAlgorithms.CompareScore:ApplicantAlgorithms.CompareId);}
 private async Task Export(){try{Accounts.RequireAdmin(actor);await JS.InvokeVoidAsync("exportAdmission",workspace.ExportJson());message="Đã xuất bản chụp dữ liệu mô phỏng.";}catch(Exception e) when(e is JSException or UnauthorizedAccessException){message="Không xuất được dữ liệu: "+e.Message;}}
