@@ -20,6 +20,10 @@
             @(busy?"Đang đọc ảnh…":"Đọc điểm từ ảnh")
         </button>
     </div>
+    @if(quality.Length>0)
+    {
+        <ul class="photo-check">@foreach(var tip in quality){<li>@tip</li>}</ul>
+    }
     @if(!FullYear)
     {
         <p>Chưa có kết quả cả năm lớp @(grade+10). Không dùng điểm học kỳ thay thế.</p>
@@ -84,12 +88,21 @@
         options.Clear();last.Clear();shown=null;ready=false;status="";canvasKey++;
         zoomStatus="Chọn Xem ô để kiểm tra vùng điểm trên ảnh.";
     }
-    private void Choose(InputFileChangeEventArgs e)
+    private string[] quality=[];
+    private async Task Choose(InputFileChangeEventArgs e)
     {
-        Reset();file=e.File;
+        Reset();quality=[];file=e.File;
         if(file.Size is <1 or >LocalOcrService.MaxBytes || Path.GetExtension(file.Name).ToLowerInvariant() is not (".jpg" or ".jpeg" or ".png" or ".webp"))
         {file=null;status="Chọn ảnh JPG, PNG hoặc WebP từ 1 byte đến 10 MB.";return;}
         status="Đã chọn "+file.Name+". Kiểm tra lại lớp trước khi đọc.";
+        var selected=file;
+        try
+        {
+            var data=await JS.InvokeAsync<PhotoMetrics?>("tsPhotoQuality",root);
+            if(!disposed && selected==file && data is not null)quality=DocumentPreflight.Quality(data);
+        }
+        catch(JSException){ /* Local measurements are optional. */ }
+        catch(OperationCanceledException){}
     }
     private async Task Read()
     {

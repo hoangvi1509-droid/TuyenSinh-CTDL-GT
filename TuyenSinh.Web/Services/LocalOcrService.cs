@@ -16,7 +16,61 @@ public sealed class LocalOcrService(IConfiguration config)
     }
     public Task<LocalOcrResult> ReadStoredAsync(DocumentContent document,int page,CancellationToken cancellationToken)
         => ReadSourceAsync(document.Info.Name,document.Data.LongLength,_=>new MemoryStream(document.Data,writable:false),page,cancellationToken);
-    private async Task<LocalOcrResult> ReadSourceAsync(string name,long size,Func<CancellationToken,Stream> open,int page,CancellationToken cancellationToken)
+    public Task<ScanPreview> PreviewAsync(IBrowserFile file,CancellationToken cancellationToken)
+        =>WithSourceAsync<ScanPreview>(file.Name,file.Size,ct=>file.OpenReadStream(MaxBytes,ct),1,cancellationToken,
+            async (input,dir,ext,ct)=>
+            {
+                int? pages=1;
+                if(ext==".pdf")
+                {
+                    pages=null;
+                    try
+                    {
+                        string meta=await Run(config["Ocr:PdfInfo"]??"pdfinfo",[input],ct);
+                        foreach(string line in meta.Split('\n'))
+                            if(line.StartsWith("Pages:",StringComparison.OrdinalIgnoreCase) &&
+                               int.TryParse(line[6..].Trim(),out var count) && count>0)pages=count;
+                    }
+                    catch(Exception error) when(error is System.ComponentModel.Win32Exception or InvalidOperationException)
+                    { /* A missing pdfinfo should not disable the first-page preview. */ }
+                }
+                var results=new List<string>();
+                for(int i=1;i<=Math.Min(pages??1,4);i++)
+                {
+                    string pageFile=input;
+                    if(ext==".pdf")
+                    {
+                        string n=i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        string target=Path.Combine(dir,"preview"+n);
+                        await Run(config["Ocr:PdfToPpm"]??"pdftoppm",["-f",n,"-l",n,"-scale-to","1650","-singlefile","-png",input,target],ct);
+                        pageFile=target+".png";
+                    }
+                    string text=await Run(config["Ocr:Tesseract"]??"tesseract",[pageFile,"stdout","-l","vie+eng","--psm","6"],ct);
+                    results.Add(text.Length<=40000?text:text[..40000]);
+                }
+                return new(pages,results.ToArray());
+            });
+
+    private Task<LocalOcrResult> ReadSourceAsync(string name,long size,Func<CancellationToken,Stream> open,int page,CancellationToken cancellationToken)
+        =>WithSourceAsync<LocalOcrResult>(name,size,open,page,cancellationToken,async (input,dir,ext,ct)=>
+        {
+            if (ext == ".pdf")
+            {
+                string prefix = Path.Combine(dir, "page");
+                await Run(config["Ocr:PdfToPpm"] ?? "pdftoppm", ["-f",page.ToString(),"-l",page.ToString(),"-r","200","-scale-to","2400","-png","-singlefile",input,prefix],ct);
+                input = prefix+".png";
+                if (!File.Exists(input)) throw new InvalidOperationException("Không đọc được trang PDF đã chọn.");
+            }
+            string outputBase=Path.Combine(dir,"ocr");
+            await Run(config["Ocr:Tesseract"] ?? "tesseract",[input,outputBase,"-l","vie+eng","--psm","6","-c","preserve_interword_spaces=1","txt","tsv"],ct);
+            string output=await File.ReadAllTextAsync(outputBase+".txt",ct);
+            string tsv=File.Exists(outputBase+".tsv") && new FileInfo(outputBase+".tsv").Length<=2_000_000 ? await File.ReadAllTextAsync(outputBase+".tsv",ct) : "";
+            if (string.IsNullOrWhiteSpace(output)) throw new InvalidOperationException("Không nhận dạng được chữ. Hãy dùng ảnh rõ và đúng chiều hoặc nhập thủ công.");
+            return new(output.Length > 40000 ? output[..40000] : output,tsv);
+        });
+
+    private async Task<T> WithSourceAsync<T>(string name,long size,Func<CancellationToken,Stream> open,int page,CancellationToken cancellationToken,
+        Func<string,string,string,CancellationToken,Task<T>> process)
     {
         if (size <= 0 || size > MaxBytes) throw new InvalidOperationException("Tệp phải có kích thước từ 1 byte đến 10 MB.");
         if (page is < 1 or > 30) throw new InvalidOperationException("Chỉ hỗ trợ chọn trang PDF từ 1 đến 30.");
@@ -34,19 +88,7 @@ public sealed class LocalOcrService(IConfiguration config)
             await using (var source = open(ct))
             await using (var dest = File.Create(input)) await source.CopyToAsync(dest, ct);
             if (!ValidHeader(input, ext)) throw new InvalidOperationException("Nội dung tệp không đúng định dạng đã chọn.");
-            if (ext == ".pdf")
-            {
-                string prefix = Path.Combine(dir, "page");
-                await Run(config["Ocr:PdfToPpm"] ?? "pdftoppm", ["-f",page.ToString(),"-l",page.ToString(),"-r","200","-scale-to","2400","-png","-singlefile",input,prefix],ct);
-                input = prefix+".png";
-                if (!File.Exists(input)) throw new InvalidOperationException("Không đọc được trang PDF đã chọn.");
-            }
-            string outputBase=Path.Combine(dir,"ocr");
-            await Run(config["Ocr:Tesseract"] ?? "tesseract",[input,outputBase,"-l","vie+eng","--psm","6","-c","preserve_interword_spaces=1","txt","tsv"],ct);
-            string output=await File.ReadAllTextAsync(outputBase+".txt",ct);
-            string tsv=File.Exists(outputBase+".tsv") && new FileInfo(outputBase+".tsv").Length<=2_000_000 ? await File.ReadAllTextAsync(outputBase+".tsv",ct) : "";
-            if (string.IsNullOrWhiteSpace(output)) throw new InvalidOperationException("Không nhận dạng được chữ. Hãy dùng ảnh rõ và đúng chiều hoặc nhập thủ công.");
-            return new(output.Length > 40000 ? output[..40000] : output,tsv);
+            return await process(input,dir,ext,ct);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { throw new InvalidOperationException("OCR quá thời gian 60 giây. Hãy thử trang nhỏ hơn."); }
         catch (System.ComponentModel.Win32Exception) { throw new InvalidOperationException("Chưa cài Tesseract/Poppler hoặc chưa cấu hình đường dẫn. Xem Docs/OCR_V1_4.md."); }

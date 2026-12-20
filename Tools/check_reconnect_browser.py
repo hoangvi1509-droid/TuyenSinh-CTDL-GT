@@ -219,6 +219,23 @@ with sync_playwright() as p:
         expect(candidate.locator(".portal-track [aria-current=step]")).to_have_text("Thẩm định")
         candidate.wait_for_timeout(1400)
         archive=candidate.locator(".document-archive")
+        # Produce a blurred synthetic document in memory. No real images or remote service.
+        blurry=candidate.evaluate("""()=>{
+            const c=document.createElement('canvas');c.width=940;c.height=720;
+            const g=c.getContext('2d');
+            g.fillStyle='#fff';g.fillRect(0,0,940,720);g.filter='blur(9px)';g.fillStyle='#222';
+            for(let y=55;y<690;y+=53)g.fillRect(60,y,810,20);
+            return c.toDataURL('image/png').split(',')[1];
+        }""")
+        picker=archive.locator('input[type=file]')
+        check=archive.locator(".document-check")
+        picker.set_input_files({"name":"blur.png","mimeType":"image/png","buffer":base64.b64decode(blurry)})
+        expect(check).to_contain_text("Ảnh có thể bị mờ",timeout=12000)
+        assert check.evaluate("el=>el.scrollWidth<=el.clientWidth+2")
+        archive.get_by_role("button",name="Bỏ tệp đã chọn").click()
+        expect(check).to_have_count(0)
+        expect(archive.locator("tbody tr")).to_have_count(0)
+        print("V6.8: browser blur warning, discard file without persisting: PASS")
         png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==")
         archive.locator("input[type=file]").set_input_files({"name":"hocba-mau.png","mimeType":"image/png","buffer":png})
         archive.get_by_role("button",name=f"Lưu chứng từ vào {provider}",exact=True).click()
@@ -228,10 +245,29 @@ with sync_playwright() as p:
         if provider=="SQL Server":
             candidate.wait_for_timeout(1300)
             doc=browser.new_page()
+            doc.set_content("<style>body{font:30px Arial;line-height:1.7}</style><div style='page-break-after:always'>IELTS Test Report Form<br>Overall Band Score 6.5<br>Page 1/3</div><div>IELTS Test Report Form<br>Page 3/3</div>")
+            pdf=doc.pdf()
+            doc.close()
+            archive.locator("input[type=file]").set_input_files({"name":"preview-only.pdf","mimeType":"application/pdf","buffer":pdf})
+            expect(check.locator(".page-count")).to_contain_text("PDF · 2 trang",timeout=35000)
+            expect(check).to_contain_text("Có thể thiếu trang")
+            expect(check.locator(".type-mismatch")).to_contain_text("IELTS")
+            category=archive.locator("select").first
+            expect(category).to_have_value("Bìa học bạ")
+            check.get_by_role("button",name="Đổi sang IELTS").click()
+            expect(category).to_have_value("IELTS")
+            expect(check.locator(".type-match")).to_be_visible()
+            expect(archive.locator("tbody tr")).to_have_count(1)
+            print("V6.8: real two-page PDF with 1/3 and 3/3, local OCR, manual type confirmation, no auto-save: PASS")
+            archive.get_by_role("button",name="Bỏ tệp đã chọn").click()
+            expect(check).to_have_count(0)
+            category.select_option(label="Bìa học bạ")
+            doc=browser.new_page()
             doc.set_content("<div style='page-break-after:always'>Synthetic file 1</div><div>Synthetic file 2</div>")
             pdf=doc.pdf()
             doc.close()
-            archive.locator("input[type=file]").set_input_files({"name":"two-pages.pdf","mimeType":"application/pdf","buffer":pdf})
+            picker.set_input_files({"name":"two-pages.pdf","mimeType":"application/pdf","buffer":pdf})
+            expect(check.locator(".page-count")).to_contain_text("PDF · 2 trang",timeout=35000)
             archive.get_by_role("button",name=f"Lưu chứng từ vào {provider}",exact=True).click()
             expect(archive.get_by_text("two-pages.pdf",exact=True)).to_be_visible(timeout=15000)
         print("Browser: candidate submission, OTP, persistent FIFO state and document upload/reload: PASS")

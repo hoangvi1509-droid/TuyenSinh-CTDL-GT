@@ -5,7 +5,7 @@
 @inject IJSRuntime JS
 @inject AuthenticationStateProvider AuthState
 @inject DemoAccounts Accounts
-<section class="panel document-archive">
+<section class="panel document-archive" @ref="archiveRoot">
     <h2>Kho chứng từ @StorageLabel · @Applicant.Id</h2>
     <p>Chỉ tải ảnh/PDF giả lập hoặc đã ẩn danh. Tệp lưu theo mã và phiên bản phiếu; không tự xác nhận giấy tờ. Tải lại bản gốc khi cần. Chỉ cán bộ và quản trị viên có quyền chạy OCR tại kho chứng từ.</p>
     @if(CandidateMode && listAvailable && Applicant.Status==FileStatus.Pending && PracticeProfiles.Identify(Applicant) is PracticeCase sample)
@@ -25,8 +25,41 @@
     }
     @if(Applicant.Status is FileStatus.Pending or FileStatus.NeedsCorrection)
     {
-        <div class="fields form-columns"><label>Loại chứng từ<select @bind="kind" disabled="@(busy || chosen is not null)">@foreach(var item in SqliteWorkspaceStore.Kinds){<option value="@item">@item</option>}</select></label><label>Ảnh/PDF (tối đa 10 MB)<InputFile @key="fileKey" OnChange="Choose" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled="@busy" /></label></div>
-        <button @onclick="Upload" disabled="@(busy || chosen is null)">Lưu chứng từ vào @StorageLabel</button>
+        <p class="muted">Khi chọn tệp, máy chủ cục bộ sẽ đọc tạm để kiểm tra loại giấy tờ và số trang. Chỉ bấm Lưu chứng từ mới ghi vào hồ sơ.</p>
+        <div class="fields form-columns"><label>Loại chứng từ<select @bind="kind" disabled="@busy">@foreach(var item in SqliteWorkspaceStore.Kinds){<option value="@item">@item</option>}</select></label><label>Ảnh/PDF (tối đa 10 MB)<InputFile @key="fileKey" OnChange="Choose" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled="@busy" /></label></div>
+        @if(chosen is not null)
+        {
+            <div class="document-check" aria-live="polite">
+                <h3>Kiểm tra trước khi lưu</h3>
+                @if(measurements is { } m){<small>@m.Width × @m.Height px</small>}
+                @if(pageInfo.Length>0){<small class="page-count">@pageInfo</small>}
+                @if(notes.Count>0)
+                {
+                    <ul>@foreach(var message in notes){<li>@message</li>}</ul>
+                }
+                @if(scanning)
+                {
+                    <p>Đang kiểm tra tệp…</p>
+                    <button type="button" class="small secondary" @onclick="SkipScan">Dừng kiểm tra</button>
+                }
+                else if(report is { } result)
+                {
+                    @if(result.Kind is string advice && advice!=kind)
+                    {
+                        <strong class="type-mismatch">Có thể chọn nhầm loại. Bạn chọn @kind, nội dung giống @advice.</strong>
+                        <p>@result.Reason</p>
+                        <button type="button" class="small secondary accept-kind" disabled="@busy" @onclick="()=>kind=advice">Đổi sang @advice</button>
+                    }
+                    else
+                    {
+                        @if(result.Kind is not null){<strong class="type-match">Nội dung phù hợp với loại @kind.</strong>}
+                        <p>@result.Reason</p>
+                    }
+                }
+                <small>Chỉ là gợi ý. Bạn có thể đổi loại ở ô phía trên, chọn lại tệp hoặc giữ nguyên và lưu sau khi kiểm tra.</small>
+            </div>
+        }
+        <button @onclick="Upload" disabled="@(busy || chosen is null || scanning || invalidFile)">Lưu chứng từ vào @StorageLabel</button>
         @if(chosen is not null){<button class="secondary" disabled="@busy" @onclick="ClearChoice">Bỏ tệp đã chọn</button>}
     }
     <button class="secondary" @onclick="Refresh" disabled="@busy">Làm mới danh sách</button>
@@ -103,7 +136,7 @@
         catch(JSDisconnectedException){}
         catch(JSException){}
     }
-    private void ClearChoice(){chosen=null;fileKey++;status="Đã bỏ tệp chưa lưu.";}
+    private void ClearChoice(){CancelScan();chosen=null;fileKey++;status="Đã bỏ tệp chưa lưu.";}
     private void AttachPractice()
     {
         if(!CandidateMode || busy || chosen is not null)return;
@@ -124,13 +157,88 @@
     {
         actor=(await AuthState.GetAuthenticationStateAsync()).User;
         if(loadedId==Applicant.Id && loadedVersion==Version)return;
-        loadedId=Applicant.Id;loadedVersion=Version;fileKey++;chosen=null;selected=null;saved=null;Refresh();
+        CancelScan();loadedId=Applicant.Id;loadedVersion=Version;fileKey++;chosen=null;selected=null;saved=null;Refresh();
     }
     private void Refresh(){listAvailable=false;try{Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,Applicant.Id);rows=Store.Documents(Version,Applicant.Id);listAvailable=true;status=$"{rows.Count} chứng từ đã lưu.";}catch(Exception e){rows.Clear();status=e.Message;}}
-    private void Choose(InputFileChangeEventArgs e){chosen=e.FileCount==1?e.File:null;status=chosen is null?"Chưa chọn tệp.":$"{kind} · {chosen.Name} chưa lưu. Bấm Lưu chứng từ để hoàn tất.";}
+    private ElementReference archiveRoot;
+    private CancellationTokenSource? activeScan;
+    private bool scanning,invalidFile;
+    private string pageInfo="";
+    private readonly List<string> notes=new();
+    private PhotoMetrics? measurements;
+    private PreflightResult? report;
+    private void CancelScan()
+    {
+        var previous=activeScan;
+        activeScan=null;scanning=false;
+        previous?.Cancel();
+    }
+    private void SkipScan()
+    {
+        CancelScan();
+        notes.Add("Đã dừng kiểm tra. Hãy tự xem lại loại và số trang trước khi lưu.");
+    }
+    private async Task Choose(InputFileChangeEventArgs e)
+    {
+        if(busy)return;
+        CancelScan();
+        measurements=null;report=null;pageInfo="";notes.Clear();invalidFile=false;
+        chosen=e.FileCount==1?e.File:null;
+        if(chosen is not IBrowserFile file){status="Chưa chọn tệp.";return;}
+        string ext=Path.GetExtension(file.Name).ToLowerInvariant();
+        if(file.Size is <=0 or >SqliteWorkspaceStore.MaxDocumentBytes || ext is not (".jpg" or ".jpeg" or ".png" or ".webp" or ".pdf"))
+        {
+            invalidFile=true;status="Chọn ảnh JPG, PNG, WebP hoặc PDF tối đa 10 MB.";
+            notes.Add(status);return;
+        }
+        status=file.Name+" chưa lưu. Kiểm tra loại chứng từ trước khi lưu.";
+        using var check=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        activeScan=check;scanning=true;
+        bool Current()=>!check.IsCancellationRequested && activeScan==check && chosen==file;
+        try
+        {
+            Accounts.RequireIntake(actor,Store.IntakeId);
+            Accounts.RequireDocument(actor,Applicant.Id);
+            if(ext!=".pdf")
+            {
+                PhotoMetrics? data=null;
+                try{data=await JS.InvokeAsync<PhotoMetrics?>("tsPhotoQuality",check.Token,archiveRoot);}
+                catch(JSException){}
+                if(!Current())return;
+                measurements=data;
+                if(data is null)notes.Add("Chưa xem được ảnh. Kiểm tra lại ảnh gốc.");
+                else
+                {
+                    notes.AddRange(DocumentPreflight.Quality(data));
+                    if(Math.Min(data.Width,data.Height)<160)
+                    {
+                        notes.Add("Ảnh quá nhỏ để đọc tự động. Hãy kiểm tra thủ công.");return;
+                    }
+                }
+                StateHasChanged();
+            }
+            var scan=await Ocr.PreviewAsync(file,check.Token);
+            if(!Current())return;
+            Accounts.RequireIntake(actor,Store.IntakeId);
+            Accounts.RequireDocument(actor,Applicant.Id);
+            if(ext==".pdf")pageInfo=scan.PageCount is int count?$"PDF · {count} trang · đã đọc {scan.Pages.Length} trang":"Chưa đếm được trang PDF. Chỉ đọc trang đầu.";
+            report=DocumentPreflight.Inspect(scan);
+            notes.AddRange(report.Notes);
+        }
+        catch(OperationCanceledException) when(!Current()){}
+        catch(InvalidOperationException)
+        {
+            if(Current())notes.Add("Chưa đọc được nội dung. Kiểm tra định dạng, Tesseract và Poppler hoặc tự đối chiếu tệp.");
+        }
+        catch(Exception)
+        {
+            if(Current())notes.Add("Chưa kiểm tra được tệp. Xem lại bản gốc và phiên đăng nhập.");
+        }
+        finally{if(activeScan==check){scanning=false;activeScan=null;}}
+    }
     private async Task Upload()
     {
-        if(chosen is null||busy)return;
+        if(chosen is null||busy||scanning||invalidFile)return;
         var f=chosen;string id=Applicant.Id;int revision=Applicant.Revision;long version=Version;string category=kind;
         busy=true;
         try{if(f.Size<=0||f.Size>SqliteWorkspaceStore.MaxDocumentBytes)throw new ArgumentException("Tệp tối đa 10 MB.");using var ms=new MemoryStream();await using var stream=f.OpenReadStream(SqliteWorkspaceStore.MaxDocumentBytes,lifetime.Token);await stream.CopyToAsync(ms,lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,id);Store.AddDocument(version,id,revision,category,f.Name,ms.ToArray());chosen=null;fileKey++;Refresh();if(listAvailable)status="Đã lưu chứng từ. Chưa thẩm định.";}
@@ -152,5 +260,5 @@
         catch(Exception e){status=e is OperationCanceledException?"Đã hủy OCR.":e.Message;}
         finally{busy=false;}
     }
-    public void Dispose(){lifetime.Cancel();lifetime.Dispose();}
+    public void Dispose(){CancelScan();lifetime.Cancel();lifetime.Dispose();}
 }
