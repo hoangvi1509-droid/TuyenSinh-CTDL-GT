@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V6.9 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V7.0 (mô phỏng)
+
+[Đối chiếu tự động và đánh dấu vị trí trên ảnh](Docs/V7_0.md)
 
 [Nộp nhiều chứng từ và kiểm tra trùng](Docs/V6_9.md)
 
@@ -42,7 +44,7 @@ Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT,
 [Hướng dẫn nghiệm thu và bàn giao Final](Docs/V5_1_FINAL_HANDOVER.md) · [Kết quả RC7](Docs/V5_1_RC7_ACCEPTANCE.md) · [Chạy Web SQL Server](Docs/V5_1_RC5_WEB_SQL_SERVER.md). Hai provider SQLite / SQL Server, mặc định SQLite; kiểm thử cả hai trên CI. Không tự chuyển kho thật. Các mục phiên bản bên dưới là lịch sử phát triển.
 
 ## Chạy
-Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (tối thiểu 227 phép kiểm thử, xem kết quả CI của PR hiện hành).
+Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (tối thiểu 230 phép kiểm thử, xem kết quả CI của PR hiện hành).
 
 ## V5.1 RC2 — SQLite fixture import và repository đọc
 Đọc SQLite fixture riêng qua Mode=ReadOnly, nhập quan hệ và staging archive, đối chiếu BLOB SHA-256, OCR, nháp, lịch sử, test rollback nguyên tử và repository theo scope. Web vẫn SQLite. [Hướng dẫn RC2](Docs/V5_1_RC2_SQLITE_IMPORT.md).

@@ -94,6 +94,28 @@ public sealed class LocalOcrService(IConfiguration config)
         catch (System.ComponentModel.Win32Exception) { throw new InvalidOperationException("Chưa cài Tesseract/Poppler hoặc chưa cấu hình đường dẫn. Xem Docs/OCR_V1_4.md."); }
         finally { try { if (Directory.Exists(dir)) Directory.Delete(dir,true); } catch (IOException) { } catch (UnauthorizedAccessException) { } finally { gate.Release(); } }
     }
+    public Task<int?> StoredPageCount(DocumentContent file,CancellationToken ct)
+    {
+        if(file.Info.Mime!="application/pdf")return Task.FromResult<int?>(1);
+        return WithSourceAsync<int?>(file.Info.Name,file.Data.LongLength,_=>new MemoryStream(file.Data,false),1,ct,async(input,dir,ext,token)=>
+        {
+            var data=await Run(config["Ocr:PdfInfo"]??"pdfinfo",[input],token);
+            foreach(string line in data.Split('\n'))
+                if(line.StartsWith("Pages:",StringComparison.OrdinalIgnoreCase) && int.TryParse(line[6..].Trim(),out int pages) && pages>0)return pages;
+            return null;
+        });
+    }
+    public Task<byte[]> PageImage(DocumentContent file,int page,CancellationToken ct)
+    {
+        if(file.Info.Mime!="application/pdf" && page==1)return Task.FromResult(file.Data);
+        return WithSourceAsync<byte[]>(file.Info.Name,file.Data.LongLength,_=>new MemoryStream(file.Data,false),page,ct,async(input,dir,ext,token)=>
+        {
+            string n=page.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string target=Path.Combine(dir,"highlight");
+            await Run(config["Ocr:PdfToPpm"]??"pdftoppm",["-f",n,"-l",n,"-r","200","-scale-to","2400","-png","-singlefile",input,target],token);
+            return await File.ReadAllBytesAsync(target+".png",token);
+        });
+    }
     public async Task CheckPdfPageAsync(DocumentContent document,int page)
     {
         if(document.Info.Mime!="application/pdf" || page is <1 or >30 || document.Data.LongLength>MaxBytes)
