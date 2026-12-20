@@ -544,16 +544,19 @@ with sync_playwright() as p:
         expect(extra.locator(".intake-banner")).to_contain_text("Tạm đóng")
         print("V5.8: new intake, independent FIFO, session scope, stale form blocked, existing submission readable: PASS")
         # The second intake still contains just one unreviewed file.
-        other_officer.get_by_role("button",name="Thống kê",exact=True).click()
+        other_officer.locator("nav.nav").get_by_role("button",name="Thống kê",exact=True).click()
         dash=other_officer.locator(".intake-report")
         expect(dash.locator('[data-stat="total"]')).to_have_text("1")
         expect(dash.locator('[data-stat="rounds"]')).to_have_text("0")
         expect(dash.locator(".report-export")).to_have_count(0)
         assert dash.evaluate("el=>el.scrollWidth<=el.clientWidth+2")
-        admin.get_by_role("button",name="Thống kê",exact=True).click()
+        admin.locator("nav.nav").get_by_role("button",name="Thống kê",exact=True).click()
         report=admin.locator(".intake-report")
         for key,count in [("total",3),("reviewed",3),("rounds",5),("repeat",2)]:
             expect(report.locator(f'[data-stat="{key}"]')).to_have_text(str(count))
+        show_all=report.get_by_role("button",name=re.compile("^Xem cả [0-9]+ mục$"))
+        if show_all.count():
+            show_all.click()
         expect(report.locator(".report-issues")).to_contain_text("Lớp 12 / Toán")
         with admin.expect_download(timeout=15000) as saved:
             report.get_by_role("button",name="Xuất Excel",exact=True).click()
