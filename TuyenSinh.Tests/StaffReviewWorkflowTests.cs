@@ -131,4 +131,58 @@ public class StaffReviewWorkflowTests
         Assert.ThrowsException<UnauthorizedAccessException>(()=>workflow.Release(first,t.Token));
         Assert.ThrowsException<UnauthorizedAccessException>(()=>workflow.Renew(first,t.Token));
     }
+
+    [TestMethod] public async Task ConcurrentAutomaticAssignmentsUseTwoUniqueCases()
+    {
+        var tickets=await Task.WhenAll(Task.Run(()=>workflow.ClaimNext(first)),Task.Run(()=>workflow.ClaimNext(second)));
+        CollectionAssert.AreEquivalent(new[]{"A","B"},tickets.Select(x=>x.Hold.ApplicantId).ToArray());
+        var current=workflow.Load(first,tickets[0].Token);
+        Assert.AreEqual(2,current.Active.Length);
+        Assert.IsTrue(current.OwnsHold);
+        Assert.IsNull(current.NextId);
+        Assert.ThrowsException<InvalidOperationException>(()=>workflow.ClaimNext(first));
+        Assert.ThrowsException<InvalidOperationException>(()=>workflow.Release(first,tickets[1].Token));
+    }
+
+    [TestMethod] public void SecondCanFinishFirstAndBothResultsSurvive()
+    {
+        var v=store.LoadOrCreate().Version;
+        var a=workflow.ClaimNext(first);var b=workflow.ClaimNext(second);
+        Assert.ThrowsException<InvalidOperationException>(()=>workflow.Complete(second,v,b.Token,"A",1,null,null));
+        var later=workflow.Complete(second,v,b.Token,"B",1,null,"Xong trước");
+        CollectionAssert.AreEqual(new[]{"A"},later.Saved.Workspace.Pending());
+        var done=workflow.Complete(first,v,a.Token,"A",1,null,"Xong sau");
+        Assert.AreEqual(v+2,done.Saved.Version);
+        Assert.AreEqual(FileStatus.Verified,done.Saved.Workspace.Find("A")!.Status);
+        Assert.AreEqual(FileStatus.NeedsCorrection,done.Saved.Workspace.Find("B")!.Status);
+        CollectionAssert.AreEqual(new[]{"B","A"},done.Saved.Workspace.ReviewHistory().Select(x=>x.ApplicantId).ToArray());
+        Assert.IsTrue(done.Saved.Workspace.CheckInvariant());
+        Assert.AreEqual(0,workflow.Load(first).Active.Length);
+        Assert.ThrowsException<InvalidOperationException>(()=>workflow.Complete(second,v,b.Token,"B",1,null,null));
+    }
+
+    [TestMethod] public void ExpiredFirstIsReassignedAndRenewedSecondIsProtected()
+    {
+        var a=workflow.ClaimNext(first);var b=workflow.ClaimNext(second);
+        clock.Now=clock.Now.AddMinutes(4);
+        workflow.Renew(second,b.Token);
+        clock.Now=clock.Now.AddMinutes(1);
+        Assert.AreEqual("A",workflow.Load(first).NextId);
+        Assert.IsTrue(workflow.Load(second,b.Token).OwnsHold);
+        var admin=accounts.SignIn("admin","QuanTri!Demo22")!;
+        Assert.AreEqual("A",workflow.ClaimNext(admin).Hold.ApplicantId);
+        Assert.ThrowsException<InvalidOperationException>(()=>workflow.Release(first,a.Token));
+        var saved=store.LoadOrCreate();saved.Workspace.Archive("B");
+        Assert.ThrowsException<InvalidOperationException>(()=>store.Save(saved.Workspace,saved.Version));
+    }
+
+    [TestMethod] public void SameOfficerOnAnotherTabCannotTakeSecondCase()
+    {
+        var ticket=workflow.ClaimNext(first);
+        var other=accounts.SignIn("canbo","CanBo!Demo22")!;
+        Assert.ThrowsException<InvalidOperationException>(()=>workflow.ClaimNext(other));
+        Assert.AreEqual("B",workflow.Load(second).NextId);
+        workflow.Release(first,ticket.Token);
+        Assert.AreEqual("A",workflow.ClaimNext(second).Hold.ApplicantId);
+    }
 }

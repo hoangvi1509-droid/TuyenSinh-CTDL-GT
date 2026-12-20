@@ -42,6 +42,8 @@ public sealed partial class SqliteWorkspaceStore
         AssertFixture(FixtureRows(source,sourceTx,"PRAGMA integrity_check").Single()[0] as string=="ok" &&
             FixtureRows(source,sourceTx,"PRAGMA foreign_key_check").Count==0,"integrity/FK");
         AssertFixture(Convert.ToInt64(FixtureRows(source,sourceTx,"SELECT count(*) FROM review_hold").Single()[0])==0,"nguồn còn lease");
+        if(FixtureRows(source,sourceTx,"SELECT name FROM sqlite_master WHERE type='table' AND name='review_assignments'").Count>0)
+            AssertFixture(Convert.ToInt64(FixtureRows(source,sourceTx,"SELECT count(*) FROM review_assignments").Single()[0])==0,"nguồn còn phân công");
         var schedule=FixtureRows(source,sourceTx,"SELECT name FROM sqlite_master WHERE type='table' AND name='admission_intakes'").Count==0
             ? null : FixtureRows(source,sourceTx,"SELECT id,title,opens,closes,enabled,revision FROM admission_intakes");
         if(schedule is not null)
@@ -93,6 +95,7 @@ public sealed partial class SqliteWorkspaceStore
             if((long)check.ExecuteScalar()! !=0)throw new InvalidOperationException("Đích không trống; không được ghi đè.");
         Execute(target,tx,SqlServerSchema);
         EnsureDirectory(target,tx,true);
+        EnsureAssignments(target,tx);
         if(schedule is not null)
         {
             var r=schedule[0];

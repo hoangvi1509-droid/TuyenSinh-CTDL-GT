@@ -10,7 +10,11 @@ namespace TuyenSinh.Web.Services;
 public sealed record ReviewHold(string ApplicantId, int Revision, string Officer, DateTimeOffset Until);
 public sealed record ReviewTicket(ReviewHold Hold, string Token);
 public sealed record ReviewActivity(long Id, string ApplicantId, int Revision, string Officer, string Action, DateTimeOffset Time);
-public sealed record StaffReviewView(StoredWorkspace Saved, ReviewHold? Hold, bool OwnsHold, List<ReviewActivity> Activity);
+public sealed record StaffReviewView(StoredWorkspace Saved, ReviewHold? Hold, bool OwnsHold, List<ReviewActivity> Activity)
+{
+    public ReviewHold[] Active {get;init;}=[];
+    public string? NextId {get;init;}
+}
 public sealed record StaffReviewResult(StoredWorkspace Saved, Applicant Applicant);
 
 /// <summary>Server-side authorization; a ticket belongs to one authenticated session AND one circuit/tab.</summary>
@@ -26,6 +30,8 @@ public sealed class StaffReviewWorkflow(SqliteWorkspaceStore store, DemoAccounts
     { var a=Actor(user);return store.LoadStaffReview(a.Officer,a.Session,token); }
     public ReviewTicket Claim(ClaimsPrincipal user,long version,string id,int revision)
     { var a=Actor(user);return store.ClaimReview(a.Officer,a.Session,version,id,revision); }
+    public ReviewTicket ClaimNext(ClaimsPrincipal user)
+    { var a=Actor(user);return store.ClaimReview(a.Officer,a.Session,null,null,null); }
     public ReviewTicket Renew(ClaimsPrincipal user,string token)
     { var a=Actor(user);return store.RenewReview(a.Officer,a.Session,token); }
     public void Release(ClaimsPrincipal user,string token)
@@ -39,14 +45,37 @@ public sealed class StaffReviewWorkflow(SqliteWorkspaceStore store, DemoAccounts
 public sealed partial class SqliteWorkspaceStore
 {
     public static readonly TimeSpan ReviewHoldDuration=TimeSpan.FromMinutes(5);
-    private sealed record Lease(ReviewHold Hold,string Session,string Token);
+    private sealed record Lease(ReviewHold Hold,string Session,string Token,long MinimumVersion);
 
-    private static Lease? ReadLease(DbConnection c,DbTransaction t)
+    private void EnsureAssignments(DbConnection c,DbTransaction t)
     {
-        using var cmd=Command(c,t,"SELECT applicant_id,revision,officer,session_id,token,until_utc FROM review_hold WHERE id=1");
-        using var r=cmd.ExecuteReader();
-        return r.Read()?new(new(r.GetString(0),r.GetInt32(1),r.GetString(2),DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(5))),r.GetString(3),r.GetString(4)):null;
+        Execute(c,t,sqlServer?"""
+            IF OBJECT_ID(N'dbo.review_assignments',N'U') IS NULL
+                CREATE TABLE dbo.review_assignments(
+                    applicant_id nvarchar(64) COLLATE Latin1_General_100_BIN2 PRIMARY KEY,revision int NOT NULL,
+                    officer nvarchar(64) NOT NULL UNIQUE,session_id nvarchar(64) NOT NULL,token nvarchar(64) NOT NULL UNIQUE,
+                    until_utc bigint NOT NULL,min_version bigint NOT NULL);
+            """:"""
+            CREATE TABLE IF NOT EXISTS review_assignments(
+                applicant_id TEXT PRIMARY KEY,revision INTEGER NOT NULL,officer TEXT NOT NULL UNIQUE,
+                session_id TEXT NOT NULL,token TEXT NOT NULL UNIQUE,until_utc INTEGER NOT NULL,min_version INTEGER NOT NULL);
+            """);
+        // Transfer the legacy one-row lease atomically. Old fixtures may have no assignment.
+        Execute(c,t,"""
+            INSERT INTO review_assignments(applicant_id,revision,officer,session_id,token,until_utc,min_version)
+            SELECT applicant_id,revision,officer,session_id,token,until_utc,(SELECT version FROM workspace WHERE id=1) FROM review_hold;
+            DELETE FROM review_hold;
+            """);
     }
+    private static List<Lease> Leases(DbConnection c,DbTransaction t)
+    {
+        using var cmd=Command(c,t,"SELECT applicant_id,revision,officer,session_id,token,until_utc,min_version FROM review_assignments ORDER BY officer");
+        using var r=cmd.ExecuteReader();
+        var leases=new List<Lease>();
+        while(r.Read())leases.Add(new(new(r.GetString(0),r.GetInt32(1),r.GetString(2),DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(5))),r.GetString(3),r.GetString(4),r.GetInt64(6)));
+        return leases;
+    }
+
     private static StoredWorkspace ReadWorkspace(DbConnection c,DbTransaction t)
     {
         long version;string snapshot;
@@ -58,10 +87,14 @@ public sealed partial class SqliteWorkspaceStore
         }
         return new(version,c is SqlConnection?ReadRelational(c,t,snapshot):AdmissionWorkspace.Restore(snapshot));
     }
-    private static bool MatchesHead(AdmissionWorkspace ws,string id,int revision)
+    private static bool Pending(AdmissionWorkspace ws,ReviewHold hold)
+        =>ws.Find(hold.ApplicantId) is {Status:FileStatus.Pending} a && a.Revision==hold.Revision;
+
+    private static string? NextFree(AdmissionWorkspace ws,List<Lease> active)
     {
-        var queue=ws.Pending();
-        return queue.Length>0 && queue[0]==id && ws.Find(id)?.Revision==revision;
+        foreach(var id in ws.Pending())
+            if(!active.Exists(l=>l.Hold.ApplicantId==id))return id;
+        return null;
     }
     private bool Owns(Lease lease,string officer,string session,string? token)
         => token is not null && lease.Token==LeaseValue(token) && lease.Session==LeaseValue(session) && lease.Hold.Officer==officer;
@@ -71,84 +104,108 @@ public sealed partial class SqliteWorkspaceStore
             ("$i",hold.ApplicantId),("$r",hold.Revision),("$o",hold.Officer),("$a",action),("$u",now.ToUnixTimeSeconds()));
         cmd.ExecuteNonQuery();
     }
-    private static void RemoveLease(DbConnection c,DbTransaction t)
-    { using var cmd=Command(c,t,"DELETE FROM review_hold WHERE id=1");cmd.ExecuteNonQuery(); }
-    private Lease RequireLease(DbConnection c,DbTransaction t,string officer,string session,string token,DateTimeOffset now)
+    private static void RemoveLease(DbConnection c,DbTransaction t,Lease lease)
+        => Execute(c,t,"DELETE FROM review_assignments WHERE applicant_id=$i AND token=$k",("$i",lease.Hold.ApplicantId),("$k",lease.Token));
+    private static List<Lease> ActiveAssignments(DbConnection c,DbTransaction t,AdmissionWorkspace ws,DateTimeOffset now)
     {
-        var lease=ReadLease(c,t);
-        if(lease is null || lease.Hold.Until<=now || !Owns(lease,officer,session,token))
-            throw new InvalidOperationException("Bạn không còn quyền giữ hồ sơ. Nạp lại trạng thái và nhận hồ sơ trước khi tiếp tục.");
-        return lease;
+        var active=new List<Lease>();
+        foreach(var lease in Leases(c,t))
+        {
+            if(lease.Hold.Until>now && Pending(ws,lease.Hold))active.Add(lease);
+            else
+            {
+                Activity(c,t,lease.Hold,"Hết hạn / không còn hiệu lực",now);
+                RemoveLease(c,t,lease);
+            }
+        }
+        return active;
     }
+    private Lease RequireLease(DbConnection c,DbTransaction t,string officer,string session,string token,DateTimeOffset now)
+        =>Leases(c,t).Find(x=>x.Hold.Until>now && Owns(x,officer,session,token))
+            ??throw new InvalidOperationException("Bạn không còn quyền giữ hồ sơ. Cập nhật phân công trước khi tiếp tục.");
     internal StaffReviewView LoadStaffReview(string officer,string session,string? token)
     {
         _=LoadOrCreate();
         using var c=Open();using var t=BeginStore(c);
-        var saved=ReadWorkspace(c,t);var lease=ReadLease(c,t);var now=reviewClock.GetUtcNow();
-        if(lease is not null && (lease.Hold.Until<=now || !MatchesHead(saved.Workspace,lease.Hold.ApplicantId,lease.Hold.Revision)))lease=null;
+        var saved=ReadWorkspace(c,t);
+        var active=ActiveAssignments(c,t,saved.Workspace,reviewClock.GetUtcNow());
+        var mine=active.Find(l=>Owns(l,officer,session,token));
         var activity=new List<ReviewActivity>();
         using(var cmd=Command(c,t,sqlServer?"SELECT TOP(20) id,applicant_id,revision,officer,action,utc FROM review_activity ORDER BY id DESC":"SELECT id,applicant_id,revision,officer,action,utc FROM review_activity ORDER BY id DESC LIMIT 20"))
         using(var r=cmd.ExecuteReader())
             while(r.Read())activity.Add(new(r.GetInt64(0),r.GetString(1),r.GetInt32(2),r.GetString(3),r.GetString(4),DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(5))));
-        t.Commit();return new(saved,lease?.Hold,lease is not null && Owns(lease,officer,session,token),activity);
+        t.Commit();
+        return new(saved,mine?.Hold,mine is not null,activity)
+        {
+            Active=active.Select(x=>x.Hold).ToArray(),
+            NextId=active.Exists(x=>x.Hold.Officer==officer)?null:NextFree(saved.Workspace,active)
+        };
     }
-    internal ReviewTicket ClaimReview(string officer,string session,long version,string id,int revision)
+    internal ReviewTicket ClaimReview(string officer,string session,long? version,string? requested,int? revision)
     {
         _=LoadOrCreate();
         using var c=Open();using var t=BeginStore(c);
-        var ws=AdmissionWorkspace.Restore(RequireVersion(c,t,version));
-        if(!MatchesHead(ws,id,revision))throw new InvalidOperationException("Hồ sơ không còn ở đầu FIFO hoặc đã đổi phiên bản.");
-        var now=reviewClock.GetUtcNow();var old=ReadLease(c,t);
-        if(old is not null)
-        {
-            if(old.Hold.Until>now && MatchesHead(ws,old.Hold.ApplicantId,old.Hold.Revision))
-                throw new InvalidOperationException("Hồ sơ đang được giữ bởi "+old.Hold.Officer+". Hãy chờ nhả hoặc hết hạn.");
-            Activity(c,t,old.Hold,"Hết hạn / không còn hiệu lực",now);RemoveLease(c,t);
-        }
+        var saved=ReadWorkspace(c,t);
+        var ws=saved.Workspace;
+        var now=reviewClock.GetUtcNow();
+        var active=ActiveAssignments(c,t,ws,now);
+        if(active.Exists(l=>l.Hold.Officer==officer))
+            throw new InvalidOperationException("Bạn đã nhận một hồ sơ. Về đúng tab đã nhận để xử lý hoặc chờ hết hạn.");
+        string id=NextFree(ws,active)??throw new InvalidOperationException("Hiện không có hồ sơ trống. Hãy cập nhật phân công sau.");
+        var current=ws.Find(id)!;
+        if(version.HasValue && (version.Value!=saved.Version || requested!=id || current.Revision!=revision))
+            throw new InvalidOperationException("Hồ sơ trống đầu tiên đã thay đổi. Hãy cập nhật phân công.");
         string token=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        var hold=new ReviewHold(id,revision,officer,DateTimeOffset.FromUnixTimeSeconds(now.Add(ReviewHoldDuration).ToUnixTimeSeconds()));
-        using(var cmd=Command(c,t,"INSERT INTO review_hold(id,applicant_id,revision,officer,session_id,token,until_utc) VALUES(1,$i,$r,$o,$s,$t,$u)",
-            ("$i",id),("$r",revision),("$o",officer),("$s",LeaseValue(session)),("$t",LeaseValue(token)),("$u",hold.Until.ToUnixTimeSeconds())))cmd.ExecuteNonQuery();
+        var hold=new ReviewHold(id,current.Revision,officer,DateTimeOffset.FromUnixTimeSeconds(now.Add(ReviewHoldDuration).ToUnixTimeSeconds()));
+        Execute(c,t,"INSERT INTO review_assignments(applicant_id,revision,officer,session_id,token,until_utc,min_version) VALUES($i,$r,$o,$s,$t,$u,$v)",
+            ("$i",id),("$r",current.Revision),("$o",officer),("$s",LeaseValue(session)),("$t",LeaseValue(token)),("$u",hold.Until.ToUnixTimeSeconds()),("$v",saved.Version));
         Activity(c,t,hold,"Nhận xử lý",now);t.Commit();return new(hold,token);
     }
     internal ReviewTicket RenewReview(string officer,string session,string token)
     {
         using var c=Open();using var t=BeginStore(c);var now=reviewClock.GetUtcNow();
         var lease=RequireLease(c,t,officer,session,token,now);
-        if(!MatchesHead(ReadWorkspace(c,t).Workspace,lease.Hold.ApplicantId,lease.Hold.Revision))throw new InvalidOperationException("Hồ sơ đã thay đổi.");
+        if(!Pending(ReadWorkspace(c,t).Workspace,lease.Hold))throw new InvalidOperationException("Hồ sơ đã thay đổi.");
         var hold=lease.Hold with {Until=DateTimeOffset.FromUnixTimeSeconds(now.Add(ReviewHoldDuration).ToUnixTimeSeconds())};
-        using(var cmd=Command(c,t,"UPDATE review_hold SET until_utc=$u WHERE id=1",("$u",hold.Until.ToUnixTimeSeconds())))cmd.ExecuteNonQuery();
+        using(var cmd=Command(c,t,"UPDATE review_assignments SET until_utc=$u WHERE token=$k",("$u",hold.Until.ToUnixTimeSeconds()),("$k",lease.Token)))cmd.ExecuteNonQuery();
         Activity(c,t,hold,"Gia hạn",now);t.Commit();return new(hold,token);
     }
     internal void ReleaseReview(string officer,string session,string token)
     {
         using var c=Open();using var t=BeginStore(c);var now=reviewClock.GetUtcNow();
         var lease=RequireLease(c,t,officer,session,token,now);
-        Activity(c,t,lease.Hold,"Nhả hồ sơ",now);RemoveLease(c,t);t.Commit();
+        Activity(c,t,lease.Hold,"Nhả hồ sơ",now);RemoveLease(c,t,lease);t.Commit();
     }
     internal StaffReviewResult CompleteReview(string officer,string session,long version,string token,string id,int revision,ReviewDocuments? evidence,string? note,bool practiceLoaded=false,IReadOnlyList<ReviewBasis>? basis=null)
     {
         using var c=Open();using var t=BeginStore(c);var now=reviewClock.GetUtcNow();
         var lease=RequireLease(c,t,officer,session,token,now);
-        var ws=AdmissionWorkspace.Restore(RequireVersion(c,t,version));
-        if(lease.Hold.ApplicantId!=id || lease.Hold.Revision!=revision || !MatchesHead(ws,id,revision))
-            throw new InvalidOperationException("Phiếu không khớp với hồ sơ đã nhận hoặc không còn ở đầu FIFO.");
+        var saved=ReadWorkspace(c,t);
+        var ws=saved.Workspace;
+        if(version<lease.MinimumVersion || version>saved.Version)
+            throw new InvalidOperationException("Kho đã được sửa. Cập nhật phân công rồi kiểm tra lại.");
+        if(lease.Hold.ApplicantId!=id || lease.Hold.Revision!=revision || !Pending(ws,lease.Hold))
+            throw new InvalidOperationException("Phiếu không khớp với hồ sơ đã nhận.");
         if(practiceLoaded)RequirePracticePack(c,t,ws.Find(id)!);
-        var result=ws.ReviewNext(evidence,note);
+        var result=ws.ReviewAssigned(id,evidence,note);
         if(basis is {Count:>0})SaveBasis(c,t,ws.ReviewHistory(id)[^1],basis);
         if(!ws.CheckInvariant())throw new InvalidOperationException("Kết quả vi phạm bất biến.");
         string snapshot=ws.SnapshotJson();_=AdmissionWorkspace.Restore(snapshot);
-        using(var cmd=Command(c,t,"UPDATE workspace SET version=version+1,snapshot=$s WHERE id=1 AND version=$v",("$s",snapshot),("$v",version)))
+        using(var cmd=Command(c,t,"UPDATE workspace SET version=version+1,snapshot=$s WHERE id=1 AND version=$v",("$s",snapshot),("$v",saved.Version)))
             if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("Xung đột phiên bản.");
         if(sqlServer)WriteRelational(c,t,ws,false);
         Activity(c,t,lease.Hold,"Ghi kết quả: "+Labels.Status(result.Status),now);
-        RemoveLease(c,t);t.Commit();return new(new(checked(version+1),ws),result);
+        RemoveLease(c,t,lease);t.Commit();return new(new(checked(saved.Version+1),ws),result);
     }
-    // A general save may append or update unrelated records, but cannot invalidate a live FIFO hold.
-    private void ProtectHeldHead(DbConnection c,DbTransaction t,AdmissionWorkspace next)
+    // Only review commits can advance the shared version without a refresh of another review.
+    private void ProtectAssignments(DbConnection c,DbTransaction t,AdmissionWorkspace previous,AdmissionWorkspace next,long version)
     {
-        var lease=ReadLease(c,t);
-        if(lease is not null && lease.Hold.Until>reviewClock.GetUtcNow() && !MatchesHead(next,lease.Hold.ApplicantId,lease.Hold.Revision))
-            throw new InvalidOperationException("Hồ sơ đầu FIFO đang được cán bộ giữ. Nhả hồ sơ hoặc chờ hết hạn trước khi sửa/lưu trữ.");
+        foreach(var row in ActiveAssignments(c,t,previous,reviewClock.GetUtcNow()))
+        {
+            var id=row.Hold.ApplicantId;
+            if(!Pending(next,row.Hold) || System.Text.Json.JsonSerializer.Serialize(previous.Find(id))!=System.Text.Json.JsonSerializer.Serialize(next.Find(id)))
+                throw new InvalidOperationException("Hồ sơ "+id+" đang được giữ. Nhả hồ sơ hoặc chờ hết hạn trước khi sửa.");
+        }
+        Execute(c,t,"UPDATE review_assignments SET min_version=$v",("$v",version));
     }
 }

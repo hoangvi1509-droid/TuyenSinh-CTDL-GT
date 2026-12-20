@@ -73,7 +73,7 @@ public sealed partial class SqliteWorkspaceStore
     {
         using var c=Open();using var t=BeginStore(c);
         var lease=RequireLease(c,t,officer,session,token,reviewClock.GetUtcNow());
-        var applicant=RequireApplicant(c,t,version,id);
+        var applicant=ViewApplicant(c,t,version,id);
         if(lease.Hold.ApplicantId!=id || lease.Hold.Revision!=revision || applicant.Revision!=revision || applicant.Status!=FileStatus.Pending)
             throw new InvalidOperationException("Cần nhận đúng phiên bản phiếu trước khi điền mẫu.");
         var sample=RequirePracticePack(c,t,applicant);

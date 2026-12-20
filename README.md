@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V5.9 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V6.0 (mô phỏng)
+
+[Phân công song song theo FIFO](Docs/V6_0_PARALLEL.md)
 
 [Thống kê và tải báo cáo Excel theo đợt](Docs/V5_9_REPORTS.md)
 

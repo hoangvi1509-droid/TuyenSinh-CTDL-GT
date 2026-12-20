@@ -101,6 +101,7 @@ public sealed partial class SqliteWorkspaceStore
     private StoredWorkspace Initialize(DbConnection c,DbTransaction t)
     {
         using(var cmd=Command(c,t,sqlServer?SqlServerSchema:Schema))cmd.ExecuteNonQuery();
+        EnsureAssignments(c,t);
         if(IntakeId==0)EnsureDirectory(c,t,sqlServer);
         PurgeExpiredDrafts(c,t);
         StoredWorkspace? stored=null;
@@ -180,8 +181,8 @@ public sealed partial class SqliteWorkspaceStore
         var previous=AdmissionWorkspace.Restore(RequireVersion(c,t,expectedVersion));
         if(workspace.All().Any(a=>previous.Find(a.Id) is null))RequireWindow(c,t);
         if(own is not null){RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);CheckDraftTag(c,t,own.ApplicantId,draftTag);EraseDraft(c,t,own.ApplicantId);}
-        if(reset){using var erase=Command(c,t,"DELETE FROM review_hold; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
-        else ProtectHeldHead(c,t,workspace);
+        if(reset){using var erase=Command(c,t,"DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
+        else ProtectAssignments(c,t,previous,workspace,checked(expectedVersion+1));
         using var cmd=Command(c,t,"UPDATE workspace SET version=version+1,snapshot=$s WHERE id=1 AND version=$v",("$s",snapshot),("$v",expectedVersion));
         if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("Xung đột phiên bản dữ liệu.");
         if(sqlServer)WriteRelational(c,t,workspace,reset);
@@ -252,15 +253,23 @@ public sealed partial class SqliteWorkspaceStore
     }
     private string Metadata=>sqlServer?"id,applicant_id,revision,kind,filename,mime,CONVERT(bigint,DATALENGTH(content)),uploaded_utc":"id,applicant_id,revision,kind,filename,mime,length(content),uploaded_utc";
     private static StoredDocument Info(DbDataReader r)=>new(r.GetInt64(0),r.GetString(1),r.GetInt32(2),r.GetString(3),r.GetString(4),r.GetString(5),r.GetInt64(6),r.GetString(7));
+    private Applicant ViewApplicant(DbConnection c,DbTransaction t,long version,string id)
+    {
+        var saved=ReadWorkspace(c,t);
+        if(version!=saved.Version && (version>saved.Version || !Leases(c,t).Exists(l=>l.Hold.ApplicantId==id &&
+            l.MinimumVersion<=version && l.Hold.Until>reviewClock.GetUtcNow() && Pending(saved.Workspace,l.Hold))))
+            throw new InvalidOperationException("Dữ liệu đã đổi. Hãy cập nhật phân công hoặc nạp lại tiến độ.");
+        return saved.Workspace.Find(id)??throw new InvalidOperationException("Không tìm thấy hồ sơ.");
+    }
     public List<StoredDocument> Documents(long version,string applicantId)
     {
-        using var c=Open();using var t=BeginStore(c);var a=RequireApplicant(c,t,version,applicantId);
+        using var c=Open();using var t=BeginStore(c);var a=ViewApplicant(c,t,version,applicantId);
         var result=new List<StoredDocument>();using var cmd=Command(c,t,$"SELECT {Metadata} FROM documents WHERE applicant_id=$a ORDER BY id DESC",("$a",a.Id));
         using(var r=cmd.ExecuteReader())while(r.Read())result.Add(Info(r));t.Commit();return result;
     }
     public DocumentContent GetDocument(long version,string applicantId,long id)
     {
-        using var c=Open();using var t=BeginStore(c);var a=RequireApplicant(c,t,version,applicantId);
+        using var c=Open();using var t=BeginStore(c);var a=ViewApplicant(c,t,version,applicantId);
         using var cmd=Command(c,t,$"SELECT {Metadata},content FROM documents WHERE applicant_id=$a AND id=$id",("$a",a.Id),("$id",id));
         using var r=cmd.ExecuteReader();if(!r.Read())throw new InvalidOperationException("Không tìm thấy tệp trong hồ sơ này.");
         var result=new DocumentContent(Info(r),(byte[])r.GetValue(8));r.Close();t.Commit();return result;

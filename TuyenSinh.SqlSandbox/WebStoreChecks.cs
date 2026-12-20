@@ -83,7 +83,7 @@ internal static class WebStoreChecks
         await using(var db=new SqlConnection(target))
         {
             await db.OpenAsync();await using var cmd=db.CreateCommand();
-            cmd.CommandText="SELECT session_id,token FROM dbo.review_hold";
+            cmd.CommandText="SELECT session_id,token FROM dbo.review_assignments";
             await using var reader=await cmd.ExecuteReaderAsync();
             Require(await reader.ReadAsync() && reader.GetString(1)!=ticket.Token && reader.GetString(0)!=winner.FindFirst(AdmissionRoles.SessionClaim)!.Value,"SQL lease secrets hashed");
         }

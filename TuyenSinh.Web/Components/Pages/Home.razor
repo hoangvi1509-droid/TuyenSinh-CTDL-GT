@@ -8,7 +8,7 @@
 @inject NavigationManager Navigation
 <PageTitle>Quản lý hồ sơ tuyển sinh | Bài tập lớn</PageTitle>
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V5.9 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
+<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V6.0 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
 @if (!loaded)
 {
     <main id="main-content" tabindex="-1"><section class="panel"><h1>Không mở được kho @StorageLabel</h1><p role="alert">@storageStatus</p><p>Dữ liệu cũ không bị tự động ghi đè. Kiểm tra cấu hình kết nối, thư mục lưu và quyền truy cập; tải lại trang.</p><button @onclick="Reload">Tải lại</button></section></main>
@@ -53,14 +53,34 @@ else if (tab == 1)
 }
 else if(tab == 2)
 {
-<section class="panel"><h2>Hàng đợi kiểm tra · @workspace.Pending().Length hồ sơ</h2><p>FIFO: hồ sơ vào trước được kiểm tra trước. Phiếu chi tiết phải đối chiếu từng trường; hồ sơ mẫu V1.0 giữ quy tắc cũ.</p><div class="queue">@foreach(var q in workspace.Pending()){<span>@q</span>}</div></section>
+<section class="panel"><h2>Hàng đợi kiểm tra · @workspace.Pending().Length hồ sơ</h2><p>Hệ thống giao hồ sơ trống đầu tiên theo FIFO. Các cán bộ có thể xử lý cùng lúc và hoàn tất theo thứ tự khác nhau.</p><div class="queue">@foreach(var q in workspace.Pending()){<span>@q</span>}</div></section>
 <section class="panel">
     <h2>Phân công thẩm định</h2>
-    @if (reviewHold is ReviewHold hold)
+    @if (ownsReview && reviewHold is ReviewHold hold)
     {
-        <p role="status">Hồ sơ @hold.ApplicantId · phiếu v@hold.Revision · cán bộ @hold.Officer · giữ đến @hold.Until.ToLocalTime().ToString("HH:mm:ss") (giờ máy chủ).</p>
+        <p role="status" class="my-assignment" data-code="@hold.ApplicantId">Bạn đang giữ <strong>@hold.ApplicantId</strong> · phiếu v@(hold.Revision) · đến @hold.Until.ToOffset(Intake.Vietnam).ToString("HH:mm:ss") (giờ Việt Nam).</p>
     }
-    else { <p role="status">Chưa có cán bộ giữ hồ sơ đầu hàng.</p> }
+    else if(nextAvailable is not null)
+    {
+        <p role="status">Hồ sơ trống đầu tiên khi cập nhật · <strong>@nextAvailable</strong></p>
+    }
+    else if(activeHolds.Any(x=>x.Officer==actor.Identity?.Name))
+    {
+        <p role="status">Bạn đang giữ hồ sơ ở tab khác. Quay lại tab đã nhận hoặc chờ hết hạn.</p>
+    }
+    else if(workspace.Pending().Length>0)
+    {
+        <p role="status">Mọi hồ sơ đang được xử lý. Cập nhật phân công sau khi có người nhả hoặc hết hạn.</p>
+    }
+    @if(activeHolds.Length>0)
+    {
+        <ul class="active-reviews">
+        @foreach(var item in activeHolds)
+        {
+            <li><strong>@item.ApplicantId</strong> · cán bộ @item.Officer · giữ đến @item.Until.ToOffset(Intake.Vietnam).ToString("HH:mm:ss")</li>
+        }
+        </ul>
+    }
     <div class="actions">
         <button class="secondary" @onclick="RefreshReview">Cập nhật phân công</button>
         @if (ownsReview)
@@ -68,9 +88,9 @@ else if(tab == 2)
             <button class="secondary" @onclick="RenewReview">Gia hạn 5 phút</button>
             <button class="secondary" @onclick="ReleaseReview">Nhả hồ sơ</button>
         }
-        else if (reviewHold is null && Head is not null && !dirty)
+        else if (nextAvailable is not null && !dirty)
         {
-            <button @onclick="ClaimReview">Nhận hồ sơ đầu hàng</button>
+            <button @onclick="ClaimReview">Nhận hồ sơ tiếp theo</button>
         }
     </div>
     <p class="muted">Chỉ cán bộ đang giữ hồ sơ trong tab này được ghi kết quả. Nhả hồ sơ để cán bộ khác tiếp tục; không đổi vị trí FIFO. Nếu đóng tab, quyền giữ tự hết hạn.</p>
@@ -145,7 +165,7 @@ else if(tab == 2)
             <div class="actions"><button @onclick="PreviewCheck">Xem đối chiếu</button></div>
         </section>
     }
-    else {<section class="panel"><p>Hồ sơ mẫu V1.0: @current.Id · @current.Name. Chưa có học bạ chi tiết.</p><button @onclick="ReviewNext">Kiểm tra hồ sơ đầu hàng theo quy tắc mẫu cũ</button></section>}
+    else {<section class="panel"><p>Hồ sơ mẫu V1.0: @current.Id · @current.Name. Chưa có học bạ chi tiết.</p><button @onclick="ReviewNext">Ghi kết quả hồ sơ mẫu V1.0</button></section>}
 }
 else if (Head is null) {<section class="panel"><p>Không còn hồ sơ chờ.</p></section>}
 @if (lastCheck is DocumentCheck result)
@@ -323,6 +343,8 @@ private string storageStatus="Đang mở kho dữ liệu…";
 private ClaimsPrincipal actor = new(new ClaimsIdentity());
 private string? reviewToken;
 private ReviewHold? reviewHold;
+private ReviewHold[] activeHolds=[];
+private string? nextAvailable;
 private bool ownsReview;
 private List<ReviewActivity> reviewActivity=new();
 private void RefreshReview()
@@ -331,8 +353,9 @@ private void RefreshReview()
     {
         if(dirty)throw new InvalidOperationException("Còn thay đổi chưa lưu. Nạp lại hoặc lưu trước khi cập nhật phân công.");
         var view=StaffFlow.Load(actor,reviewToken);
-        if(view.Saved.Version!=storeVersion || (ownsReview && !view.OwnsHold)) { ClearEvidence();lastCheck=null; }
+        if((!view.OwnsHold && view.Saved.Version!=storeVersion) || (ownsReview && !view.OwnsHold)) { ClearEvidence();lastCheck=null; }
         workspace=view.Saved.Workspace;storeVersion=view.Saved.Version;
+        activeHolds=view.Active;nextAvailable=view.NextId;
         reviewHold=view.Hold;ownsReview=view.OwnsHold;reviewActivity=view.Activity;
         if(!ownsReview)reviewToken=null;
         storageStatus=$"Đã cập nhật dữ liệu {StorageLabel}.";
@@ -343,8 +366,8 @@ private void ClaimReview()
 {
     try
     {
-        if(dirty || Head is not Applicant a)throw new InvalidOperationException("Hãy nạp dữ liệu hiện tại trước khi nhận.");
-        reviewToken=StaffFlow.Claim(actor,storeVersion,a.Id,a.Revision).Token;
+        if(dirty || ownsReview)throw new InvalidOperationException("Hãy lưu dữ liệu hoặc nhả hồ sơ trước khi nhận.");
+        reviewToken=StaffFlow.ClaimNext(actor).Token;
         ClearEvidence();lastCheck=null;RefreshReview();
         if(ownsReview)message="Đã nhận hồ sơ trong 5 phút.";
     }
@@ -381,7 +404,7 @@ private decimal score1,score2,score3,minScore=15,maxScore=30; private bool docs=
 private FileStatus fromStatus=FileStatus.NeedsCorrection,toStatus=FileStatus.Verified;
 private string Title => tab switch {0=>"Tổng quan",1=>"Quản lý hồ sơ",2=>"Hàng chờ kiểm tra",3=>"Xếp hạng mô phỏng",4=>"Thống kê",5=>"Nhật ký",7=>"Phiếu đăng ký dự thi",8=>"Bổ sung và tiến độ thẩm định",9=>"Phòng thực nghiệm",_=>"Phòng cấu trúc dữ liệu"};
 private string TabClass(int n)=>tab==n?"active":"";
-private void Go(int n){if(n!=tab && n==2){ClearEvidence();lastCheck=null;}tab=n;message="";archiveId=null;askEmpty=false;}
+private void Go(int n){if(n!=tab && n==2 && !ownsReview){ClearEvidence();lastCheck=null;}tab=n;message="";archiveId=null;askEmpty=false;}
 private void Overview()=>Go(0);private void Records()=>Go(1);private void Review(){Go(2);RefreshReview();}private void Ranking()=>Go(3);private void Statistics()
 {
     Go(4);
@@ -440,7 +463,15 @@ private void ReviewNext()
     }
     catch(Exception e) { RefreshReview();message=e.Message; }
 }
-private Applicant? Head { get { var ids=workspace.Pending();return ids.Length==0 ? null : workspace.Find(ids[0]); } }
+private Applicant? Head
+{
+    get
+    {
+        if(tab==2 && ownsReview && reviewHold is not null)return workspace.Find(reviewHold.ApplicantId);
+        var ids=workspace.Pending();
+        return ids.Length==0?null:workspace.Find(ids[0]);
+    }
+}
 private bool hasTranscript,hasCertificate;
 private ExtendedEvidence extended=new(){ComparePresentCertificatesOnly=true};
 private Exam2026 exam=new();
