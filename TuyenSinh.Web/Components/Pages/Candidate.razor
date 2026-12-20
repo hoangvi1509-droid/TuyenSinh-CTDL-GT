@@ -161,7 +161,7 @@
             <DocumentArchive @ref="archive" Applicant="selected" Version="view.Version" CandidateMode="true" @key="selected.Id" />
             @if(selected.Status==FileStatus.NeedsCorrection)
             {
-                <section class="panel"><h2>Nộp bổ sung chứng từ</h2><p>Đính kèm chứng từ ở kho trên trước. Ghi nội dung bổ sung và gửi để cán bộ thẩm định lại, không tự xác nhận giấy tờ.</p><label>Nội dung bổ sung<textarea rows="3" maxlength="500" @bind="note"></textarea></label><button @onclick="Supplement">Gửi yêu cầu thẩm định lại</button></section>
+                <section class="panel"><h2>Nộp bổ sung chứng từ</h2><p>Đính kèm chứng từ ở kho trên trước. Ghi nội dung bổ sung và gửi để cán bộ thẩm định lại, không tự xác nhận giấy tờ.</p><label>Nội dung bổ sung<textarea rows="3" maxlength="500" @bind="note" @bind:event="oninput"></textarea></label><button disabled="@string.IsNullOrWhiteSpace(note)" @onclick="Supplement">Gửi yêu cầu thẩm định lại</button></section>
             }
             <section class="panel"><h2>Lịch sử thẩm định của tôi</h2>
                 @if(view.Rounds.Count==0){<p>Chưa có lần thẩm định.</p>}
