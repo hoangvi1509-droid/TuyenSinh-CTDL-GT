@@ -4,12 +4,11 @@
 @inject AuthenticationStateProvider AuthState
 @inject DemoAccounts Accounts
 @inject IJSRuntime JS
-@inject TuyenSinh.Web.Services.SqliteWorkspaceStore Store
+@inject IntakeDirectory Intakes
 @inject NavigationManager Navigation
-@inject StaffReviewWorkflow StaffFlow
 <PageTitle>Quản lý hồ sơ tuyển sinh | Bài tập lớn</PageTitle>
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V5.7 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
+<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V5.8 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
 @if (!loaded)
 {
     <main id="main-content" tabindex="-1"><section class="panel"><h1>Không mở được kho @StorageLabel</h1><p role="alert">@storageStatus</p><p>Dữ liệu cũ không bị tự động ghi đè. Kiểm tra cấu hình kết nối, thư mục lưu và quyền truy cập; tải lại trang.</p><button @onclick="Reload">Tải lại</button></section></main>
@@ -19,6 +18,10 @@ else
 <div class="nav-shell"><nav aria-label="Chức năng" class="nav"><button class="@TabClass(0)" aria-current="@(tab == 0 ? "page" : null)" @onclick="Overview"><span class="nav-label">Tổng quan</span></button><button class="@TabClass(7)" aria-current="@(tab == 7 ? "page" : null)" @onclick="NewRegistration"><span class="nav-label">Nhập phiếu</span></button><button class="@TabClass(1)" aria-current="@(tab == 1 ? "page" : null)" @onclick="Records"><span class="nav-label">Hồ sơ</span></button><button class="@TabClass(2)" aria-current="@(tab == 2 ? "page" : null)" @onclick="Review"><span class="nav-label">Thẩm định</span></button><button class="@TabClass(8)" aria-current="@(tab == 8 ? "page" : null)" @onclick="TrackReviews"><span class="nav-label">Bổ sung &amp; tiến độ</span></button><button class="@TabClass(3)" aria-current="@(tab == 3 ? "page" : null)" @onclick="Ranking"><span class="nav-label">Xếp hạng mẫu</span></button><button class="@TabClass(4)" aria-current="@(tab == 4 ? "page" : null)" @onclick="Statistics"><span class="nav-label">Thống kê</span></button><button class="@TabClass(5)" aria-current="@(tab == 5 ? "page" : null)" @onclick="Logs"><span class="nav-label">Nhật ký</span></button><button class="@TabClass(6)" aria-current="@(tab == 6 ? "page" : null)" @onclick="Lab"><span class="nav-label">CTDL &amp; GT</span></button><button class="@TabClass(9)" aria-current="@(tab == 9 ? "page" : null)" @onclick="Experiments"><span class="nav-label">Thực nghiệm</span></button></nav></div>
 <main id="main-content" tabindex="-1">
 <div class="heading"><div><p class="eyebrow">Nghiệp vụ tuyển sinh / Mô phỏng</p><h1>@Title</h1><p>Không phải cổng tuyển sinh chính thức. Không nhập dữ liệu cá nhân thật.</p></div>@if(Accounts.IsAdmin(actor)){<button class="secondary" @onclick="Export">Xuất JSON phiên làm việc</button>}</div>
+@if(intake is not null)
+{
+    <div class="intake-banner"><strong>@intake.Name · @intake.State(DateTimeOffset.UtcNow)</strong><span>@intake.Schedule</span></div>
+}
 <section class="panel storage-strip"><div class="storage-copy"><strong>Kho @StorageLabel cục bộ · bản lưu @storeVersion</strong><p role="status">@storageStatus</p></div><div class="actions">@if(dirty){<button @onclick="RetrySave">Thử lưu lại</button>}<button class="secondary" @onclick="AskReload">Nạp lại từ @StorageLabel</button></div>@if(askReload){<div class="storage-confirm"><p>Nạp lại sẽ bỏ các thay đổi chưa lưu và phiếu đang nhập.</p><button @onclick="Reload">Xác nhận nạp lại</button><button class="secondary" @onclick="CancelReload">Hủy</button></div>}</section>
 @if (!string.IsNullOrEmpty(message)) { <div role="status" class="notice">@message <button class="small" @onclick="ClearMessage">Đóng</button></div> }
 @if (tab == 0)
@@ -36,6 +39,7 @@ else
 </div>
 @if(Accounts.IsAdmin(actor))
 {
+    <IntakeManager Actor="actor" ActiveId="Store.IntakeId" Changed="RefreshIntake" />
     <section class="panel admin-center"><h2>Trung tâm quản trị</h2><p>Kho @StorageLabel phiên bản @storeVersion · @(dirty ? "Có thay đổi chưa lưu" : "Không có thay đổi chưa lưu trong phiên này")</p><p>Quản trị viên có quyền xuất JSON nghiệp vụ và đặt lại kho demo. JSON không bao gồm tệp gốc hoặc OCR; sao lưu database riêng trước khi đặt lại.</p><div class="actions"><button class="secondary" @onclick="Export">Xuất JSON</button><button class="secondary" @onclick="Statistics">Thống kê</button><button class="secondary" @onclick="Logs">Nhật ký AVL</button></div></section>
 }
 <div class="grid"><section class="panel"><h2>Quy trình mô phỏng</h2><ol class="steps"><li>Nhập phiếu và xác thực mật khẩu + OTP mô phỏng.</li><li>Tiếp nhận bằng danh sách liên kết, chống trùng bằng bảng băm và đưa vào FIFO.</li><li>Đối chiếu học bạ, chứng nhận ưu tiên; yêu cầu bổ sung khi sai lệch.</li><li>Xếp hạng điểm mẫu bằng Max-Heap, giới hạn theo chỉ tiêu giả lập.</li><li>Tra cứu, thống kê và ghi nhật ký AVL.</li></ol><div class="actions"><button @onclick="NewRegistration">Nhập phiếu đăng ký dự thi</button>@if(Accounts.IsAdmin(actor)){<button class="secondary" @onclick="AskEmpty">Bắt đầu phiên trống</button>}</div>@if(askEmpty){<p>Xóa toàn bộ hồ sơ, lịch sử, chứng từ, OCR và mã tra cứu trong kho @StorageLabel demo. Xuất JSON trước nếu cần (JSON không chứa tệp). Xác nhận?</p><div class="actions"><button @onclick="StartEmpty">Xác nhận</button><button class="secondary" @onclick="CancelEmpty">Hủy</button></div>}</section><section class="panel"><h2>Toàn vẹn dữ liệu</h2><p class="integrity">@(workspace.CheckInvariant() ? "Đạt kiểm tra nội bộ" : "Phát hiện bất nhất")</p><p>Hồ sơ chờ phải xuất hiện đúng một lần trong hàng đợi; hồ sơ khác không được xuất hiện. Lịch sử thẩm định vẫn được lưu khi nộp lại phiếu.</p><p>Dữ liệu nghiệp vụ được tự lưu sau mỗi thay đổi thành công. Phiếu đang nhập, OTP và dữ liệu đối chiếu chưa ghi kết quả chỉ tồn tại trong phiên.</p></section></div>
@@ -116,7 +120,7 @@ else if(tab == 2)
             <div class="review-pair">
                 @if (!dirty)
                 {
-                    <ReviewSource Actor="actor" Applicant="current" Version="storeVersion" Evidence="extended"
+                    <ReviewSource Store="Store" Actor="actor" Applicant="current" Version="storeVersion" Evidence="extended"
                         Form="full" OnApplied="OnSourceApplied" @key="(current.Id,current.Revision,storeVersion,extended)"/>
                 }
                 <div class="review-inputs">
@@ -128,7 +132,7 @@ else if(tab == 2)
         @if (!dirty)
         {
             <details class="panel review-archive"><summary>Kho chứng từ · quản lý tệp, phiên bản cũ và kết quả OCR đã lưu</summary>
-                <DocumentArchive Applicant="current" Version="storeVersion" @key="current.Id" />
+                <DocumentArchive Store="Store" Applicant="current" Version="storeVersion" @key="current.Id" />
             </details>
         }
         <section class="panel review-actions">
@@ -244,7 +248,7 @@ else if(tab == 8)
             else if(selected.Status==FileStatus.Verified){<p>Đã đối chiếu dữ liệu mẫu. @(selected.HasRankingScores ? "Có đủ điểm cho công thức xếp hạng mẫu." : "Chưa đủ điểm cho công thức xếp hạng mẫu.")</p>}
             else {<p>Hồ sơ đã lưu trữ; chỉ xem lịch sử.</p>}
         </section>
-        @if (!dirty){<DocumentArchive Applicant="selected" Version="storeVersion" @key="selected.Id" />}
+        @if (!dirty){<DocumentArchive Store="Store" Applicant="selected" Version="storeVersion" @key="selected.Id" />}
         else {<p>Hãy lưu dữ liệu nghiệp vụ trước khi sử dụng kho chứng từ.</p>}
         <section class="panel"><h2>Lịch sử các lần thẩm định</h2>
             @if(workspace.ReviewHistory(selected.Id).Count==0){<p>Chưa có lần thẩm định nào.</p>}
@@ -293,12 +297,16 @@ else
 <LearningLabView />
 <section class="panel"><h2>Đồ thị chuyển trạng thái hồ sơ</h2><p>BFS tìm đường qua các trạng thái; kết quả chỉ để minh họa, không tự thay đổi hồ sơ.</p><div class="fields inline"><label>Bắt đầu<select @bind="fromStatus">@foreach(var s in Enum.GetValues<FileStatus>()){<option value="@s">@Labels.Status(s)</option>}</select></label><label>Đích<select @bind="toStatus">@foreach(var s in Enum.GetValues<FileStatus>()){<option value="@s">@Labels.Status(s)</option>}</select></label></div><div class="queue">@foreach(var s in Workflow.Path(fromStatus,toStatus)){<span>@Labels.Status(s)</span>}</div>@if(Workflow.Path(fromStatus,toStatus).Count==0){<p>Không có đường chuyển trạng thái.</p>}</section><section class="panel"><h2>Kiến thức áp dụng</h2><div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>CTDL / GT</th><th>Vai trò</th></tr></thead><tbody><tr><td>Linked List</td><td>Lưu hồ sơ theo thứ tự tiếp nhận</td></tr><tr><td>Hash Table</td><td>Tra mã và chống trùng</td></tr><tr><td>Circular Queue</td><td>Hàng đợi kiểm tra</td></tr><tr><td>Trie</td><td>Tìm tiền tố tên</td></tr><tr><td>Merge Sort / Binary Search</td><td>Sắp xếp và truy vấn</td></tr><tr><td>Max-Heap</td><td>Xếp hạng mẫu</td></tr><tr><td>AVL Tree</td><td>Nhật ký theo khóa duy nhất</td></tr><tr><td>Graph / BFS</td><td>Mô hình hóa quy trình</td></tr></tbody></table></div></section>
 }
-<ReviewFileDialog @ref="fileDialog" Picked="PinFile" Removed="UnpinFile" />
+<ReviewFileDialog Store="Store" @ref="fileDialog" Picked="PinFile" Removed="UnpinFile" />
 </main><footer>Đề tài CTDL&amp;GT · Bản mô phỏng độc lập · Không sử dụng cho quyết định tuyển sinh thật</footer>
 }
 @code {
+    private SqliteWorkspaceStore Store=default!;
+    private Intake? intake;
+    private StaffReviewWorkflow StaffFlow=default!;
+    private void RefreshIntake()=>intake=Store.CurrentIntake();
     private ReviewFileDialog fileDialog=default!;
-private string StorageLabel => Store.Provider == "SqlServer" ? "SQL Server" : "SQLite";
+private string StorageLabel => Store?.Provider == "SqlServer" ? "SQL Server" : "SQLite";
 private AdmissionWorkspace workspace = new();
 private bool loaded,dirty,askReload;
 private long storeVersion;
@@ -346,7 +354,7 @@ private void ReleaseReview()
 protected override async Task OnInitializedAsync()
 {
     actor=(await AuthState.GetAuthenticationStateAsync()).User;
-    try {Accounts.RequireStaff(actor);var saved=Store.LoadOrCreate();workspace=saved.Workspace;storeVersion=saved.Version;loaded=true;storageStatus=$"Đã nạp dữ liệu {StorageLabel}.";}
+    try {Accounts.RequireStaff(actor);Store=Intakes.For(actor);StaffFlow=new(Store,Accounts);var saved=Store.LoadOrCreate();RefreshIntake();workspace=saved.Workspace;storeVersion=saved.Version;loaded=true;storageStatus=$"Đã nạp dữ liệu {StorageLabel}.";}
     catch(Exception e) {storageStatus=$"Không mở được {StorageLabel}: "+e.Message;}
 }
 private void Persist()

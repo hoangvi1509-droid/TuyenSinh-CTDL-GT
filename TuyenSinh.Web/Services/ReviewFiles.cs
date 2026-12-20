@@ -19,6 +19,7 @@ public sealed class ReviewFiles(SqliteWorkspaceStore store,DemoAccounts accounts
 {
     private void Authorize(ClaimsPrincipal actor,ReviewFileRequest request)
     {
+        accounts.RequireIntake(actor,store.IntakeId);
         accounts.RequireDocument(actor,request.ApplicantId,staffOnly:request.ReviewedAt is null);
         if(actor.IsInRole(AdmissionRoles.Candidate) && !store.HasCandidateAccess(accounts.RequireCandidate(actor)))
             throw new UnauthorizedAccessException("Phiên tra cứu đã hết hiệu lực.");

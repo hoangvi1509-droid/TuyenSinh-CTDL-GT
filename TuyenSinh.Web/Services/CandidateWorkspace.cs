@@ -10,6 +10,7 @@ public sealed class CandidateWorkspace(SqliteWorkspaceStore store, DemoAccounts 
 {
     private CandidateIdentity RequireCurrentAccess(ClaimsPrincipal user)
     {
+        accounts.RequireIntake(user,store.IntakeId);
         var own=accounts.RequireCandidate(user);
         if(!store.HasCandidateAccess(own))throw new UnauthorizedAccessException("Mã tra cứu không còn hiệu lực.");
         return own;

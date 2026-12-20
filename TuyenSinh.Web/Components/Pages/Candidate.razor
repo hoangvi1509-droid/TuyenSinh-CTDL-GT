@@ -2,8 +2,7 @@
 @attribute [Authorize(Roles = AdmissionRoles.Candidate)]
 @inject AuthenticationStateProvider AuthState
 @inject DemoAccounts Accounts
-@inject CandidateWorkspace Portal
-@inject SqliteWorkspaceStore Store
+@inject IntakeDirectory Intakes
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 <PageTitle>Cổng thí sinh | Tuyển sinh mô phỏng</PageTitle>
@@ -14,6 +13,10 @@
     @if(!string.IsNullOrWhiteSpace(status)){<p class="notice" role="status">@status</p>}
     @if(view is not null && identity is not null)
     {
+        @if(intake is not null)
+        {
+            <div class="intake-banner"><strong>@intake.Name · @intake.State(DateTimeOffset.UtcNow)</strong><span>@intake.Schedule</span></div>
+        }
         @if (!formOpen)
         {
         <section class="panel portal-progress"><h2>Tiến độ hồ sơ</h2><p>Chọn Cập nhật tiến độ để xem thay đổi sau khi cán bộ xử lý.</p>
@@ -51,6 +54,7 @@
             else if(a.Status==FileStatus.Verified){<p><strong>Việc cần làm:</strong> Xem lịch sử thẩm định bên dưới. Đã kiểm tra dữ liệu mô phỏng, không phải kết luận trúng tuyển.</p>}
             else{<p>Hồ sơ đã lưu trữ.</p>}
         }
+        else if(intake is not null && !intake.Accepts(DateTimeOffset.UtcNow)){<p>Đợt này hiện không nhận phiếu mới. Bạn vẫn có thể tra cứu hồ sơ đã nộp.</p>}
         else{<p><strong>Việc cần làm:</strong> Bạn chưa nộp phiếu. Bắt đầu nhập phiếu gồm 5 bước, kiểm tra thông tin rồi xác thực OTP mẫu để nộp.</p><button @onclick="BeginNew" disabled="@formOpen">Bắt đầu đăng ký</button>}
         </section>
         }
@@ -158,7 +162,7 @@
         }
         @if(!formOpen && view.Applicant is Applicant selected)
         {
-            <DocumentArchive @ref="archive" Applicant="selected" Version="view.Version" CandidateMode="true" @key="selected.Id" />
+            <DocumentArchive Store="Store" @ref="archive" Applicant="selected" Version="view.Version" CandidateMode="true" @key="selected.Id" />
             @if(selected.Status==FileStatus.NeedsCorrection)
             {
                 <section class="panel"><h2>Nộp bổ sung chứng từ</h2><p>Đính kèm chứng từ ở kho trên trước. Ghi nội dung bổ sung và gửi để cán bộ thẩm định lại, không tự xác nhận giấy tờ.</p><label>Nội dung bổ sung<textarea rows="3" maxlength="500" @bind="note" @bind:event="oninput"></textarea></label><button disabled="@string.IsNullOrWhiteSpace(note)" @onclick="Supplement">Gửi yêu cầu thẩm định lại</button></section>
@@ -177,9 +181,13 @@
             <section class="panel"><h2>Nhật ký hồ sơ của tôi</h2><div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Thời gian</th><th>Hoạt động</th></tr></thead><tbody>@foreach(var entry in view.Timeline){<tr><td>@entry.Time.ToString("dd/MM/yyyy HH:mm:ss")</td><td>@entry.Action</td></tr>}</tbody></table></div></section>
         }
     }
-<ReviewFileDialog @ref="fileDialog" />
+<ReviewFileDialog Store="Store" @ref="fileDialog" />
 </main><footer>Đề tài CTDL&amp;GT · Cổng thí sinh mô phỏng · Không nhập dữ liệu cá nhân thật</footer>
 @code {
+    private SqliteWorkspaceStore Store=default!;
+    private Intake? intake;
+    private CandidateWorkspace Portal=default!;
+    private void RefreshIntake()=>intake=Store.CurrentIntake();
     private ReviewFileDialog fileDialog=default!;
     private DocumentArchive? archive;
     private ElementReference stepHeading;
@@ -210,7 +218,7 @@
         "Kiểm tra ngành, tổ hợp và chứng chỉ, sau đó tích ô xác nhận cuối phiếu.",
         "Đọc lại thông tin, gửi OTP mẫu rồi nhập 6 số trên màn hình. Quay lại sửa phiếu sẽ hủy OTP."
     ];
-    private string StorageLabel => Store.Provider == "SqlServer" ? "SQL Server" : "SQLite";
+    private string StorageLabel => Store?.Provider == "SqlServer" ? "SQL Server" : "SQLite";
     private ClaimsPrincipal actor=new(new ClaimsIdentity());
     private CandidateIdentity? identity;
     private CandidateView? view;
@@ -299,7 +307,16 @@
     }
 
     private string status="", name="",birth="",group="Nhóm A",priority=RegistrationRules.NoPriority,sms="",code="",note="";
-    protected override async Task OnInitializedAsync(){actor=(await AuthState.GetAuthenticationStateAsync()).User;Refresh();}
+    protected override async Task OnInitializedAsync()
+    {
+        actor=(await AuthState.GetAuthenticationStateAsync()).User;
+        try
+        {
+            Store=Intakes.For(actor);Portal=new(Store,Accounts);
+            Refresh();
+        }
+        catch(Exception){status="Không mở được đợt tuyển sinh. Hãy đăng nhập lại bằng mã tra cứu.";}
+    }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if(firstRender)draftLoop=AutosaveAsync(draftStop.Token);
@@ -367,7 +384,7 @@
         if(UploadPending())return;
         try
         {
-            identity=Accounts.RequireCandidate(actor);view=Portal.Load(actor);ResetForm();
+            RefreshIntake();identity=Accounts.RequireCandidate(actor);view=Portal.Load(actor);ResetForm();
             var saved=Portal.LoadDraft(actor);
             if(saved is not null)
             {

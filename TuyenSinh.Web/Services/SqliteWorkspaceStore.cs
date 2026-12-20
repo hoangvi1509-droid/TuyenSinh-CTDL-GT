@@ -36,11 +36,13 @@ public sealed partial class SqliteWorkspaceStore
     private DbConnection Open()
     {
         DbConnection c=sqlServer ? new SqlConnection(connectionString) : new SqliteConnection(connectionString);
+        if(IntakeId>0)Scopes.Add(c,new(IntakeId));
         try{c.Open();return c;}catch{c.Dispose();throw;}
     }
     private static DbCommand Command(DbConnection c, DbTransaction t, string sql, params (string Key, object Value)[] args)
     {
         var cmd=c.CreateCommand();cmd.Transaction=t;
+        sql=ScopeSql(c,sql);
         bool server=c is SqlConnection;
         cmd.CommandText=server?Regex.Replace(sql,@"\$[A-Za-z][A-Za-z0-9_]*",m=>"@"+m.Value[1..]):sql;
         foreach(var arg in args)
@@ -93,7 +95,13 @@ public sealed partial class SqliteWorkspaceStore
     public StoredWorkspace LoadOrCreate()
     {
         using var c=Open();using var t=BeginStore(c);
+        var saved=Initialize(c,t);
+        t.Commit();return saved;
+    }
+    private StoredWorkspace Initialize(DbConnection c,DbTransaction t)
+    {
         using(var cmd=Command(c,t,sqlServer?SqlServerSchema:Schema))cmd.ExecuteNonQuery();
+        if(IntakeId==0)EnsureDirectory(c,t,sqlServer);
         PurgeExpiredDrafts(c,t);
         StoredWorkspace? stored=null;
         using(var cmd=Command(c,t,"SELECT version,snapshot FROM workspace WHERE id=1"))
@@ -104,7 +112,7 @@ public sealed partial class SqliteWorkspaceStore
         if(stored is null)
         {
             if(sqlServer && SchemaVersion(c,t)==2)throw new InvalidOperationException("Kho SQL v2 thiếu workspace.");
-            var sample=AdmissionWorkspace.Sample();
+            var sample=IntakeId==0?AdmissionWorkspace.Sample():new AdmissionWorkspace();
             using(var cmd=Command(c,t,"INSERT INTO workspace(id,version,snapshot) VALUES(1,1,$s)",("$s",sample.SnapshotJson())))cmd.ExecuteNonQuery();
             stored=new(1,sample);
         }
@@ -113,7 +121,7 @@ public sealed partial class SqliteWorkspaceStore
             if(SchemaVersion(c,t)==1)UpgradeRelational(c,t,stored.Workspace);
             stored=ReadWorkspace(c,t);
         }
-        t.Commit();return stored;
+        return stored;
     }
     // A receipt is a random 128-bit secret, kept separate from the visible applicant ID.
     // Only its hash is persisted. This table is additive; old records get no invented receipt.
@@ -123,6 +131,7 @@ public sealed partial class SqliteWorkspaceStore
         if(!RegistrationRules.IsDemoPhone(phone))throw new ArgumentException("Chỉ chọn số điện thoại mẫu.");
         _=LoadOrCreate();
         using var c=Open();using var t=BeginStore(c);
+        RequireWindow(c,t);
         using(var limit=Command(c,t,"SELECT "+(sqlServer?"COUNT_BIG(*)":"count(*)")+" FROM candidate_access"))
             if((long)limit.ExecuteScalar()!>=500)throw new InvalidOperationException("Kho thử nghiệm đã đạt giới hạn.");
         string id="WEB-"+Convert.ToHexString(RandomNumberGenerator.GetBytes(10));
@@ -168,7 +177,8 @@ public sealed partial class SqliteWorkspaceStore
         // Kiểm tra bản chụp có thể phục dựng trước khi commit.
         _=AdmissionWorkspace.Restore(snapshot);
         using var c=Open();using var t=BeginStore(c);
-        _=RequireVersion(c,t,expectedVersion);
+        var previous=AdmissionWorkspace.Restore(RequireVersion(c,t,expectedVersion));
+        if(workspace.All().Any(a=>previous.Find(a.Id) is null))RequireWindow(c,t);
         if(own is not null){RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);CheckDraftTag(c,t,own.ApplicantId,draftTag);EraseDraft(c,t,own.ApplicantId);}
         if(reset){using var erase=Command(c,t,"DELETE FROM review_hold; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
         else ProtectHeldHead(c,t,workspace);

@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V5.7 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V5.8 (mô phỏng)
+
+[Quản lý các đợt tuyển sinh](Docs/V5_8_INTAKES.md)
 
 [Chọn tệp và trang PDF làm căn cứ](Docs/V5_7_BASIS.md)
 

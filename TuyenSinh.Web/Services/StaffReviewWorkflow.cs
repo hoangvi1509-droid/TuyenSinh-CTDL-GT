@@ -18,6 +18,7 @@ public sealed class StaffReviewWorkflow(SqliteWorkspaceStore store, DemoAccounts
 {
     private (string Officer,string Session) Actor(ClaimsPrincipal user)
     {
+        accounts.RequireIntake(user,store.IntakeId);
         accounts.RequireStaff(user);
         return (user.FindFirstValue(ClaimTypes.NameIdentifier)!,user.FindFirstValue(AdmissionRoles.SessionClaim)!);
     }

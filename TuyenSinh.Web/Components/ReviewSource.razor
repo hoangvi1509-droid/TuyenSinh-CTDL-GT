@@ -1,4 +1,3 @@
-@inject SqliteWorkspaceStore Store
 @inject DemoAccounts Accounts
 @inject IJSRuntime JS
 <aside class="panel review-source" aria-label="Chứng từ đã nộp">
@@ -51,6 +50,7 @@
 </aside>
 
 @code {
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=default!;
     [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=default!;
     [Parameter,EditorRequired] public Applicant Applicant {get;set;}=default!;
     [Parameter,EditorRequired] public Exam2026 Form {get;set;}=default!;
@@ -72,7 +72,7 @@
         rows.Clear();missing=[];index=0;
         try
         {
-            Accounts.RequireDocument(Actor,Applicant.Id,staffOnly:true);
+            Accounts.RequireIntake(Actor,Store.IntakeId);Accounts.RequireDocument(Actor,Applicant.Id,staffOnly:true);
             rows=Store.Documents(Version,Applicant.Id)
                 .Where(x=>x.Revision==Applicant.Revision)
                 .OrderBy(x=>Array.IndexOf(SqliteWorkspaceStore.Kinds,x.Kind)).ThenByDescending(x=>x.Id).ToList();
@@ -100,7 +100,7 @@
         int requested=generation;
         try
         {
-            Accounts.RequireDocument(Actor,Applicant.Id,staffOnly:true);
+            Accounts.RequireIntake(Actor,Store.IntakeId);Accounts.RequireDocument(Actor,Applicant.Id,staffOnly:true);
             var file=Store.GetDocument(Version,Applicant.Id,rows[index].Id);
             if(file.Info.Revision!=Applicant.Revision)throw new InvalidOperationException();
             using var stream=new DotNetStreamReference(new MemoryStream(file.Data,writable:false));

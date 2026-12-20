@@ -65,7 +65,9 @@ if(provider.Equals("SqlServer",StringComparison.OrdinalIgnoreCase))
 else if(provider.Equals("Sqlite",StringComparison.OrdinalIgnoreCase))store=new SqliteWorkspaceStore(storePath);
 else throw new InvalidOperationException("TUYENSINH_STORE_PROVIDER chỉ nhận Sqlite hoặc SqlServer.");
 Console.WriteLine("Storage provider: "+store.Provider);
+if(provider.Equals("Sqlite",StringComparison.OrdinalIgnoreCase))_=store.LoadOrCreate();
 builder.Services.AddSingleton(store);
+builder.Services.AddSingleton<IntakeDirectory>();
 builder.Services.AddSingleton<CandidateWorkspace>();
 builder.Services.AddSingleton<StaffReviewWorkflow>();
 var app = builder.Build();

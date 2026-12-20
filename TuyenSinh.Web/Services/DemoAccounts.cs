@@ -19,7 +19,7 @@ public sealed record CandidateIdentity(string ApplicantId, string Phone);
 public sealed class DemoAccounts
 {
     private sealed record Account(string Name, string Role, byte[] Salt, byte[] Hash);
-    private sealed record Session(string Id, string Name, string Role, CandidateIdentity? Candidate, DateTimeOffset Until);
+    private sealed record Session(string Id, string Name, string Role, CandidateIdentity? Candidate, DateTimeOffset Until,int Intake);
     private readonly List<Account> accounts = new();
     private readonly List<Session> sessions = new();
     private readonly object gate = new();
@@ -39,7 +39,7 @@ public sealed class DemoAccounts
         byte[] salt=RandomNumberGenerator.GetBytes(16);
         accounts.Add(new(name,role,salt,Derive(password,salt)));
     }
-    public ClaimsPrincipal? SignIn(string name, string password)
+    public ClaimsPrincipal? SignIn(string name, string password,int intake=0)
     {
         if(name.Length>64 || password.Length>128) return null;
         Account? account=null;
@@ -50,13 +50,13 @@ public sealed class DemoAccounts
         bool valid=CryptographicOperations.FixedTimeEquals(actual,check.Hash);
         CryptographicOperations.ZeroMemory(actual);
         if(account is null || !valid)return null;
-        return CreateSession(account.Name,account.Role,null);
+        return CreateSession(account.Name,account.Role,null,intake);
     }
     // Called only by server code after creating or validating a receipt with the store.
     // No candidate account or password is created.
-    public ClaimsPrincipal? OpenCandidateSession(CandidateIdentity own)
-        => CreateSession(own.ApplicantId,AdmissionRoles.Candidate,own);
-    private ClaimsPrincipal? CreateSession(string name,string role,CandidateIdentity? own)
+    public ClaimsPrincipal? OpenCandidateSession(CandidateIdentity own,int intake=0)
+        => CreateSession(own.ApplicantId,AdmissionRoles.Candidate,own,intake);
+    private ClaimsPrincipal? CreateSession(string name,string role,CandidateIdentity? own,int intake)
     {
         lock(gate)
         {
@@ -64,7 +64,7 @@ public sealed class DemoAccounts
             sessions.RemoveAll(s=>s.Until<=now);
             if(sessions.Count>=64)return null;
             string sid=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-            sessions.Add(new(sid,name,role,own,now+SessionDuration));
+            sessions.Add(new(sid,name,role,own,now+SessionDuration,intake));
             return new(new ClaimsIdentity(new[] {new Claim(ClaimTypes.NameIdentifier,name),new Claim(ClaimTypes.Name,name),new Claim(ClaimTypes.Role,role),new Claim(AdmissionRoles.SessionClaim,sid)},"DemoCookie"));
         }
     }
@@ -80,6 +80,11 @@ public sealed class DemoAccounts
             foreach(var s in sessions) if(s.Id==sid && s.Name==name && user.IsInRole(s.Role))return s;
             return null;
         }
+    }
+    public int IntakeId(ClaimsPrincipal user)=>ActiveSession(user)?.Intake??throw new UnauthorizedAccessException("Phiên đã hết hạn.");
+    public void RequireIntake(ClaimsPrincipal user,int id)
+    {
+        if(IntakeId(user)!=id)throw new UnauthorizedAccessException("Phiên không thuộc đợt tuyển sinh này.");
     }
     public bool IsActive(ClaimsPrincipal user)=>ActiveSession(user) is not null;
     public void Revoke(ClaimsPrincipal user)
