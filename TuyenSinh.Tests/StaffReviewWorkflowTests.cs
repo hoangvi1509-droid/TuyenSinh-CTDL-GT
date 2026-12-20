@@ -32,6 +32,41 @@ public class StaffReviewWorkflowTests
         ws.Add(new Applicant("B","Hồ sơ mẫu B","Nhóm A",7,7,7,false));
         store.Save(ws,initial.Version,true);
     }
+    [TestMethod] public void PulseTracksRealWorkAndHidesOtherOfficers()
+    {
+        var v=workflow.Load(first).Saved.Version;
+        var t=Claim(first);
+        Assert.AreEqual(1,store.ReadPulse(second,accounts).Waiting);
+        Assert.AreEqual(0,store.ReadPulse(second,accounts).Officers.Length);
+        workflow.Complete(first,v,t.Token,"A",1,null,"Kiểm tra mẫu");
+        var p=store.ReadPulse(first,accounts);
+        Assert.AreEqual(1,p.Officers.Single().Completed);
+        Assert.AreEqual(60L,p.MinutesLeft!.Value);
+    }
+    [TestMethod] public void PulseExcludesExpiredHoldAndNonCompletions()
+    {
+        var t=Claim(first);
+        clock.Now=clock.Now.AddMinutes(6);
+        var p=store.ReadPulse(first,accounts);
+        Assert.AreEqual(2,p.Waiting);
+        Assert.AreEqual(0,p.InProgress);
+        Assert.IsNull(p.MinutesLeft);
+    }
+    [TestMethod] public void PulseBoundsAndForecast()
+    {
+        var now=clock.Now;
+        ReviewActivity At(int minutes)=>new(1,"A",1,"a","Ghi kết quả: Cần bổ sung",now.AddMinutes(minutes));
+        var p=QueuePulse.Build(now,3,[At(-60),At(-59),At(-30),At(0),At(1)],[]);
+        Assert.AreEqual(3,p.Officers.Single().Corrected);
+        Assert.AreEqual(2,p.AfterThirty!.Value);
+        Assert.AreEqual(60L,p.MinutesLeft!.Value);
+        Assert.AreEqual(0L,QueuePulse.Build(now,0,[],[]).MinutesLeft!.Value);
+    }
+    [TestMethod] public void RevokedOfficerCannotRefresh()
+    {
+        accounts.Revoke(first);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.ReadPulse(first,accounts));
+    }
     [TestCleanup] public void Cleanup(){SqliteConnection.ClearAllPools();if(Directory.Exists(dir))Directory.Delete(dir,true);}
     private ReviewTicket Claim(ClaimsPrincipal user)
     {
