@@ -32,8 +32,7 @@
         }
         @if(view.Applicant?.Status == FileStatus.NeedsCorrection && view.Rounds.Count > 0)
         {
-            var latest = view.Rounds[^1];
-            <div class="portal-alert"><strong>Cần xử lý @latest.IssueCount mục theo lần thẩm định gần nhất</strong><p>@latest.Note</p><ul class="review-issues">@foreach(var issue in latest.Items){if(!issue.Matches){<li>@issue.Field — Phiếu: @issue.Declared; Chứng từ: @issue.Evidence</li>}}</ul></div>
+            <CorrectionList Round="@(view.Rounds[^1])" Edit="OpenCorrection" Attach="OpenUpload"/>
         }
         </section>
         <section class="panel"><h2>Mã phiếu: @identity.ApplicantId</h2><p>Số điện thoại mẫu: @identity.Phone</p>
@@ -73,6 +72,13 @@
                 <p class="step-hint">@Tips[step-1]</p>
                 <small class="muted" role="status">@draftStatus</small>
             </section>
+            @if(view.Applicant?.Status==FileStatus.NeedsCorrection && view.Rounds.Count>0)
+            {
+                <details class="panel correction-reminder">
+                    <summary>Đối chiếu với lần thẩm định trước · @(view.Rounds[^1].IssueCount) mục cần xem</summary>
+                    <CorrectionList Round="@(view.Rounds[^1])" Editing="true" Edit="OpenCorrection" />
+                </details>
+            }
             @if(step==1 && view.Applicant is null)
             {
                 <section class="panel practice-choice">
@@ -146,7 +152,7 @@
         }
         @if(!formOpen && view.Applicant is Applicant selected)
         {
-            <DocumentArchive Applicant="selected" Version="view.Version" CandidateMode="true" @key="selected.Id" />
+            <DocumentArchive @ref="archive" Applicant="selected" Version="view.Version" CandidateMode="true" @key="selected.Id" />
             @if(selected.Status==FileStatus.NeedsCorrection)
             {
                 <section class="panel"><h2>Nộp bổ sung chứng từ</h2><p>Đính kèm chứng từ ở kho trên trước. Ghi nội dung bổ sung và gửi để cán bộ thẩm định lại, không tự xác nhận giấy tờ.</p><label>Nội dung bổ sung<textarea rows="3" maxlength="500" @bind="note"></textarea></label><button @onclick="Supplement">Gửi yêu cầu thẩm định lại</button></section>
@@ -160,7 +166,26 @@
     }
 </main><footer>Đề tài CTDL&amp;GT · Cổng thí sinh mô phỏng · Không nhập dữ liệu cá nhân thật</footer>
 @code {
+    private DocumentArchive? archive;
     private ElementReference stepHeading;
+    private bool UploadPending()
+    {
+        if(formOpen || archive?.HasPendingUpload!=true)return false;
+        status="Bạn có tệp chưa lưu. Hãy lưu hoặc bỏ tệp đã chọn trước khi tiếp tục.";
+        return true;
+    }
+    private void OpenCorrection(CorrectionTarget target)
+    {
+        if(view?.Applicant?.Status!=FileStatus.NeedsCorrection || target.Step is <1 or >4)return;
+        if(!formOpen)BeginEdit();
+        if(formOpen)GoToIssue(new(target.Step,target.Field,""));
+    }
+    private async Task OpenUpload(string kind)
+    {
+        if(formOpen || view?.Applicant?.Status!=FileStatus.NeedsCorrection || archive is null || UploadPending())return;
+        status="";
+        await archive.OpenCandidateUpload(kind);
+    }
     private bool revealStep;
     private static readonly string[] Tips =
     [
@@ -324,6 +349,7 @@
     }
     private void Refresh()
     {
+        if(UploadPending())return;
         try
         {
             identity=Accounts.RequireCandidate(actor);view=Portal.Load(actor);ResetForm();
@@ -365,9 +391,12 @@
     }
     private void BeginEdit()
     {
+        if(formOpen || UploadPending())return;
         if(view?.Applicant is not Applicant a || a.Status!=FileStatus.NeedsCorrection || a.Registration is not RegistrationDetails d)return;
         if(!Accounts.IsActive(actor)){status="Phiên hết hạn. Mở lại hồ sơ bằng mã tra cứu bí mật.";return;}
         ResetForm();name=a.Name;birth=d.BirthDate;group=a.Group;priority=d.Priority;exam=d.Form2026?.Copy()??new();
+        // A revised declaration needs fresh confirmation. Keep the original application unchanged.
+        exam.Declaration=false;
         draftRevision=a.Revision;formOpen=true;status="";revealStep=true;PersistDraft();
     }
     private void FillSample(){if(identity is null||view?.Applicant is not null)return;name="Thí sinh giả lập "+identity.ApplicantId;birth="2008-01-01";exam=Exam2026.Sample();exam.Identity="CC-MAU-"+identity.ApplicantId;exam.ExamNumber="SBD-MAU-"+identity.ApplicantId;priority=RegistrationRules.NoPriority;}
@@ -384,5 +413,5 @@
     private void RequestOtp(){if(!formOpen||step!=5)return;try{if(!ReviewReady())return;var own=Accounts.RequireCandidate(actor);var draft=RegistrationDraft();sms=otp.Issue("Demo@12345",own.ApplicantId,own.Phone);otpDraft=DraftKey(draft);code="";status="Đã tạo OTP điện thoại mô phỏng.";}catch(Exception e){status=e.Message;}}
     private void ConfirmOtp(){if(!formOpen||step!=5)return;try{var own=Accounts.RequireCandidate(actor);bool ok=otp.Confirm(code,own.ApplicantId,own.Phone);code="";if(ok)sms="";status=ok?"OTP hợp lệ.":"OTP sai, hết hạn hoặc quá số lần thử.";}catch(Exception e){status=e.Message;}}
     private void Submit(){if(view is null||!formOpen||step!=5)return;try{if(!ReviewReady())return;var a=RegistrationDraft();if(!DraftVerified())throw new InvalidOperationException("Phiếu đã thay đổi hoặc OTP hết hiệu lực. Xác thực lại nội dung mới.");if(!PersistDraft())throw new InvalidOperationException("Không thể lưu phiếu nháp hiện tại. Kiểm tra thông báo trên phiếu.");var latest=Portal.Load(actor);if((latest.Applicant?.Revision??0)!=draftRevision||latest.Applicant?.Status!=view.Applicant?.Status)throw new InvalidOperationException("Trạng thái hồ sơ đã thay đổi. Tải lại trang.");view=Portal.Submit(actor,latest.Version,a,otp,draftTag);ResetForm();status=$"Đã lưu phiếu vào {StorageLabel} và đưa vào cuối FIFO.";}catch(Exception e){status=e.Message;}}
-    private void Supplement(){if(view is null)return;try{view=Portal.Supplement(actor,view.Version,note);note="";ResetForm();status="Đã ghi nhận bổ sung và đưa lại vào FIFO.";}catch(Exception e){status=e.Message;}}
+    private void Supplement(){if(view is null || UploadPending())return;try{view=Portal.Supplement(actor,view.Version,note);note="";ResetForm();status="Đã ghi nhận bổ sung và đưa lại vào FIFO.";}catch(Exception e){status=e.Message;}}
 }

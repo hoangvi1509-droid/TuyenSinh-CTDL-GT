@@ -86,6 +86,14 @@
     private IBrowserFile? chosen;
     private string kind=SqliteWorkspaceStore.Kinds[0],status="";
     private int page=1, fileKey;
+    public bool HasPendingUpload=>busy || chosen is not null;
+    public async Task OpenCandidateUpload(string value)
+    {
+        if(!CandidateMode || Applicant.Status!=FileStatus.NeedsCorrection || HasPendingUpload ||
+           !SqliteWorkspaceStore.Kinds.Contains(value))return;
+        await PickKind(value);
+        StateHasChanged();
+    }
     private async Task PickKind(string value)
     {
         if(chosen is not null || busy)return;

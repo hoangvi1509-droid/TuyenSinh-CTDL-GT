@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V5.3 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V5.4 (mô phỏng)
+
+[Thí sinh xử lý yêu cầu bổ sung](Docs/V5_4_CORRECTIONS.md) · Đến ô cần sửa hoặc chọn loại giấy tờ từ từng dòng sai lệch.
 
 [Đối chiếu hồ sơ, xem ảnh đã nộp và dùng OCR](Docs/V5_3_REVIEW.md) · Thực hành cán bộ với mẫu A khớp và mẫu B có 4 mục cần xử lý.
 
