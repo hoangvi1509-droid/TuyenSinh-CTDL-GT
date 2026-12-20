@@ -14,12 +14,13 @@ public static class AdmissionRoles
 }
 public sealed record CandidateIdentity(string ApplicantId, string Phone);
 
-/// <summary>Fixed, fictitious accounts for a local teaching demo. Sessions are server-side,
+/// <summary>Local training accounts and optional individual accounts. Sessions are server-side,
 /// bounded, revoked on logout and invalidated by process restart. No real identity verification.</summary>
-public sealed class DemoAccounts
+public sealed partial class DemoAccounts
 {
     private sealed record Account(string Name, string Role, byte[] Salt, byte[] Hash);
-    private sealed record Session(string Id, string Name, string Role, CandidateIdentity? Candidate, DateTimeOffset Until,int Intake,long GrantVersion);
+    private sealed record Session(string Id, string Name, string Role, CandidateIdentity? Candidate, DateTimeOffset Until,int Intake,long GrantVersion)
+    { public Guid Reference {get;}=Guid.NewGuid(); }
     private readonly List<Account> accounts = new();
     private readonly List<Session> sessions = new();
     private readonly object gate = new();
@@ -41,9 +42,11 @@ public sealed class DemoAccounts
         byte[] salt=RandomNumberGenerator.GetBytes(16);
         accounts.Add(new(name,role,salt,Derive(password,salt)));
     }
-    public ClaimsPrincipal? SignIn(string name, string password,int intake=0)
+    public ClaimsPrincipal? SignIn(string name, string password,int intake=0,string otp="")
     {
         if(name.Length>64 || password.Length>128) return null;
+        string login=LoginName(name);
+        if(PersonalOnly || OfficerName(login))return PersonalSignIn(login,password,intake,otp);
         Account? account=null;
         foreach(var a in accounts) if(a.Name==name.Trim().ToLowerInvariant()) {account=a;break;}
         // Perform the same derivation for unknown names to reduce timing differences.
@@ -105,6 +108,10 @@ public sealed class DemoAccounts
         if(IntakeId(user)!=id)throw new UnauthorizedAccessException("Phiên không thuộc đợt tuyển sinh này.");
     }
     public bool IsActive(ClaimsPrincipal user)=>ActiveSession(user) is not null;
+    internal void ForgetStaffSessions(string name,int intake)
+    {
+        lock(gate)sessions.RemoveAll(s=>s.Role==AdmissionRoles.Staff && s.Name==name && s.Intake==intake);
+    }
     public void Revoke(ClaimsPrincipal user)
     {
         string? sid=user.FindFirstValue(AdmissionRoles.SessionClaim);

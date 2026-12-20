@@ -20,7 +20,9 @@ builder.Services.AddRazorComponents().AddInteractiveServerComponents(options =>
 });
 builder.Services.AddScoped<CircuitHandler, ConnectionDiagnostics>();
 builder.Services.AddCascadingAuthenticationState();
-builder.Services.AddSingleton(sp=>new DemoAccounts(TimeProvider.System,sp.GetRequiredService<SqliteWorkspaceStore>()));
+builder.Services.AddDataProtection();
+builder.Services.AddSingleton(sp=>new DemoAccounts(TimeProvider.System,sp.GetRequiredService<SqliteWorkspaceStore>(),
+    sp.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(),Environment.GetEnvironmentVariable("TUYENSINH_ADMIN_ACTIVATION")));
 builder.Services.AddSingleton<IntakeAccess>();
 builder.Services.AddScoped<AuthenticationStateProvider, DemoRevalidatingStateProvider>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options => {
@@ -39,6 +41,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(options=>{
     options.RejectionStatusCode=429;
+    options.AddFixedWindowLimiter("activate-officer",o=>{o.PermitLimit=10;o.Window=TimeSpan.FromMinutes(1);o.QueueLimit=0;});
     options.AddFixedWindowLimiter("demo-login",o=>{o.PermitLimit=12;o.Window=TimeSpan.FromMinutes(1);o.QueueLimit=0;});
     options.AddFixedWindowLimiter("candidate-access",o=>{o.PermitLimit=12;o.Window=TimeSpan.FromMinutes(1);o.QueueLimit=0;});
 });
@@ -72,6 +75,7 @@ builder.Services.AddSingleton<IntakeDirectory>();
 builder.Services.AddSingleton<CandidateWorkspace>();
 builder.Services.AddSingleton<StaffReviewWorkflow>();
 var app = builder.Build();
+_=app.Services.GetRequiredService<DemoAccounts>();
 app.Use(async (context,next) => {
     var ip=context.Connection.RemoteIpAddress;
     if(ip is null || !System.Net.IPAddress.IsLoopback(ip.IsIPv4MappedToIPv6?ip.MapToIPv4():ip)) { context.Response.StatusCode=403; return; }
@@ -88,6 +92,8 @@ app.MapGet("/", AuthPages.CandidateLanding).AllowAnonymous();
 app.MapGet("/candidate", AuthPages.CandidateLanding).AllowAnonymous();
 app.MapPost("/candidate/start", AuthPages.StartCandidate).AllowAnonymous().RequireRateLimiting("candidate-access");
 app.MapPost("/candidate/access", AuthPages.AccessCandidate).AllowAnonymous().RequireRateLimiting("candidate-access");
+app.MapGet("/activate", AuthPages.Activation).AllowAnonymous();
+app.MapPost("/activate", AuthPages.Enroll).AllowAnonymous().RequireRateLimiting("activate-officer");
 app.MapGet("/login", AuthPages.Login).AllowAnonymous();
 app.MapPost("/login", AuthPages.SignIn).AllowAnonymous().RequireRateLimiting("demo-login");
 app.MapGet("/logout", AuthPages.Logout).RequireAuthorization();

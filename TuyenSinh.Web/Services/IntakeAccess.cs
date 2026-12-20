@@ -11,16 +11,18 @@ public sealed class IntakeAccess(SqliteWorkspaceStore root,DemoAccounts accounts
 {
     public List<OfficerGrant> List(ClaimsPrincipal actor,int intake)
     {
-        accounts.RequireAdmin(actor);return root.ListGrants(intake);
+        accounts.RequireAdmin(actor);
+        return root.ListGrants(intake).Where(row=>!accounts.PersonalOnly || DemoAccounts.OfficerName(row.Officer)).ToList();
     }
     public void Set(ClaimsPrincipal actor,OfficerGrant previous,bool enabled)
     {
         accounts.RequireAdmin(actor);
-        if(previous.Officer is not ("canbo" or "canbo2") || previous.Enabled==enabled)
+        if((previous.Officer is not ("canbo" or "canbo2") && !DemoAccounts.OfficerName(previous.Officer)) || previous.Enabled==enabled)
             throw new ArgumentException("Chọn đúng tài khoản cán bộ và thao tác.");
         var target=root.ForIntake(previous.IntakeId);
         _=target.LoadOrCreate();
         target.SetGrant(actor.Identity!.Name!,previous,enabled);
+        if(!enabled)accounts.ForgetStaffSessions(previous.Officer,previous.IntakeId);
     }
     public List<IntakeAudit> Recent(ClaimsPrincipal actor,int? intake=null)
     {
@@ -49,10 +51,12 @@ public sealed partial class SqliteWorkspaceStore
                 event_id INTEGER PRIMARY KEY AUTOINCREMENT,intake_id INTEGER NOT NULL REFERENCES admission_intakes(id),
                 actor TEXT NOT NULL,action TEXT NOT NULL,detail TEXT NOT NULL,utc INTEGER NOT NULL);
             """);
+        EnsureOfficers(c,t,server);
         SeedGrants(c,t);
     }
     private static void SeedGrants(DbConnection c,DbTransaction t)
     {
+        SeedPersonalGrants(c,t);
         foreach(string officer in new[]{"canbo","canbo2"})
             Execute(c,t,"""
                 INSERT INTO intake_permissions(intake_id,officer,enabled,revision)
