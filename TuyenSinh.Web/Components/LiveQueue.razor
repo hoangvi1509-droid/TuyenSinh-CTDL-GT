@@ -1,0 +1,61 @@
+@inject DemoAccounts Accounts
+@implements IDisposable
+
+<section class="panel live-queue" aria-labelledby="queue-heading">
+    <div class="report-heading">
+        <h2 id="queue-heading">Hàng chờ thẩm định</h2>
+        <button type="button" class="secondary refresh-queue" @onclick="Refresh">Làm mới hàng chờ</button>
+    </div>
+    @if(report is { } p)
+    {
+        <p class="muted">Cập nhật mỗi 15 giây · @p.At.ToOffset(Intake.Vietnam).ToString("HH:mm:ss") giờ Việt Nam</p>
+        <dl class="report-numbers">
+            <div><dt>Chưa có người nhận</dt><dd data-live="waiting">@p.Waiting</dd></div>
+            <div><dt>Đang thẩm định</dt><dd data-live="active">@p.InProgress</dd></div>
+            <div><dt>Lượt xong trong 60 phút</dt><dd data-live="done">@p.Completed</dd></div>
+        </dl>
+        @if(p.Pending==0){<p>Đã xử lý hết hàng chờ.</p>}
+        else if(p.MinutesLeft is long minutes)
+        {
+            <p>Ước tính sau 30 phút còn <strong>@p.AfterThirty hồ sơ</strong>. Cần khoảng <strong>@minutes phút</strong> để xử lý hết.</p>
+            <small>Giả sử giữ tốc độ của 60 phút qua và không có hồ sơ mới. Tính cả hồ sơ đang xử lý.</small>
+        }
+        else{<p>Chưa đủ dữ liệu dự báo. Chưa có lượt hoàn tất trong 60 phút qua.</p>}
+        <details class="queue-details">
+            <summary>@(Accounts.IsAdmin(Actor)?"Hoạt động theo cán bộ":"Hoạt động của tôi") · 60 phút qua</summary>
+            @if(p.Officers.Length==0){<p>Chưa có lượt hoàn tất hoặc hồ sơ đang giữ.</p>}
+            else
+            {
+                <div class="tablewrap"><table><thead><tr><th>Cán bộ</th><th>Đang giữ</th><th>Hoàn tất</th><th>Trong đó cần bổ sung</th></tr></thead>
+                <tbody>@foreach(var row in p.Officers){<tr><td>@row.Code</td><td>@row.Active</td><td>@row.Completed</td><td>@row.Corrected</td></tr>}</tbody></table></div>
+            }
+            <small>Mỗi lần ghi kết quả là một lượt, kể cả kiểm tra lại. Nhận, nhả và gia hạn không tính vào số lượt hoàn tất.</small>
+        </details>
+    }
+    else{<p role="status">Không tải được hàng chờ. Kiểm tra phiên đăng nhập và quyền xem đợt.</p>}
+</section>
+
+@code {
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=null!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=null!;
+    private QueuePulse? report;
+    private readonly PeriodicTimer timer=new(TimeSpan.FromSeconds(15));
+    private bool disposed;
+    protected override void OnParametersSet()=>Refresh();
+    protected override void OnAfterRender(bool firstRender){if(firstRender)_=Poll();}
+    private void Refresh()
+    {
+        try{report=Store.ReadPulse(Actor,Accounts);}
+        catch(Exception ex) when(ex is UnauthorizedAccessException or InvalidOperationException or System.Data.Common.DbException){report=null;}
+    }
+    private async Task Poll()
+    {
+        try
+        {
+            while(await timer.WaitForNextTickAsync())
+                await InvokeAsync(()=>{if(!disposed){Refresh();StateHasChanged();}});
+        }
+        catch(Exception e) when(disposed && e is InvalidOperationException or OperationCanceledException){}
+    }
+    public void Dispose(){disposed=true;timer.Dispose();}
+}

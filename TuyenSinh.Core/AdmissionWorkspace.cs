@@ -131,10 +131,29 @@ public sealed class AdmissionWorkspace
         queue.Remove(a.Id); queue.Enqueue(a.Id);
         Log(a.Id, $"Bổ sung chứng từ (giữ phiếu v{a.Revision}); về cuối FIFO. Ghi chú: {note}");
     }
+    /// <summary>Chỉ mở lại lần thẩm định cuối. Kết quả cũ vẫn nằm trong lịch sử.</summary>
+    public void ReopenReview(string id,int revision,long sequence)
+    {
+        var node=index.Find(NormalizeId(id))??throw new InvalidOperationException("Không tìm thấy phiếu.");
+        var a=node.Value;
+        var last=rounds.FindLast(r=>r.ApplicantId==a.Id);
+        if(a.Registration is null || a.Revision!=revision || last is null || last.Sequence!=sequence ||
+           last.Outcome!=a.Status || last.Revision!=revision || !Workflow.CanMove(a.Status,FileStatus.Pending))
+            throw new InvalidOperationException("Lần thẩm định đã thay đổi. Vui lòng tải lại.");
+        node.Value=a with {Status=FileStatus.Pending,Check=null,Evidence=null,HasDocuments=false};
+        queue.Enqueue(a.Id);
+        Log(a.Id,$"Phúc tra lần #{sequence}, giữ phiếu v{revision} và đưa về cuối hàng chờ.");
+    }
     public Applicant ReviewNext(ReviewDocuments? evidence = null, string? note = null)
+        => ReviewAssigned(queue.Peek()??throw new InvalidOperationException("Hàng chờ đang rỗng."),evidence,note);
+
+    /// <summary>Called by the web workflow only after it has validated the live assignment in its transaction.</summary>
+    public Applicant ReviewAssigned(string id, ReviewDocuments? evidence = null, string? note = null)
     {
         string reviewNote=CleanNote(note);
-        string id=queue.Peek()??throw new InvalidOperationException("Hàng chờ đang rỗng.");var node=index.Find(id)!;var a=node.Value;
+        var node=index.Find(id)??throw new InvalidOperationException("Không tìm thấy hồ sơ.");
+        var a=node.Value;
+        if(a.Status!=FileStatus.Pending)throw new InvalidOperationException("Hồ sơ không còn chờ thẩm định.");
         DocumentCheck? check=null;
         if(a.Registration is not null)
         {
@@ -147,7 +166,7 @@ public sealed class AdmissionWorkspace
         // Chuẩn bị bản chụp trước khi thay đổi hàng đợi.
         ReviewDocuments? stored = check is null || evidence is null ? null : (evidence with {Extended=evidence.Extended?.Copy()});
         CheckItem[] items = check is null ? [new("Giấy tờ mẫu V1.0", "Đầy đủ", a.HasDocuments ? "Đủ" : "Thiếu", a.HasDocuments)] : (CheckItem[])check.Items.Clone();
-        queue.Dequeue();
+        if(queue.Peek()==id)queue.Dequeue();else queue.Remove(id);
         node.Value=a with { Status=next, Evidence=stored, Check=check, HasDocuments=check?.Passed ?? a.HasDocuments };
         var entry=Log(id,$"Thẩm định phiếu v{a.Revision}: {Labels.Status(next)}");
         rounds.Add(new(entry.Sequence,entry.Time,id,a.Revision,next,reviewNote,items));

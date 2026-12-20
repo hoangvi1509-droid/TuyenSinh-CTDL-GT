@@ -1,0 +1,23 @@
+.correction-desk{overflow-wrap:anywhere}
+.correction-desk h2,.correction-desk .desk-count{margin:0 0 .5rem}
+.correction-desk .desk-count{color:var(--seal-text);font-weight:650}
+.correction-desk .desk-note{white-space:pre-line}
+.correction-desk article{border-top:1px solid var(--line);padding:1rem 0}
+.correction-desk article h3{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin:0}
+.correction-desk article small{font-size:.88rem;font-weight:600}
+.correction-desk [data-change=changed] small{color:var(--seal-text)}
+.correction-desk dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.66rem;margin:.8rem 0}
+.correction-desk dl div{padding:.72rem .8rem;border-radius:var(--r-ctl);border:1px solid var(--line)}
+.correction-desk dl div:last-child{background:var(--seal-soft);color:var(--seal-text)}
+.correction-desk dt{font-size:.86rem}
+.correction-desk dd{margin:.25rem 0 0;font-weight:650;font-variant-numeric:tabular-nums}
+.correction-desk .actions{flex-wrap:wrap;margin:0}
+.correction-desk button{max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:42px;height:auto}
+@media(max-width:660px){
+  .correction-desk dl{grid-template-columns:1fr;gap:.3rem}
+  .correction-desk dl div{display:flex;justify-content:space-between;gap:.8rem;align-items:center}
+  .correction-desk dt{flex:0 0 45%}
+  .correction-desk dd{margin:0;text-align:right}
+}
+.candidate-year .flagged-score input{border-color:var(--st-fix);box-shadow:inset 3px 0 0 var(--st-fix)}
+.candidate-year .flagged-score small{color:var(--st-fix);font-size:.82rem;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
