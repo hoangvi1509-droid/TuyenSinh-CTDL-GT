@@ -1,0 +1,15 @@
+@inject Microsoft.AspNetCore.DataProtection.IDataProtectionProvider Keys
+<a class="print-one" data-enhance-nav="false" href="@url" target="_blank" rel="noopener">In / lưu PDF</a>
+
+@code {
+    [Parameter,EditorRequired] public Applicant File {get;set;}=null!;
+    [Parameter,EditorRequired] public int Scope {get;set;}
+    private PrintKey? current;
+    private string url="";
+    protected override void OnParametersSet()
+    {
+        var next=new PrintKey(Scope,File.Id,File.Revision);
+        if(current==next)return;
+        current=next;url="/print/sheet?ticket="+ApplicationPrinting.Protect(Keys,next);
+    }
+}
