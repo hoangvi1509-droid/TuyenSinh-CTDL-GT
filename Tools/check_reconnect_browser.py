@@ -543,5 +543,38 @@ with sync_playwright() as p:
         expect(extra.locator(".portal-track [aria-current=step]")).to_have_text("Thẩm định")
         expect(extra.locator(".intake-banner")).to_contain_text("Tạm đóng")
         print("V5.8: new intake, independent FIFO, session scope, stale form blocked, existing submission readable: PASS")
+        # The second intake still contains just one unreviewed file.
+        other_officer.get_by_role("button",name="Thống kê",exact=True).click()
+        dash=other_officer.locator(".intake-report")
+        expect(dash.locator('[data-stat="total"]')).to_have_text("1")
+        expect(dash.locator('[data-stat="rounds"]')).to_have_text("0")
+        expect(dash.locator(".report-export")).to_have_count(0)
+        assert dash.evaluate("el=>el.scrollWidth<=el.clientWidth+2")
+        admin.get_by_role("button",name="Thống kê",exact=True).click()
+        report=admin.locator(".intake-report")
+        for key,count in [("total",3),("reviewed",3),("rounds",5),("repeat",2)]:
+            expect(report.locator(f'[data-stat="{key}"]')).to_have_text(str(count))
+        expect(report.locator(".report-issues")).to_contain_text("Lớp 12 / Toán")
+        with admin.expect_download(timeout=15000) as saved:
+            report.get_by_role("button",name="Xuất Excel",exact=True).click()
+        download=saved.value
+        assert download.suggested_filename.startswith("TuyenSinh-Dot0-") and download.suggested_filename.endswith(".xlsx")
+        import zipfile, xml.etree.ElementTree as ET
+        ns="{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+        with zipfile.ZipFile(download.path()) as wb:
+            assert wb.testzip() is None
+            docs={n: ET.fromstring(wb.read(n)) for n in wb.namelist()}
+            assert [s.get("name") for s in docs["xl/workbook.xml"].iter(ns+"sheet")]==["Tổng hợp","Lỗi theo mục","Hồ sơ"]
+            assert not any(list(doc.iter(ns+"f")) for doc in docs.values())
+            def cells(i):
+                return {c.get("r"):"".join(c.itertext()) for c in docs[f"xl/worksheets/sheet{i}.xml"].iter(ns+"c")}
+            summary=cells(1)
+            assert [summary["B"+str(x)] for x in range(5,9)]==["3","3","5","2"]
+            issues=cells(2)
+            assert "year.12.math" in issues.values()
+            assert sum(1 for key in cells(3) if key.startswith("A"))==4
+            plain=" ".join("".join(doc.itertext()) for doc in docs.values())
+            assert all(secret not in plain for secret in ["Đợt thử 02","Nguyễn Minh Anh","Trần Ngọc Linh","0900000001","B_04_Hoc_ba"])
+        print("V5.9: per-intake reports, staff cannot export, admin XLSX download, 3 sheets, 3 cases / 5 rounds / 2 rechecks: PASS")
     finally:
         browser.close()

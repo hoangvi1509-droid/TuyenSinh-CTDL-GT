@@ -8,7 +8,7 @@
 @inject NavigationManager Navigation
 <PageTitle>Quản lý hồ sơ tuyển sinh | Bài tập lớn</PageTitle>
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V5.8 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
+<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V5.9 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
 @if (!loaded)
 {
     <main id="main-content" tabindex="-1"><section class="panel"><h1>Không mở được kho @StorageLabel</h1><p role="alert">@storageStatus</p><p>Dữ liệu cũ không bị tự động ghi đè. Kiểm tra cấu hình kết nối, thư mục lưu và quyền truy cập; tải lại trang.</p><button @onclick="Reload">Tải lại</button></section></main>
@@ -282,7 +282,16 @@ else if(tab == 3)
 }
 else if(tab == 4)
 {
-<section class="panel"><h2>Thống kê hồ sơ theo trạng thái</h2>@foreach(var s in Enum.GetValues<FileStatus>()){<div class="barrow"><span>@Labels.Status(s)</span><progress max="@(Math.Max(1,workspace.All().Count))" value="@Count(s)" aria-label="@Labels.Status(s)"></progress><strong>@Count(s)</strong></div>}</section><section class="panel"><h2>Truy vấn khoảng tổng điểm</h2><p>Chỉ xét hồ sơ đã kiểm tra và đủ điểm mẫu. Merge Sort theo điểm tăng dần, tìm hai biên bằng Binary Search.</p><div class="fields inline"><label>Từ<input type="number" step="0.1" @bind="minScore" /></label><label>Đến<input type="number" step="0.1" @bind="maxScore" /></label></div><p class="result">@(minScore<=maxScore ? workspace.CountRange(minScore,maxScore).ToString()+" hồ sơ" : "Khoảng không hợp lệ")</p></section>
+    @if(!dirty && intake is not null)
+    {
+        <IntakeDashboard Store="Store" Actor="actor" Current="intake" Version="storeVersion" Workspace="workspace" Update="Statistics" />
+    }
+    else
+    {
+        <p class="notice" role="status">Có dữ liệu chưa lưu. Lưu hoặc nạp lại trước khi xuất báo cáo.</p>
+        <section class="panel"><h2>Thống kê hồ sơ theo trạng thái</h2>@foreach(var s in Enum.GetValues<FileStatus>()){<div class="barrow"><span>@Labels.Status(s)</span><progress max="@(Math.Max(1,workspace.All().Count))" value="@Count(s)" aria-label="@Labels.Status(s)"></progress><strong>@Count(s)</strong></div>}</section>
+    }
+    <section class="panel"><h2>Truy vấn khoảng tổng điểm</h2><p>Chỉ xét hồ sơ đã kiểm tra và đủ điểm mẫu. Merge Sort theo điểm tăng dần, tìm hai biên bằng Binary Search.</p><div class="fields inline"><label>Từ<input type="number" step="0.1" @bind="minScore" /></label><label>Đến<input type="number" step="0.1" @bind="maxScore" /></label></div><p class="result">@(minScore<=maxScore ? workspace.CountRange(minScore,maxScore).ToString()+" hồ sơ" : "Khoảng không hợp lệ")</p></section>
 }
 else if(tab == 5)
 {
@@ -373,7 +382,14 @@ private FileStatus fromStatus=FileStatus.NeedsCorrection,toStatus=FileStatus.Ver
 private string Title => tab switch {0=>"Tổng quan",1=>"Quản lý hồ sơ",2=>"Hàng chờ kiểm tra",3=>"Xếp hạng mô phỏng",4=>"Thống kê",5=>"Nhật ký",7=>"Phiếu đăng ký dự thi",8=>"Bổ sung và tiến độ thẩm định",9=>"Phòng thực nghiệm",_=>"Phòng cấu trúc dữ liệu"};
 private string TabClass(int n)=>tab==n?"active":"";
 private void Go(int n){if(n!=tab && n==2){ClearEvidence();lastCheck=null;}tab=n;message="";archiveId=null;askEmpty=false;}
-private void Overview()=>Go(0);private void Records()=>Go(1);private void Review(){Go(2);RefreshReview();}private void Ranking()=>Go(3);private void Statistics()=>Go(4);private void Logs()=>Go(5);private void Lab()=>Go(6);private void Experiments()=>Go(9);
+private void Overview()=>Go(0);private void Records()=>Go(1);private void Review(){Go(2);RefreshReview();}private void Ranking()=>Go(3);private void Statistics()
+{
+    Go(4);
+    if(dirty)return;
+    RefreshReview();
+    try{RefreshIntake();}catch(Exception){message="Chưa cập nhật được tên đợt. Kiểm tra kết nối và thử lại.";}
+}
+private void Logs()=>Go(5);private void Lab()=>Go(6);private void Experiments()=>Go(9);
 private List<string> QueuePreview(){var result=new List<string>();var ids=workspace.Pending();for(int i=0;i<ids.Length&&i<5;i++)result.Add(ids[i]);return result;}
 private int Count(FileStatus s){int n=0;foreach(var a in workspace.All())if(a.Status==s)n++;return n;}
 private bool askEmpty;

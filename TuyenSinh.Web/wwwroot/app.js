@@ -31,7 +31,7 @@ document.addEventListener('change',event=>{if(event.target.matches('.ocr-source 
 // Download a private, stored sample document through the active Blazor circuit.
 window.downloadStoredDocument = async (filename, stream) => {
     const bytes = await stream.arrayBuffer();
-    const url = URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
+    const url = URL.createObjectURL(new Blob([bytes],{type:filename.endsWith('.xlsx')?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'application/octet-stream'}));
     const a = document.createElement('a'); a.href=url; a.download=filename;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),30000);
 };

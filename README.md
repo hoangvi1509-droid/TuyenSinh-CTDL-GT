@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V5.8 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V5.9 (mô phỏng)
+
+[Thống kê và tải báo cáo Excel theo đợt](Docs/V5_9_REPORTS.md)
 
 [Quản lý các đợt tuyển sinh](Docs/V5_8_INTAKES.md)
 
