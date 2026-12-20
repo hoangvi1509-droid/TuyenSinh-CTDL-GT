@@ -7,6 +7,7 @@
     <h2>Đối chiếu tự động</h2>
     <p>Đọc các tệp của phiếu v@(Applicant.Revision) trên máy chủ cục bộ. Kiểm tra kết quả với bản gốc trước khi ghi thẩm định.</p>
     <div class="actions">
+        <FocusedReview @ref="desk" Store="Store" Actor="Actor" Applicant="Applicant" Evidence="Evidence" OnApplied="OnApplied" Version="Version" Token="@Token" />
         <button class="scan-bundle" disabled="@(busy || drawing)" @onclick="Scan">@(busy?"Đang đọc…":"Đối chiếu toàn bộ chứng từ")</button>
         @if(busy){<button class="secondary" @onclick="()=>scan?.Cancel()">Dừng đọc</button>}
     </div>
@@ -38,6 +39,10 @@
             </div>
             <div class="scan-picture">
                 <p class="scan-caption" aria-live="polite">@caption</p>
+                @if(shown && highlighted is { } point)
+                {
+                    <button class="small secondary transfer-focus" @onclick="()=>desk.Open(point)">Mở ô này trong bàn đối chiếu</button>
+                }
                 <canvas @ref="canvas" hidden="@(!shown)" aria-label="Ảnh chứng từ gốc có đánh dấu vị trí đọc"></canvas>
             </div>
         </div>
@@ -50,6 +55,10 @@
     [Parameter,EditorRequired] public Applicant Applicant {get;set;}=default!;
     [Parameter] public long Version {get;set;}
     [Parameter] public string Token {get;set;}="";
+    [Parameter,EditorRequired] public ExtendedEvidence Evidence {get;set;}=default!;
+    [Parameter] public EventCallback OnApplied {get;set;}
+    private FocusedReview desk=default!;
+    private DetectedField? highlighted;
     private CancellationTokenSource? scan;
     private readonly CancellationTokenSource lifetime=new();
     private bool busy,drawing,shown,all;
@@ -127,7 +136,7 @@
             Guard();
             using var content=new DotNetStreamReference(new MemoryStream(image,false));
             int result=await JS.InvokeAsync<int>("tsShowRegion",canvas,content,field.Box);
-            shown=result>0;
+            highlighted=field;shown=result>0;
             caption=$"{file.Info.Kind} · Trang {field.Page} · "+(result==2?"Khung đỏ là vị trí đọc.":result==1?"Chưa định vị được. Xem cả trang.":"Không mở được ảnh.");
         }
         catch(Exception){caption="Kiểm tra phiên thẩm định và tệp gốc.";}

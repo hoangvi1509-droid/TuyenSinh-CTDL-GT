@@ -29,6 +29,28 @@ public class AutomaticReviewTests
         Assert.AreEqual("conflict",rows.Single(r=>r.Check.FieldId=="cover.birth").State);
         Assert.IsTrue(rows.All(r=>r.State is "conflict" or "manual"));
     }
+    [TestMethod] public void FocusEditingRejectsWholeSetAndPreservesOtherYears()
+    {
+        var a=Sample();var e=new ExtendedEvidence();
+        var fields=DeskField.For(a,e,"Học bạ lớp 12");
+        fields.Single(x=>x.Key=="year.12.math").Value="7,8";
+        var physics=fields.Single(x=>x.Key=="year.12.physics");physics.Value="12";
+        Assert.ThrowsException<ArgumentException>(()=>DeskField.Commit(a,e,"Học bạ lớp 12",fields));
+        Assert.IsNull(e.Years[2].Marks[0]);
+        physics.Value="8";
+        Assert.AreEqual(2,DeskField.Commit(a,e,"Học bạ lớp 12",fields));
+        Assert.AreEqual(7.8m,e.Years[2].Marks[0]!.Value);
+        Assert.IsNull(e.Years[0].Marks[0]);
+        Assert.AreEqual(8.4m,a.Registration!.Form2026!.Years[2].Marks[0]!.Value);
+    }
+    [TestMethod] public void StaleOrMismatchedEditorIsRejected()
+    {
+        var a=Sample();var e=new ExtendedEvidence();
+        var fields=DeskField.For(a,e,"IELTS");e.IeltsBand=5;
+        Assert.ThrowsException<InvalidOperationException>(()=>DeskField.Commit(a,e,"IELTS",fields));
+        Assert.ThrowsException<InvalidOperationException>(()=>DeskField.Commit(a,e,"Bìa học bạ",fields));
+        Assert.AreEqual(5m,e.IeltsBand!.Value);
+    }
     [TestMethod] public void CoverAndIeltsAreReadIndependently()
     {
         var data=AutomaticReview.Extract("Bìa học bạ",1,1,new("Họ và tên: Nguyễn Minh Anh",""));
