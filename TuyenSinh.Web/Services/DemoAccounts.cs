@@ -10,39 +10,43 @@ public static class AdmissionRoles
     public const string Candidate = "Candidate", Staff = "Staff", Admin = "Admin";
     public const string StaffOrAdmin = Staff + "," + Admin;
     public const string SessionClaim = "admission_session";
-    public static bool IsReservedId(string id) => TuyenSinh.Core.AdmissionWorkspace.NormalizeId(id) is "HS-TS01" or "HS-TS02";
+    public static bool IsReservedId(string id) { var key=TuyenSinh.Core.AdmissionWorkspace.NormalizeId(id); return key is "HS-TS01" or "HS-TS02" || key.StartsWith("WEB-",StringComparison.Ordinal); }
 }
 public sealed record CandidateIdentity(string ApplicantId, string Phone);
 
-/// <summary>Fixed, fictitious accounts for a local teaching demo. Sessions are server-side,
+/// <summary>Local training accounts and optional individual accounts. Sessions are server-side,
 /// bounded, revoked on logout and invalidated by process restart. No real identity verification.</summary>
-public sealed class DemoAccounts
+public sealed partial class DemoAccounts
 {
-    private sealed record Account(string Name, string Role, byte[] Salt, byte[] Hash, CandidateIdentity? Candidate);
-    private sealed record Session(string Id, Account Account, DateTimeOffset Until);
+    private sealed record Account(string Name, string Role, byte[] Salt, byte[] Hash);
+    private sealed record Session(string Id, string Name, string Role, CandidateIdentity? Candidate, DateTimeOffset Until,int Intake,long GrantVersion)
+    { public Guid Reference {get;}=Guid.NewGuid(); }
     private readonly List<Account> accounts = new();
     private readonly List<Session> sessions = new();
     private readonly object gate = new();
     private readonly TimeProvider clock;
+    private readonly SqliteWorkspaceStore? permissions;
     public static readonly TimeSpan SessionDuration = TimeSpan.FromMinutes(30);
     public DemoAccounts() : this(TimeProvider.System) { }
-    public DemoAccounts(TimeProvider clock)
+    public DemoAccounts(TimeProvider clock,SqliteWorkspaceStore? permissions=null)
     {
+        this.permissions=permissions;
         this.clock = clock;
-        Add("thisinh01", AdmissionRoles.Candidate, "ThiSinh01!Demo", new("HS-TS01", "0900000001"));
-        Add("thisinh02", AdmissionRoles.Candidate, "ThiSinh02!Demo", new("HS-TS02", "0900000002"));
-        Add("canbo", AdmissionRoles.Staff, "CanBo!Demo22", null);
-        Add("admin", AdmissionRoles.Admin, "QuanTri!Demo22", null);
+        Add("canbo", AdmissionRoles.Staff, "CanBo!Demo22");
+        Add("canbo2", AdmissionRoles.Staff, "CanBo2!Demo22");
+        Add("admin", AdmissionRoles.Admin, "QuanTri!Demo22");
     }
     private static byte[] Derive(string password, byte[] salt) => Rfc2898DeriveBytes.Pbkdf2(password, salt, 210_000, HashAlgorithmName.SHA256, 32);
-    private void Add(string name, string role, string password, CandidateIdentity? candidate)
+    private void Add(string name, string role, string password)
     {
         byte[] salt=RandomNumberGenerator.GetBytes(16);
-        accounts.Add(new(name,role,salt,Derive(password,salt),candidate));
+        accounts.Add(new(name,role,salt,Derive(password,salt)));
     }
-    public ClaimsPrincipal? SignIn(string name, string password)
+    public ClaimsPrincipal? SignIn(string name, string password,int intake=0,string otp="")
     {
         if(name.Length>64 || password.Length>128) return null;
+        string login=LoginName(name);
+        if(PersonalOnly || OfficerName(login))return PersonalSignIn(login,password,intake,otp);
         Account? account=null;
         foreach(var a in accounts) if(a.Name==name.Trim().ToLowerInvariant()) {account=a;break;}
         // Perform the same derivation for unknown names to reduce timing differences.
@@ -51,49 +55,82 @@ public sealed class DemoAccounts
         bool valid=CryptographicOperations.FixedTimeEquals(actual,check.Hash);
         CryptographicOperations.ZeroMemory(actual);
         if(account is null || !valid)return null;
+        long grantVersion=0;
+        if(account.Role==AdmissionRoles.Staff && permissions is not null)
+        {
+            if(AllowedVersion(intake,account.Name) is not long revision)return null;
+            grantVersion=revision;
+        }
+        return CreateSession(account.Name,account.Role,null,intake,grantVersion);
+    }
+    // Called only by server code after creating or validating a receipt with the store.
+    // No candidate account or password is created.
+    public ClaimsPrincipal? OpenCandidateSession(CandidateIdentity own,int intake=0)
+        => CreateSession(own.ApplicantId,AdmissionRoles.Candidate,own,intake);
+    private ClaimsPrincipal? CreateSession(string name,string role,CandidateIdentity? own,int intake,long grantVersion=0)
+    {
         lock(gate)
         {
             var now=clock.GetUtcNow();
             sessions.RemoveAll(s=>s.Until<=now);
             if(sessions.Count>=64)return null;
             string sid=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-            sessions.Add(new(sid,account,now+SessionDuration));
-            return new(new ClaimsIdentity(new[] {new Claim(ClaimTypes.NameIdentifier,account.Name),new Claim(ClaimTypes.Name,account.Name),new Claim(ClaimTypes.Role,account.Role),new Claim(AdmissionRoles.SessionClaim,sid)},"DemoCookie"));
+            sessions.Add(new(sid,name,role,own,now+SessionDuration,intake,grantVersion));
+            return new(new ClaimsIdentity(new[] {new Claim(ClaimTypes.NameIdentifier,name),new Claim(ClaimTypes.Name,name),new Claim(ClaimTypes.Role,role),new Claim(AdmissionRoles.SessionClaim,sid)},"DemoCookie"));
         }
     }
-    private Account? ActiveAccount(ClaimsPrincipal user)
+    private long? AllowedVersion(int intake,string name)
+    {
+        try{return permissions?.PermissionVersion(intake,name);}
+        catch(Exception){return null;}
+    }
+    private Session? ActiveSession(ClaimsPrincipal user)
     {
         if(user.Identity?.IsAuthenticated!=true)return null;
         string? sid=user.FindFirstValue(AdmissionRoles.SessionClaim), name=user.FindFirstValue(ClaimTypes.NameIdentifier);
         if(sid is null || name is null)return null;
+        Session? session;
         lock(gate)
         {
             var now=clock.GetUtcNow();
             sessions.RemoveAll(s=>s.Until<=now);
-            foreach(var s in sessions) if(s.Id==sid && s.Account.Name==name && user.IsInRole(s.Account.Role))return s.Account;
-            return null;
+            session=sessions.Find(s=>s.Id==sid && s.Name==name && user.IsInRole(s.Role));
         }
+        // Do not hold the process-wide session lock during I/O. An old cookie cannot
+        // become valid again if permission is revoked and granted again between polls.
+        if(session?.Role==AdmissionRoles.Staff && permissions is not null &&
+           AllowedVersion(session.Intake,session.Name)!=session.GrantVersion)return null;
+        return session;
     }
-    public bool IsActive(ClaimsPrincipal user)=>ActiveAccount(user) is not null;
+    public int IntakeId(ClaimsPrincipal user)=>ActiveSession(user)?.Intake??throw new UnauthorizedAccessException("Phiên đã hết hạn.");
+    public void RequireIntake(ClaimsPrincipal user,int id)
+    {
+        if(IntakeId(user)!=id)throw new UnauthorizedAccessException("Phiên không thuộc đợt tuyển sinh này.");
+    }
+    public bool IsActive(ClaimsPrincipal user)=>ActiveSession(user) is not null;
+    internal void ForgetStaffSessions(string name,int intake)
+    {
+        lock(gate)sessions.RemoveAll(s=>s.Role==AdmissionRoles.Staff && s.Name==name && s.Intake==intake);
+    }
     public void Revoke(ClaimsPrincipal user)
     {
         string? sid=user.FindFirstValue(AdmissionRoles.SessionClaim);
         lock(gate) sessions.RemoveAll(s=>s.Id==sid);
     }
-    public bool IsAdmin(ClaimsPrincipal user)=>ActiveAccount(user)?.Role==AdmissionRoles.Admin;
+    public bool IsAdmin(ClaimsPrincipal user)=>ActiveSession(user)?.Role==AdmissionRoles.Admin;
     public void RequireStaff(ClaimsPrincipal user)
     {
-        if(ActiveAccount(user)?.Role is not (AdmissionRoles.Staff or AdmissionRoles.Admin))throw new UnauthorizedAccessException("Phiên cán bộ không hợp lệ. Hãy đăng nhập lại.");
+        if(ActiveSession(user)?.Role is not (AdmissionRoles.Staff or AdmissionRoles.Admin))throw new UnauthorizedAccessException("Phiên cán bộ không hợp lệ. Hãy đăng nhập lại.");
     }
     public void RequireAdmin(ClaimsPrincipal user)
     {
         if(!IsAdmin(user))throw new UnauthorizedAccessException("Chỉ quản trị viên được thực hiện thao tác này.");
     }
     public CandidateIdentity RequireCandidate(ClaimsPrincipal user)
-        => ActiveAccount(user)?.Candidate ?? throw new UnauthorizedAccessException("Phiên thí sinh không hợp lệ. Hãy đăng nhập lại.");
+        => ActiveSession(user)?.Candidate ?? throw new UnauthorizedAccessException("Phiên hồ sơ không hợp lệ. Hãy tra cứu bằng mã bí mật.");
     public void RequireDocument(ClaimsPrincipal user,string id,bool staffOnly=false)
     {
-        var a=ActiveAccount(user);
+        var a=ActiveSession(user);
         if(a?.Role is AdmissionRoles.Admin or AdmissionRoles.Staff)return;
         if(!staffOnly && a?.Candidate is CandidateIdentity candidate && candidate.ApplicantId==id)return;
         throw new UnauthorizedAccessException("Không có quyền truy cập chứng từ này.");
