@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V5.5 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V5.6 (mô phỏng)
+
+[Mở V5.6 và kiểm tra chứng từ theo từng lỗi](Docs/V5_6_EVIDENCE.md) · Cán bộ và thí sinh xem đúng loại giấy tờ theo phiên bản và thời điểm thẩm định.
 
 [Chạy V5.5 và đối chiếu hai lần thẩm định](Docs/V5_5_RECHECK.md) · Ghi chú theo mục, so sánh lần trước và lần này cho cả hai vai trò.
 

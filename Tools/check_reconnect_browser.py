@@ -268,6 +268,25 @@ with sync_playwright() as p:
         officer.get_by_role("button",name="Ghi kết quả kiểm tra",exact=True).click()
         expect(officer.get_by_role("button",name="Nhả hồ sơ")).to_have_count(0)
         expect(officer.locator("#review-outcome h2")).to_contain_text("Đã ghi kết quả")
+        def linked_file(page,scope,field_id,wanted,revision=1,missing=False,escape=False):
+            button=scope.locator(f'button.evidence-link[data-field-id="{field_id}"]')
+            button.click()
+            dialog=page.locator("dialog.file-dialog[open]")
+            expect(dialog).to_be_visible(timeout=10000)
+            expect(dialog.locator(".file-scope")).to_contain_text("Phiếu v"+str(revision))
+            assert dialog.evaluate("el=>el.scrollWidth<=el.clientWidth+2")
+            file_key=None
+            if missing:
+                expect(dialog.locator(".missing-file")).to_contain_text(wanted)
+                expect(dialog.locator("document-preview img")).to_have_count(0)
+            else:
+                expect(dialog.locator("document-preview p").first).to_contain_text(wanted,timeout=12000)
+                assert dialog.locator("document-preview img").evaluate("async img=>{await img.decode();return img.naturalWidth>500}")
+                file_key=dialog.locator("strong").last.inner_text()
+            if escape:page.keyboard.press("Escape")
+            else:dialog.get_by_role("button",name="Đóng",exact=True).click()
+            expect(dialog).to_have_count(0)
+            return file_key
         def review_example(case,demo,width,issues):
             officer.set_viewport_size({"width":width,"height":900})
             officer.get_by_role("button",name="Nhận hồ sơ đầu hàng").click()
@@ -307,6 +326,9 @@ with sync_playwright() as p:
             expect(result.locator("tbody .ocr-difference")).to_have_count(issues)
             if issues:
                 expect(result.locator("tbody tr")).to_have_count(4)
+                linked_file(officer,result,"year.12.math","B_04_Hoc_ba_lop_12.png",escape=True)
+                linked_file(officer,result,"family.certificate","Chứng nhận gia đình liệt sĩ",missing=True)
+                linked_file(officer,result,"ielts.overall","B_08_IELTS.png")
                 expect(result.locator(".review-delta")).to_have_count(0)
                 request=result.locator(".request-picker")
                 request.locator("summary").click()
@@ -345,6 +367,9 @@ with sync_playwright() as p:
         b.wait_for_timeout(1200)
         actions=b.locator(".portal-alert")
         family="Chứng nhận gia đình liệt sĩ"
+        first_file=linked_file(b,actions,"year.12.math","B_04_Hoc_ba_lop_12.png")
+        linked_file(b,actions,"cover.birth","B_01_Bia_hoc_ba.png")
+        linked_file(b,actions,"family.certificate",family,missing=True)
         expect(actions).to_contain_text("Bổ sung tệp – Giấy chứng nhận gia đình liệt sĩ.")
         actions.get_by_role("button",name="Chọn tệp · "+family,exact=True).click()
         upload=b.locator(".document-archive input[type=file]")
@@ -431,6 +456,14 @@ with sync_playwright() as p:
         expect(b.locator(".review-round summary").filter(has_text="2 mục cần xử lý")).to_have_count(1)
         expect(b.locator(".review-delta summary")).to_contain_text("2 đã khớp")
         expect(b.locator(".review-delta summary")).to_contain_text("2 còn vướng")
+        b.wait_for_timeout(1200)
+        for rev in (1,2):
+            archive_round=b.locator(".review-round").filter(has_text=f"Phiếu v{rev} ·")
+            archive_round.locator("summary").click()
+            seen=linked_file(b,archive_round,"year.12.math","B_04_Hoc_ba_lop_12.png",revision=rev)
+            assert (seen==first_file)==(rev==1), "same filename must resolve to distinct stored revisions"
+            archive_round.locator("summary").click()
+        print("V5.6: staff and candidate evidence links, missing file, Escape, matching file ID across revisions 1 and 2: PASS")
         print("V5.5: staff request insertion, duplicate protection, note received, before/after comparison for both roles: PASS")
         print("V5.4 B: new OTP + revision, prior files separate, 4 to 2 issues, both rounds preserved: PASS")
     finally:

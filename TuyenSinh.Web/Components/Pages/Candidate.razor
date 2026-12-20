@@ -37,7 +37,8 @@
         }
         @if(view.Applicant?.Status == FileStatus.NeedsCorrection && view.Rounds.Count > 0)
         {
-            <CorrectionList Round="@(view.Rounds[^1])" Edit="OpenCorrection" Attach="OpenUpload"/>
+            <CorrectionList Round="@(view.Rounds[^1])" Edit="OpenCorrection" Attach="OpenUpload"
+                ViewFile="@(item=>fileDialog.Open(ReviewFileRequest.Saved(view.Rounds[^1],view.Version,item)))"/>
         }
         </section>
         <section class="panel"><h2>Mã phiếu: @identity.ApplicantId</h2><p>Số điện thoại mẫu: @identity.Phone</p>
@@ -164,13 +165,22 @@
             }
             <section class="panel"><h2>Lịch sử thẩm định của tôi</h2>
                 @if(view.Rounds.Count==0){<p>Chưa có lần thẩm định.</p>}
-                @foreach(var round in view.Rounds){<details class="review-round" @key="round.Sequence"><summary>Phiếu v@(round.Revision) · @Labels.Status(round.Outcome) · @round.IssueCount mục cần xử lý</summary><p>@round.Note</p><div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Trường</th><th>Phiếu khai</th><th>Giấy tờ</th><th>Kết quả</th></tr></thead><tbody>@foreach(var item in round.Items){<tr class="@(item.Matches?"":"ocr-difference")"><td>@item.Field</td><td>@item.Declared</td><td>@item.Evidence</td><td>@(item.Matches?"Khớp / đủ":"Cần xử lý")</td></tr>}</tbody></table></div></details>}
+                @foreach(var round in view.Rounds){<details class="review-round" @key="round.Sequence"><summary>Phiếu v@(round.Revision) · @Labels.Status(round.Outcome) · @round.IssueCount mục cần xử lý</summary><p>@round.Note</p><div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Trường</th><th>Phiếu khai</th><th>Giấy tờ</th><th>Kết quả</th></tr></thead><tbody>@foreach(var item in round.Items){<tr class="@(item.Matches?"":"ocr-difference")"><td>@item.Caption</td><td>@item.Declared</td><td>@item.Evidence
+                        @if(CorrectionGuide.Documents(item).Length>0)
+                        {
+                            <button class="small secondary evidence-link" type="button" data-field-id="@item.FieldId"
+                                aria-label="@($"Xem tệp · {item.Caption}")"
+                                @onclick="()=>fileDialog.Open(ReviewFileRequest.Saved(round,view.Version,item))">Xem tệp</button>
+                        }
+                    </td><td>@(item.Matches?"Khớp / đủ":"Cần xử lý")</td></tr>}</tbody></table></div></details>}
             </section>
             <section class="panel"><h2>Nhật ký hồ sơ của tôi</h2><div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Thời gian</th><th>Hoạt động</th></tr></thead><tbody>@foreach(var entry in view.Timeline){<tr><td>@entry.Time.ToString("dd/MM/yyyy HH:mm:ss")</td><td>@entry.Action</td></tr>}</tbody></table></div></section>
         }
     }
+<ReviewFileDialog @ref="fileDialog" />
 </main><footer>Đề tài CTDL&amp;GT · Cổng thí sinh mô phỏng · Không nhập dữ liệu cá nhân thật</footer>
 @code {
+    private ReviewFileDialog fileDialog=default!;
     private DocumentArchive? archive;
     private ElementReference stepHeading;
     private bool UploadPending()

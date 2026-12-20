@@ -41,9 +41,17 @@ window.exportExperimentCsv = (content) => {const url=URL.createObjectURL(new Blo
 
 window.showReviewDocument = async (host,name,mime,stream) => {
     const data=await stream.arrayBuffer();
-    if(host?.isConnected)host.show(new File([data],name,{type:mime}),'Đã nộp');
+    if(host?.isConnected && !host.closest('dialog:not([open])'))host.show(new File([data],name,{type:mime}),'Đã nộp');
 };
 window.scrollReviewResult = () => {
     const result=document.getElementById('review-outcome');
     if(result){result.focus({preventScroll:true});result.scrollIntoView({block:'start'});}
+};
+
+window.reviewFilesDialog = (dialog,show) => {
+    if (!dialog?.isConnected) return;
+    if (!show) { dialog.close(); return; }
+    if (dialog.open) return;
+    dialog.addEventListener('close',()=>dialog.querySelector('document-preview')?.clear(),{once:true});
+    dialog.showModal();
 };

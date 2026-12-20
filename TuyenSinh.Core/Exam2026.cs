@@ -137,27 +137,45 @@ public static class ExamDocumentVerifier
     private static string ResultLabel(string s)=>Norm(s) switch {"T"=>"TỐT","K"=>"KHÁ","Đ"=>"ĐẠT","CĐ"=>"CHƯA ĐẠT",var x=>x};
     private static string Latin(string s){var b=new StringBuilder();foreach(char c in Norm(s).Normalize(NormalizationForm.FormD))if(CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark)b.Append(c=='Đ'?'D':c);return b.ToString();}
     public static DocumentCheck Compare(Applicant a, ReviewDocuments docs){var d=a.Registration!;var f=d.Form2026!;var e=docs.Extended;var items=new List<CheckItem>();
-        void Check(string label,string x,string y,bool ok)=>items.Add(new(label,x,y,ok));
-        void Text(string label,string x,string y)=>Check(label,x,y,!string.IsNullOrWhiteSpace(x)&&Norm(x)==Norm(y));
-        void Optional(string label,string x,string y){if(!string.IsNullOrWhiteSpace(x))Text(label,x,y);}
-        void Mark(string label,decimal? x,decimal? y){if(x.HasValue||y.HasValue)Check(label,x?.ToString()??"Không khai",y?.ToString()??"Thiếu",y is >=0 and <=10&&x==y);}
-        if(docs.Transcript is null||e is null||e.Years.Length!=3)Check("Học bạ","Bắt buộc 3 năm","Thiếu",false);
-        else{Text("Học bạ / Họ tên",a.Name,e.TranscriptName);Text("Học bạ / Ngày sinh",d.BirthDate,e.TranscriptBirth);Text("Học bạ / Giới tính",f.Sex,e.TranscriptSex);Optional("Học bạ / Nơi sinh",f.Birthplace,e.TranscriptBirthplace);Optional("Học bạ / Dân tộc",f.Ethnicity,e.TranscriptEthnicity);for(int i=0;i<3;i++){var x=f.Years[i];var y=e.Years[i];string p=$"Lớp {10+i} / ";Text(p+"Trường",x.School,y.School);Check(p+"Kỳ dữ liệu",SchoolYear.FullYear,$"Phiếu: {x.Period}; Học bạ: {y.Period}",x.Period==SchoolYear.FullYear&&y.Period==SchoolYear.FullYear);if(x.Period!=SchoolYear.FullYear||y.Period!=SchoolYear.FullYear)continue;Check(p+"Học tập",x.Academic,y.Academic,!string.IsNullOrWhiteSpace(x.Academic)&&ResultLabel(x.Academic)==ResultLabel(y.Academic));Check(p+"Rèn luyện",x.Conduct,y.Conduct,!string.IsNullOrWhiteSpace(x.Conduct)&&ResultLabel(x.Conduct)==ResultLabel(y.Conduct));if(y.Marks.Length!=10){Check(p+"Bảng điểm","10 cột","Sai cấu trúc",false);continue;}for(int j=0;j<10;j++)Mark(p+Exam2026.Subjects[j],x.Marks[j],y.Marks[j]);}}
+        void Check(string id,string x,string y,bool ok)=>items.Add(new(ReviewFields.StorageName(id),x,y,ok));
+        void Text(string id,string x,string y)=>Check(id,x,y,!string.IsNullOrWhiteSpace(x)&&Norm(x)==Norm(y));
+        void Optional(string id,string x,string y){if(!string.IsNullOrWhiteSpace(x))Text(id,x,y);}
+        void Mark(string id,decimal? x,decimal? y){if(x.HasValue||y.HasValue)Check(id,x?.ToString()??"Không khai",y?.ToString()??"Thiếu",y is >=0 and <=10&&x==y);}
+        if(docs.Transcript is null||e is null||e.Years.Length!=3)Check("record.required","Bắt buộc 3 năm","Thiếu",false);
+        else
+        {
+            Text("cover.name",a.Name,e.TranscriptName);
+            Text("cover.birth",d.BirthDate,e.TranscriptBirth);
+            Text("cover.sex",f.Sex,e.TranscriptSex);
+            Optional("cover.place",f.Birthplace,e.TranscriptBirthplace);
+            Optional("cover.ethnicity",f.Ethnicity,e.TranscriptEthnicity);
+            for(int i=0;i<3;i++)
+            {
+                var x=f.Years[i];var y=e.Years[i];string p=$"year.{10+i}.";
+                Text(p+"school",x.School,y.School);
+                Check(p+"period",SchoolYear.FullYear,$"Phiếu: {x.Period}; Học bạ: {y.Period}",x.Period==SchoolYear.FullYear&&y.Period==SchoolYear.FullYear);
+                if(x.Period!=SchoolYear.FullYear||y.Period!=SchoolYear.FullYear)continue;
+                Check(p+"academic",x.Academic,y.Academic,!string.IsNullOrWhiteSpace(x.Academic)&&ResultLabel(x.Academic)==ResultLabel(y.Academic));
+                Check(p+"conduct",x.Conduct,y.Conduct,!string.IsNullOrWhiteSpace(x.Conduct)&&ResultLabel(x.Conduct)==ResultLabel(y.Conduct));
+                if(y.Marks.Length!=10){Check(p+"marks","10 cột","Sai cấu trúc",false);continue;}
+                for(int j=0;j<10;j++)Mark(p+ReviewFields.SubjectKey(j),x.Marks[j],y.Marks[j]);
+            }
+        }
         if(d.Priority==RegistrationRules.FamilyPriority){
-            Check("Giấy chứng nhận gia đình liệt sĩ","Có",e?.HasFamilyCertificate==true?"Có":"Thiếu",e?.HasFamilyCertificate==true);
-            Check("Bằng Tổ quốc ghi công","Có",e?.HasMeritCertificate==true?"Có":"Thiếu",e?.HasMeritCertificate==true);
+            Check("family.certificate","Có",e?.HasFamilyCertificate==true?"Có":"Thiếu",e?.HasFamilyCertificate==true);
+            Check("family.merit","Có",e?.HasMeritCertificate==true?"Có":"Thiếu",e?.HasMeritCertificate==true);
             if(e is not null){
                 if(!e.ComparePresentCertificatesOnly || (e.HasFamilyCertificate && e.HasMeritCertificate))
                 {
-                    Text("Người được ghi công",e.FamilyMartyr,e.MeritMartyr);
-                    Optional("Số bằng nếu có trên giấy gia đình",e.FamilyReference,e.MeritReference);
+                    Text("family.name",e.FamilyMartyr,e.MeritMartyr);
+                    Optional("family.reference",e.FamilyReference,e.MeritReference);
                 }
-                bool match=false;foreach(var r in e.Relatives){if(!string.IsNullOrWhiteSpace(r.Relationship)&&Norm(a.Name)==Norm(r.Name)&&(r.Birth==d.BirthDate||(d.BirthDate.Length>=4&&r.Birth==d.BirthDate[..4])))match=true;}Check("Danh sách thân nhân",a.Name+" / "+d.BirthDate,match?"Có dòng tương ứng":"Không thấy dòng phù hợp",match);Check("Cán bộ rà soát quan hệ, định danh và chứng từ","Đã rà soát",e.RelationshipReviewed?"Đã rà soát":"Chưa",e.RelationshipReviewed);}}
-        else if(d.Priority!=RegistrationRules.NoPriority){Check("Diện ưu tiên khác","Cần quy tắc và chứng từ riêng","Chưa hỗ trợ mẫu này",false);}
+                bool match=false;foreach(var r in e.Relatives){if(!string.IsNullOrWhiteSpace(r.Relationship)&&Norm(a.Name)==Norm(r.Name)&&(r.Birth==d.BirthDate||(d.BirthDate.Length>=4&&r.Birth==d.BirthDate[..4])))match=true;}Check("family.relatives",a.Name+" / "+d.BirthDate,match?"Có dòng tương ứng":"Không thấy dòng phù hợp",match);Check("family.confirm","Đã rà soát",e.RelationshipReviewed?"Đã rà soát":"Chưa",e.RelationshipReviewed);}}
+        else if(d.Priority!=RegistrationRules.NoPriority){Check("priority.other","Cần quy tắc và chứng từ riêng","Chưa hỗ trợ mẫu này",false);}
         if(f.LanguageCertificate=="IELTS"){
-            Check("IELTS / Phiếu kết quả","Có",e?.HasIelts==true?"Có":"Thiếu",e?.HasIelts==true);
-            if(e is not null&&e.HasIelts){Check("IELTS / Họ tên (Latin)",a.Name,e.IeltsName,Latin(a.Name)==Latin(e.IeltsName));Text("IELTS / Ngày sinh",d.BirthDate,e.IeltsBirth);Text("IELTS / Candidate ID",f.Identity,e.IeltsIdentity);Check("IELTS / Overall",f.IeltsBand?.ToString()??"",e.IeltsBand?.ToString()??"Thiếu",f.IeltsBand.HasValue&&f.IeltsBand==e.IeltsBand);Check("IELTS / TRF","Có số",e.IeltsTrf,!string.IsNullOrWhiteSpace(e.IeltsTrf));}}
-        else if(f.LanguageCertificate=="Khác")Check("Chứng chỉ khác",f.OtherCertificate,e?.OtherCertificateName??"Thiếu",e?.HasOtherCertificate==true&&e.OtherCertificateReviewed&&!string.IsNullOrWhiteSpace(f.OtherCertificate)&&Norm(f.OtherCertificate)==Norm(e.OtherCertificateName));
+            Check("ielts.report","Có",e?.HasIelts==true?"Có":"Thiếu",e?.HasIelts==true);
+            if(e is not null&&e.HasIelts){Check("ielts.name",a.Name,e.IeltsName,Latin(a.Name)==Latin(e.IeltsName));Text("ielts.birth",d.BirthDate,e.IeltsBirth);Text("ielts.identity",f.Identity,e.IeltsIdentity);Check("ielts.overall",f.IeltsBand?.ToString()??"",e.IeltsBand?.ToString()??"Thiếu",f.IeltsBand.HasValue&&f.IeltsBand==e.IeltsBand);Check("ielts.trf","Có số",e.IeltsTrf,!string.IsNullOrWhiteSpace(e.IeltsTrf));}}
+        else if(f.LanguageCertificate=="Khác")Check("language.other",f.OtherCertificate,e?.OtherCertificateName??"Thiếu",e?.HasOtherCertificate==true&&e.OtherCertificateReviewed&&!string.IsNullOrWhiteSpace(f.OtherCertificate)&&Norm(f.OtherCertificate)==Norm(e.OtherCertificateName));
         return new(items.ToArray());
     }
 }
