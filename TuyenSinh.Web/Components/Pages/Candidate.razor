@@ -30,6 +30,11 @@
         {
             <p class="muted">Hồ sơ đã lưu trữ; không tiếp tục quy trình.</p>
         }
+        @if(view.Applicant is Applicant reviewed && (reviewed.Status is FileStatus.NeedsCorrection or FileStatus.Verified) &&
+            view.Rounds.Count>=2 && view.Rounds[^1].Revision==reviewed.Revision)
+        {
+            <ReviewDelta ApplicantId="@reviewed.Id" Previous="@(view.Rounds[^2])" Current="@(view.Rounds[^1].Items)" />
+        }
         @if(view.Applicant?.Status == FileStatus.NeedsCorrection && view.Rounds.Count > 0)
         {
             <CorrectionList Round="@(view.Rounds[^1])" Edit="OpenCorrection" Attach="OpenUpload"/>

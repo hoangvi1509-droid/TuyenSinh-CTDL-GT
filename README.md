@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V5.4 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V5.5 (mô phỏng)
+
+[Chạy V5.5 và đối chiếu hai lần thẩm định](Docs/V5_5_RECHECK.md) · Ghi chú theo mục, so sánh lần trước và lần này cho cả hai vai trò.
 
 [Thí sinh xử lý yêu cầu bổ sung](Docs/V5_4_CORRECTIONS.md) · Đến ô cần sửa hoặc chọn loại giấy tờ từ từng dòng sai lệch.
 

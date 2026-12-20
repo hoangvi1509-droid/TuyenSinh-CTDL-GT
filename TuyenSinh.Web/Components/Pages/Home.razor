@@ -9,7 +9,7 @@
 @inject StaffReviewWorkflow StaffFlow
 <PageTitle>Quản lý hồ sơ tuyển sinh | Bài tập lớn</PageTitle>
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V5.4 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
+<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V5.5 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
 @if (!loaded)
 {
     <main id="main-content" tabindex="-1"><section class="panel"><h1>Không mở được kho @StorageLabel</h1><p role="alert">@storageStatus</p><p>Dữ liệu cũ không bị tự động ghi đè. Kiểm tra cấu hình kết nối, thư mục lưu và quyền truy cập; tải lại trang.</p><button @onclick="Reload">Tải lại</button></section></main>
@@ -134,7 +134,10 @@ else if(tab == 2)
         <section class="panel review-actions">
             <h2>Hoàn tất đối chiếu</h2>
             <p class="muted">Xem các mục cần sửa trước khi ghi. Kết quả chỉ phản ánh dữ liệu đã nhập.</p>
-            <label>Ghi chú thẩm định (tối đa 500 ký tự, chỉ dữ liệu mẫu)<textarea class="review-note" maxlength="500" rows="3" @bind="reviewNote"></textarea></label>
+            @if(lastCheck is null)
+            {
+                <label>Ghi chú thẩm định (tối đa 500 ký tự, chỉ dữ liệu mẫu)<textarea class="review-note" maxlength="500" rows="3" @bind="reviewNote"></textarea></label>
+            }
             <div class="actions"><button @onclick="PreviewCheck">Xem đối chiếu</button></div>
         </section>
     }
@@ -144,12 +147,29 @@ else if (Head is null) {<section class="panel"><p>Không còn hồ sơ chờ.</p
 @if (lastCheck is DocumentCheck result)
 {
     int issues=result.Items.Count(x=>!x.Matches);
+    var history=workspace.ReviewHistory(checkedId);
+    int previousIndex=history.Count-(ownsReview?1:2);
     <section class="panel review-outcome" tabindex="-1" id="review-outcome">
         <h2>@(ownsReview?"Xem trước":"Đã ghi kết quả") · @checkedId</h2>
         @if(previewWarning.Length!=0){<p class="check-fail" role="alert">@previewWarning</p>}
         <p class="@(result.Passed ? "integrity" : "check-fail")" role="status">
             @(result.Passed ? "Thông tin khớp" : $"Cần xử lý {issues} mục") · @(result.Items.Length-issues)/@result.Items.Length mục khớp
         </p>
+        @if(previousIndex>=0)
+        {
+            <ReviewDelta ApplicantId="@checkedId" Previous="@(history[previousIndex])" Current="result.Items" />
+        }
+        @if(ownsReview)
+        {
+            <ReviewRequest Result="result" @bind-Note="reviewNote" @key="result" />
+            <label>Ghi chú gửi thí sinh · @reviewNote.Length/500
+                <textarea class="review-note" maxlength="500" rows="3" @bind="reviewNote" @bind:event="oninput"></textarea>
+            </label>
+        }
+        else if(history.Count>0 && !string.IsNullOrWhiteSpace(history[^1].Note))
+        {
+            <p class="saved-note"><strong>Ghi chú đã lưu</strong> · @(history[^1].Note)</p>
+        }
         <div class="actions">
             @if(issues>0)
             {

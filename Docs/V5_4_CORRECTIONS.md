@@ -23,7 +23,9 @@ Mở nhánh `feature/v54-guided-corrections` để thử toàn bộ V5.2–V5.4 
 
 Bộ B chủ đích thiếu giấy và có thông tin mâu thuẫn. Không dùng ảnh của A cho B. Việc chuyển bước, sửa nháp hoặc đính kèm tệp không đồng nghĩa cán bộ đã kiểm tra lại.
 
-## Đề xuất cho nhóm
+## Đề xuất ở thời điểm V5.4
+
+Xem [phần đã làm và đề xuất mới nhất](V5_5_RECHECK.md) trong bản V5.5.
 
 | Phiên bản | Ưu tiên | Điều kiện để nghiệm thu |
 |---|---|---|
