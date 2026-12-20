@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V6.3 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V6.4 (mô phỏng)
+
+[Nhập điểm cả năm từ ảnh](Docs/V6_4_GRADE_PHOTO.md)
 
 [Biên nhận và khôi phục nháp thẩm định](Docs/V6_3_RECOVERY.md)
 
