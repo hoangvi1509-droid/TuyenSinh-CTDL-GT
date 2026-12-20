@@ -271,24 +271,18 @@ with sync_playwright() as p:
             archive.get_by_role("button",name=f"Lưu chứng từ vào {provider}",exact=True).click()
             expect(archive.get_by_text("two-pages.pdf",exact=True)).to_be_visible(timeout=15000)
         archive.locator(".begin-batch").click()
+        annual_bytes=(Path(__file__).resolve().parents[1]/"Data"/"OcrDemo"/"Bang_CaNam_gia_lap.png").read_bytes()
         basket=archive.locator(".upload-basket")
         basket.locator('input[type=file]').set_input_files([
             {"name":"renamed.png","mimeType":"image/png","buffer":png},
-            {"name":"unique.png","mimeType":"image/png","buffer":base64.b64decode(blurry)},
-            {"name":"duplicate.png","mimeType":"image/png","buffer":base64.b64decode(blurry)}])
-        expect(basket.locator(".batch-status")).to_contain_text("1/3",timeout=20000)
+            {"name":"unique.png","mimeType":"image/png","buffer":annual_bytes},
+            {"name":"duplicate.png","mimeType":"image/png","buffer":annual_bytes}])
+        expect(basket.locator(".batch-status")).to_contain_text("1/3",timeout=65000)
         expect(basket.locator(".batch-row").filter(has_text="Trùng nội dung")).to_have_count(2)
-        basket.locator("select").select_option(label="Chứng từ khác")
+        basket.locator("select").select_option(label="Học bạ lớp 12")
         basket.get_by_role("button",name="Lưu 1 tệp đã chọn").click()
         expect(archive.get_by_text("unique.png",exact=True)).to_be_visible()
         print("V6.9: batch removed duplicate on file and in selection, stored new document: PASS")
-        if provider=="SQL Server":
-            archive.locator("select").first.select_option(label="Học bạ lớp 12")
-            annual=Path(__file__).resolve().parents[1]/"Data"/"OcrDemo"/"Bang_CaNam_gia_lap.png"
-            picker.set_input_files(annual)
-            expect(check).to_be_visible()
-            archive.get_by_role("button",name=f"Lưu chứng từ vào {provider}",exact=True).click(timeout=65000)
-            expect(archive.get_by_text(annual.name,exact=True)).to_be_visible()
         print("Browser: candidate submission, OTP, persistent FIFO state and document upload/reload: PASS")
         officer=staff_page("canbo","CanBo!Demo22")
         officer.get_by_role("button",name="Nhận hồ sơ tiếp theo").click()

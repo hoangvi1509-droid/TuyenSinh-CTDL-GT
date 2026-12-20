@@ -19,7 +19,7 @@
                 </label>
                 <div class="actions">
                     <button class="small secondary" disabled="@(loading || page<=1)" @onclick="()=>Move(-1)">Trang trước</button>
-                    <span>Trang @page / @pages</span>
+                    <span>Trang @(page) / @pages</span>
                     <button class="small secondary" disabled="@(loading || page>=pages)" @onclick="()=>Move(1)">Trang sau</button>
                     <button class="small secondary" @onclick="()=>zoom=zoom==100?180:100">@(zoom==100?"Phóng to":"Vừa khung")</button>
                 </div>
