@@ -11,6 +11,13 @@ public sealed partial class SqliteWorkspaceStore
     private static Applicant Declaration(Applicant a)=>a with {Status=FileStatus.Pending,HasDocuments=a.Registration is null&&a.HasDocuments,Evidence=null,Check=null};
     private static decimal Precise(decimal value)
     {if(decimal.Round(value,8)!=value)throw new InvalidOperationException("SQL demo chỉ lưu điểm tối đa 8 chữ số thập phân.");return value;}
+    // SQL decimal(18,8) pads every mark with zeroes. Keep all significant digits
+    // when displaying a reopened form and when building comparison text.
+    private static decimal ReadScore(DbDataReader reader,int index)
+    {
+        decimal value=Precise(reader.GetDecimal(index));
+        return decimal.Parse(value.ToString("0.########",CultureInfo.InvariantCulture),CultureInfo.InvariantCulture);
+    }
     private static bool EqualJson(string left,string right)
     {
         using var a=JsonDocument.Parse(left);using var b=JsonDocument.Parse(right);
@@ -110,7 +117,7 @@ public sealed partial class SqliteWorkspaceStore
                 var d=JsonSerializer.Deserialize<Applicant>(r.GetString(8))??throw new InvalidDataException("Phiếu SQL rỗng.");
                 Same(d.Id==r.GetString(0)&&d.Revision==r.GetInt32(1)&&d.Name==r.GetString(2)&&d.Group==r.GetString(3)&&
                     d.Score1==r.GetDecimal(4)&&d.Score2==r.GetDecimal(5)&&d.Score3==r.GetDecimal(6)&&d.HasRankingScores==r.GetBoolean(7)&&r.GetInt32(13)==apps.Count+1,"phiếu khai và chỉ mục");
-                apps.Add(d with {Name=r.GetString(2),Group=r.GetString(3),Score1=r.GetDecimal(4),Score2=r.GetDecimal(5),Score3=r.GetDecimal(6),
+                apps.Add(d with {Name=r.GetString(2),Group=r.GetString(3),Score1=ReadScore(r,4),Score2=ReadScore(r,5),Score3=ReadScore(r,6),
                     Status=(FileStatus)r.GetInt32(9),HasDocuments=r.GetBoolean(10),
                     Evidence=r.IsDBNull(11)?null:JsonSerializer.Deserialize<ReviewDocuments>(r.GetString(11)),
                     Check=r.IsDBNull(12)?null:JsonSerializer.Deserialize<DocumentCheck>(r.GetString(12))});
@@ -151,7 +158,7 @@ public sealed partial class SqliteWorkspaceStore
             var years=yearsByApp[i];
             Same(grade==cells/40 && term==(cells%40)/10 && subject==cells%10 && grade<years.Count,"ô điểm");
             var y=years[grade];var marks=term switch{0=>y.Marks,1=>y.Term1Marks,2=>y.Term2Marks,_=>y.ReassessmentMarks};
-            marks[subject]=r.IsDBNull(4)?null:r.GetDecimal(4);cellCounts[i]++;
+            marks[subject]=r.IsDBNull(4)?null:ReadScore(r,4);cellCounts[i]++;
         }
         for(int i=0;i<apps.Count;i++)
         {
