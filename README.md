@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V5.6 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V5.7 (mô phỏng)
+
+[Chọn tệp và trang PDF làm căn cứ](Docs/V5_7_BASIS.md)
 
 [Mở V5.6 và kiểm tra chứng từ theo từng lỗi](Docs/V5_6_EVIDENCE.md) · Cán bộ và thí sinh xem đúng loại giấy tờ theo phiên bản và thời điểm thẩm định.
 

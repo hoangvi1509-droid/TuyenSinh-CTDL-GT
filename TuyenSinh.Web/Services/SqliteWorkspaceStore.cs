@@ -80,6 +80,10 @@ public sealed partial class SqliteWorkspaceStore
             content BLOB NOT NULL CHECK(length(content) BETWEEN 1 AND 10485760)
         );
         CREATE INDEX IF NOT EXISTS idx_documents_applicant ON documents(applicant_id, revision);
+        CREATE TABLE IF NOT EXISTS review_basis(
+            round_id INTEGER NOT NULL, applicant_id TEXT NOT NULL, revision INTEGER NOT NULL,
+            field_id TEXT NOT NULL, document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+            page_no INTEGER NOT NULL CHECK(page_no BETWEEN 1 AND 30), PRIMARY KEY(round_id,field_id));
         CREATE TABLE IF NOT EXISTS ocr_results (
             document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
             page INTEGER NOT NULL CHECK(page BETWEEN 1 AND 30), text TEXT NOT NULL, tsv TEXT NOT NULL, read_utc TEXT NOT NULL,

@@ -7,10 +7,11 @@ namespace TuyenSinh.Web.Services;
 /// <summary>Created from a server-rendered check or review. No file path, receipt or URL is supplied by the browser.</summary>
 public sealed record ReviewFileRequest(string ApplicantId,int Revision,long Version,DateTimeOffset? ReviewedAt,CheckItem Item)
 {
+    public long? RoundId {get;init;}
     public static ReviewFileRequest Saved(ReviewRound round,long version,CheckItem item)
     {
         if(!round.Items.Contains(item))throw new ArgumentException("Mục này không thuộc lần đối chiếu đã chọn.");
-        return new(round.ApplicantId,round.Revision,version,round.Time,item);
+        return new(round.ApplicantId,round.Revision,version,round.Time,item){RoundId=round.Sequence};
     }
 }
 
@@ -40,6 +41,24 @@ public sealed class ReviewFiles(SqliteWorkspaceStore store,DemoAccounts accounts
         return store.Documents(request.Version,request.ApplicantId)
             .Where(x=>IsRelated(request,x))
             .OrderBy(x=>Array.IndexOf(kinds,x.Kind)).ThenByDescending(x=>x.Id).ToList();
+    }
+
+    public ReviewBasis? SavedBasis(ClaimsPrincipal actor,ReviewFileRequest request)
+    {
+        Authorize(actor,request);
+        return store.FindBasis(request);
+    }
+
+    public async Task<ReviewBasis> ChooseAsync(ClaimsPrincipal actor,ReviewFileRequest request,long fileId,int page,LocalOcrService local)
+    {
+        accounts.RequireStaff(actor);
+        if(request.ReviewedAt is not null || request.Item.FieldId is not string key || page is <1 or >30)
+            throw new InvalidOperationException("Chỉ chọn trang 1–30 trong bản xem trước.");
+        var file=Read(actor,request,fileId);
+        if(file.Info.Mime=="application/pdf")await local.CheckPdfPageAsync(file,page);
+        else if(page!=1)throw new InvalidOperationException("Ảnh chỉ có một trang.");
+        accounts.RequireStaff(actor);
+        return new(key,file.Info,page);
     }
 
     public DocumentContent Read(ClaimsPrincipal actor,ReviewFileRequest request,long documentId)

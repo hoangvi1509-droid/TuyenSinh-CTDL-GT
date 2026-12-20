@@ -31,8 +31,8 @@ public sealed class StaffReviewWorkflow(SqliteWorkspaceStore store, DemoAccounts
     { var a=Actor(user);store.ReleaseReview(a.Officer,a.Session,token); }
     public ExtendedEvidence PracticeEvidence(ClaimsPrincipal user,long version,string token,string id,int revision)
     { var a=Actor(user);return store.LoadPracticeEvidence(a.Officer,a.Session,version,token,id,revision); }
-    public StaffReviewResult Complete(ClaimsPrincipal user,long version,string token,string id,int revision,ReviewDocuments? evidence,string? note,bool practiceLoaded=false)
-    { var a=Actor(user);return store.CompleteReview(a.Officer,a.Session,version,token,id,revision,evidence,note,practiceLoaded); }
+    public StaffReviewResult Complete(ClaimsPrincipal user,long version,string token,string id,int revision,ReviewDocuments? evidence,string? note,bool practiceLoaded=false,IReadOnlyList<ReviewBasis>? basis=null)
+    { var a=Actor(user);return store.CompleteReview(a.Officer,a.Session,version,token,id,revision,evidence,note,practiceLoaded,basis); }
 }
 
 public sealed partial class SqliteWorkspaceStore
@@ -125,7 +125,7 @@ public sealed partial class SqliteWorkspaceStore
         var lease=RequireLease(c,t,officer,session,token,now);
         Activity(c,t,lease.Hold,"Nhả hồ sơ",now);RemoveLease(c,t);t.Commit();
     }
-    internal StaffReviewResult CompleteReview(string officer,string session,long version,string token,string id,int revision,ReviewDocuments? evidence,string? note,bool practiceLoaded=false)
+    internal StaffReviewResult CompleteReview(string officer,string session,long version,string token,string id,int revision,ReviewDocuments? evidence,string? note,bool practiceLoaded=false,IReadOnlyList<ReviewBasis>? basis=null)
     {
         using var c=Open();using var t=BeginStore(c);var now=reviewClock.GetUtcNow();
         var lease=RequireLease(c,t,officer,session,token,now);
@@ -134,6 +134,7 @@ public sealed partial class SqliteWorkspaceStore
             throw new InvalidOperationException("Phiếu không khớp với hồ sơ đã nhận hoặc không còn ở đầu FIFO.");
         if(practiceLoaded)RequirePracticePack(c,t,ws.Find(id)!);
         var result=ws.ReviewNext(evidence,note);
+        if(basis is {Count:>0})SaveBasis(c,t,ws.ReviewHistory(id)[^1],basis);
         if(!ws.CheckInvariant())throw new InvalidOperationException("Kết quả vi phạm bất biến.");
         string snapshot=ws.SnapshotJson();_=AdmissionWorkspace.Restore(snapshot);
         using(var cmd=Command(c,t,"UPDATE workspace SET version=version+1,snapshot=$s WHERE id=1 AND version=$v",("$s",snapshot),("$v",version)))

@@ -2,6 +2,7 @@
 @inject DemoAccounts Accounts
 @inject AuthenticationStateProvider AuthState
 @inject IJSRuntime JS
+@inject LocalOcrService Local
 
 <dialog @ref="dialog" class="file-dialog" aria-labelledby="file-dialog-title">
     <header>
@@ -35,6 +36,21 @@
         {
             <strong>@files[0].Kind · #@files[0].Id</strong>
         }
+        @if(chosen is ReviewBasis basis)
+        {
+            <p class="basis-confirmed">@(scope.ReviewedAt is null?"Căn cứ tạm chọn":"Căn cứ cán bộ đã ghi") · #@basis.FileId · @basis.Name @(basis.IsPdf?$" · Trang {basis.Page}":"")</p>
+        }
+        @if(canSelect && files.Count>0 && index>=0 && index<files.Count)
+        {
+            <div class="actions basis-actions">
+                @if(files[index].Mime=="application/pdf")
+                {
+                    <label>Trang làm căn cứ<input type="number" min="1" max="30" @bind="page" disabled="@busy"/></label>
+                }
+                <button type="button" @onclick="Pin" disabled="@busy">Chọn làm căn cứ</button>
+                @if(chosen is not null){<button class="secondary" disabled="@busy" @onclick="Unpin">Bỏ chọn</button>}
+            </div>
+        }
         <p role="status">@status</p>
         <document-preview @ref="host" @key="generation"></document-preview>
     }
@@ -49,18 +65,56 @@
     private int index,generation;
     private bool pending,busy;
 
-    public async Task Open(ReviewFileRequest value)
+    [Parameter] public EventCallback<ReviewBasis> Picked {get;set;}
+    [Parameter] public EventCallback<string> Removed {get;set;}
+    private ReviewBasis? chosen;
+    private int page=1;
+    private bool canSelect=>request is {ReviewedAt:null,Item.FieldId:not null} && Picked.HasDelegate;
+    private async Task Pin()
     {
-        int ticket=++generation;
-        request=value;files=new();missing=[];index=0;busy=false;pending=false;status="";
+        if(!canSelect || request is null || busy || index<0 || index>=files.Count)return;
+        int ticket=generation;
+        busy=true;status="Đang kiểm tra căn cứ…";
         try
         {
             var actor=(await AuthState.GetAuthenticationStateAsync()).User;
             if(ticket!=generation)return;
-            files=new ReviewFiles(Store,Accounts).List(actor,value);
+            var pin=await new ReviewFiles(Store,Accounts).ChooseAsync(actor,request,files[index].Id,page,Local);
+            if(ticket!=generation)return;
+            chosen=pin;
+            await Picked.InvokeAsync(pin);
+            status="Đã chọn. Đóng cửa sổ và ghi kết quả để lưu căn cứ.";
+            if(pin.IsPdf)await JS.InvokeVoidAsync("reviewPdfPage",host,pin.Page);
+        }
+        catch(InvalidOperationException e){status=e.Message;}
+        catch(Exception){status="Chưa thể chọn căn cứ. Kiểm tra tệp và quyền truy cập.";}
+        finally{if(ticket==generation)busy=false;}
+    }
+    private async Task Unpin()
+    {
+        if(chosen is null || busy || !canSelect)return;
+        await Removed.InvokeAsync(chosen.FieldId);chosen=null;status="Đã bỏ chọn.";
+        await JS.InvokeVoidAsync("reviewPdfPage",host,1);
+    }
+    public async Task Open(ReviewFileRequest value,ReviewBasis? staged=null)
+    {
+        int ticket=++generation;
+        request=value;chosen=null;files=new();missing=[];index=0;busy=false;pending=false;status="";
+        try
+        {
+            var actor=(await AuthState.GetAuthenticationStateAsync()).User;
+            if(ticket!=generation)return;
+            var service=new ReviewFiles(Store,Accounts);
+            files=service.List(actor,value);
+            chosen=value.RoundId.HasValue?service.SavedBasis(actor,value):staged;
+            if(chosen is not null)
+            {
+                index=files.FindIndex(file=>file.Id==chosen.FileId);
+                if(index<0)throw new InvalidOperationException();
+            }
             missing=CorrectionGuide.Documents(value.Item).Where(kind=>files.All(x=>x.Kind!=kind)).ToArray();
         }
-        catch(Exception){status="Không tải được danh sách. Cập nhật tiến độ hoặc mở lại phiên của bạn.";}
+        catch(Exception){files.Clear();chosen=null;status="Không tải được danh sách. Cập nhật tiến độ hoặc mở lại phiên của bạn.";}
         Select();
     }
 
@@ -86,6 +140,7 @@
             var file=new ReviewFiles(Store,Accounts).Read(actor,scope,files[index].Id);
             using var stream=new DotNetStreamReference(new MemoryStream(file.Data,writable:false));
             await JS.InvokeVoidAsync("showReviewDocument",host,file.Info.Name,file.Info.Mime,stream);
+            if(ticket==generation && file.Info.Mime=="application/pdf")await JS.InvokeVoidAsync("reviewPdfPage",host,page);
             if(ticket==generation)status="";
         }
         catch(Exception){if(ticket==generation)status="Không mở được tệp. Đóng cửa sổ và cập nhật lại hồ sơ.";}

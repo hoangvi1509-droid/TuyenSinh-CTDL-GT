@@ -18,7 +18,8 @@ public sealed partial class SqliteWorkspaceStore
         new("candidate_drafts",["applicant_id","base_revision","etag","saved_utc","expires_utc","payload"],"applicant_id"),
         new("documents",["id","applicant_id","revision","kind","filename","mime","uploaded_utc","content"],"id",true),
         new("ocr_results",["document_id","page","text","tsv","read_utc"],"document_id,page"),
-        new("review_activity",["id","applicant_id","revision","officer","action","utc"],"id",true)
+        new("review_activity",["id","applicant_id","revision","officer","action","utc"],"id",true),
+        new("review_basis",["round_id","applicant_id","revision","field_id","document_id","page_no"],"round_id,field_id")
     ];
     private static List<object[]> FixtureRows(DbConnection db,DbTransaction tx,string sql)
     {
@@ -45,6 +46,8 @@ public sealed partial class SqliteWorkspaceStore
         for(int i=0;i<FixtureTables.Length;i++)
         {
             var table=FixtureTables[i];
+            if(table.Name=="review_basis" && FixtureRows(source,sourceTx,"SELECT name FROM sqlite_master WHERE type='table' AND name='review_basis'").Count==0)
+            { sourceRows[i]=new();continue; }
             sourceRows[i]=FixtureRows(source,sourceTx,$"SELECT {Columns(table)} FROM [{table.Name}] ORDER BY {table.Order}");
         }
         AssertFixture(sourceRows[0].Count==1 && Convert.ToInt64(sourceRows[0][0][0])==1,"workspace");

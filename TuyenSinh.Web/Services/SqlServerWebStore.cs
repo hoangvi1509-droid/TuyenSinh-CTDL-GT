@@ -92,5 +92,10 @@ public sealed partial class SqliteWorkspaceStore
         END
         IF NOT EXISTS(SELECT 1 FROM dbo.ts_web_marker WHERE id=1 AND schema_version IN (1,2))
             THROW 51001,N'Phiên bản kho SQL không hỗ trợ.',1;
+        IF OBJECT_ID(N'dbo.review_basis',N'U') IS NULL
+            CREATE TABLE dbo.review_basis(
+                round_id bigint NOT NULL, applicant_id nvarchar(64) NOT NULL, revision int NOT NULL,
+                field_id nvarchar(96) NOT NULL, document_id bigint NOT NULL REFERENCES dbo.documents(id) ON DELETE CASCADE,
+                page_no int NOT NULL CHECK(page_no BETWEEN 1 AND 30), PRIMARY KEY(round_id,field_id));
         """;
 }

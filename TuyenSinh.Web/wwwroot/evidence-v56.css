@@ -23,3 +23,8 @@
     .file-dialog>header h2 { font-size:1rem; }
     .review-outcome .evidence-link { width:100%; min-width:0; padding:5px 1px; line-height:1.25; font-size:13px; }
 }
+
+.basis-info,.basis-confirmed { background:var(--seal-soft);color:var(--seal-text);padding:12px;border-radius:var(--r-ctl); }
+.basis-actions { display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:12px 0; }
+.basis-actions label { max-width:150px; }
+.basis-tag { display:block;color:var(--seal-text);font-weight:600; }

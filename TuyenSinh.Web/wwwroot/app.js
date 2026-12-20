@@ -55,3 +55,11 @@ window.reviewFilesDialog = (dialog,show) => {
     dialog.addEventListener('close',()=>dialog.querySelector('document-preview')?.clear(),{once:true});
     dialog.showModal();
 };
+
+window.reviewPdfPage = (host,page) => {
+    const link=host?.shadowRoot?.querySelector('a');
+    if(!link||!host.url||!Number.isInteger(page)||page<1||page>30)return;
+    if(host.shadowRoot.querySelector('img'))return;
+    link.href=host.url+'#page='+page;
+    link.textContent='Mở PDF tại trang '+page;
+};
