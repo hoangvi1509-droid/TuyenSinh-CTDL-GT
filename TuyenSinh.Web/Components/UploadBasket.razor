@@ -5,12 +5,11 @@
 <div class="upload-basket">
     <h3>Thêm nhiều chứng từ</h3>
     <p>Chọn tối đa 8 tệp, mỗi tệp tối đa 10 MB, tổng tối đa 30 MB. Máy chủ cục bộ đọc tạm nội dung để gợi ý loại. Kiểm tra từng dòng trước khi lưu.</p>
-    @if(items.Count==0 && !reading)
-    {
+    <div hidden="@(items.Count>0 || reading)">
         <label class="batch-drop">Kéo tệp vào đây hoặc bấm để chọn
-            <InputFile @key="generation" OnChange="Choose" multiple accept=".png,.jpg,.jpeg,.webp,.pdf" />
+            <InputFile @key="generation" OnChange="Choose" disabled="@reading" multiple accept=".png,.jpg,.jpeg,.webp,.pdf" />
         </label>
-    }
+    </div>
     <p class="batch-status" aria-live="polite">@status</p>
     @foreach(var row in items)
     {
