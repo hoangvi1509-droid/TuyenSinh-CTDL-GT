@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V6.2 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V6.3 (mô phỏng)
+
+[Biên nhận và khôi phục nháp thẩm định](Docs/V6_3_RECOVERY.md)
 
 [Phân quyền và kiểm tra nhật ký theo đợt](Docs/V6_2_ACCESS.md)
 

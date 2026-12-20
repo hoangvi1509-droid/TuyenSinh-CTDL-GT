@@ -102,6 +102,7 @@ public sealed partial class SqliteWorkspaceStore
     {
         using(var cmd=Command(c,t,sqlServer?SqlServerSchema:Schema))cmd.ExecuteNonQuery();
         EnsureAssignments(c,t);
+        EnsureRecovery(c,t);
         EnsureDuplicateChecks(c,t);
         if(IntakeId==0)EnsureDirectory(c,t,sqlServer);
         PurgeExpiredDrafts(c,t);
@@ -170,9 +171,9 @@ public sealed partial class SqliteWorkspaceStore
     }
     public long Save(AdmissionWorkspace workspace,long expectedVersion,bool reset=false)
         => SaveCore(workspace,expectedVersion,reset,null,null);
-    internal long SaveCandidate(AdmissionWorkspace workspace,long expectedVersion,CandidateIdentity own,string? draftTag)
-        => SaveCore(workspace,expectedVersion,false,own,draftTag);
-    private long SaveCore(AdmissionWorkspace workspace,long expectedVersion,bool reset,CandidateIdentity? own,string? draftTag)
+    internal long SaveCandidate(AdmissionWorkspace workspace,long expectedVersion,CandidateIdentity own,string? draftTag,SubmissionRequest request)
+        => SaveCore(workspace,expectedVersion,false,own,draftTag,request);
+    private long SaveCore(AdmissionWorkspace workspace,long expectedVersion,bool reset,CandidateIdentity? own,string? draftTag,SubmissionRequest? request=null)
     {
         if(!workspace.CheckInvariant())throw new InvalidOperationException("Không lưu bản chụp vi phạm bất biến.");
         string snapshot=workspace.SnapshotJson();
@@ -182,11 +183,13 @@ public sealed partial class SqliteWorkspaceStore
         var previous=AdmissionWorkspace.Restore(RequireVersion(c,t,expectedVersion));
         if(workspace.All().Any(a=>previous.Find(a.Id) is null))RequireWindow(c,t);
         if(own is not null){RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);CheckDraftTag(c,t,own.ApplicantId,draftTag);EraseDraft(c,t,own.ApplicantId);}
-        if(reset){using var erase=Command(c,t,"DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
+        if(reset){using var erase=Command(c,t,"DELETE FROM submission_receipts; DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
         else ProtectAssignments(c,t,previous,workspace,checked(expectedVersion+1));
         using var cmd=Command(c,t,"UPDATE workspace SET version=version+1,snapshot=$s WHERE id=1 AND version=$v",("$s",snapshot),("$v",expectedVersion));
         if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("Xung đột phiên bản dữ liệu.");
         if(sqlServer)WriteRelational(c,t,workspace,reset);
+        if(own is not null && request is not null)
+            InsertSubmission(c,t,own.ApplicantId,request,workspace.Find(own.ApplicantId)!.Revision);
         t.Commit();return checked(expectedVersion+1);
     }
     private static Applicant RequireApplicant(DbConnection c,DbTransaction t,long version,string id)

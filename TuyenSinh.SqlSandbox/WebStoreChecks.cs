@@ -47,7 +47,10 @@ internal static class WebStoreChecks
         Reject<InvalidOperationException>(()=>portal.SaveDraft(ca,0,draft,d.Tag));
         var otp=new DemoPhoneVerification();var code=otp.Issue("Demo@12345",a.Id,a.Registration.Phone);
         Require(otp.Confirm(code,a.Id,a.Registration.Phone),"OTP");
-        var view=portal.Submit(ca,empty,a,otp,d2.Tag);
+        var key63=Guid.NewGuid();
+        var view=portal.Submit(ca,empty,a,otp,d2.Tag,key63);
+        var replay63=newPortal.Submit(ca,empty,a,new DemoPhoneVerification(),d2.Tag,key63);
+        Require(view.Receipt is not null && view.Receipt==replay63.Receipt && view.Version==replay63.Version,"V6.3 replay same receipt after lost response");
         Require(view.Applicant?.Id==a.Id && newPortal.LoadDraft(ca) is null && newPortal.Load(cb).Applicant is null,"candidate submit/draft");
         Reject<InvalidOperationException>(()=>store.Save(old.Workspace,old.Version));
         byte[] bytes=OcrFixturePdf();

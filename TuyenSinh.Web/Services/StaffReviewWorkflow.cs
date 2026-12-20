@@ -32,6 +32,10 @@ public sealed class StaffReviewWorkflow(SqliteWorkspaceStore store, DemoAccounts
     { var a=Actor(user);return store.ClaimReview(a.Officer,a.Session,version,id,revision); }
     public ReviewTicket ClaimNext(ClaimsPrincipal user)
     { var a=Actor(user);return store.ClaimReview(a.Officer,a.Session,null,null,null); }
+    public void SaveWork(ClaimsPrincipal user,string token,string handle,ReviewWork draft)
+    {var a=Actor(user);store.StoreReviewDraft(a.Officer,a.Session,token,handle,draft);}
+    public ResumedReview? Resume(ClaimsPrincipal user,string handle,string next)
+    {var a=Actor(user);return store.RestoreWork(a.Officer,a.Session,handle,next);}
     public ReviewTicket Renew(ClaimsPrincipal user,string token)
     { var a=Actor(user);return store.RenewReview(a.Officer,a.Session,token); }
     public void Release(ClaimsPrincipal user,string token)

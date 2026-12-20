@@ -6,9 +6,10 @@
 @inject IJSRuntime JS
 @inject IntakeDirectory Intakes
 @inject NavigationManager Navigation
+@implements IAsyncDisposable
 <PageTitle>Quản lý hồ sơ tuyển sinh | Bài tập lớn</PageTitle>
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V6.2 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
+<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V6.3 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
 @if (!loaded)
 {
     <main id="main-content" tabindex="-1"><section class="panel"><h1>Không mở được kho @StorageLabel</h1><p role="alert">@storageStatus</p><p>Dữ liệu cũ không bị tự động ghi đè. Kiểm tra cấu hình kết nối, thư mục lưu và quyền truy cập; tải lại trang.</p><button @onclick="Reload">Tải lại</button></section></main>
@@ -95,6 +96,14 @@ else if(tab == 2)
             <button @onclick="ClaimReview">Nhận hồ sơ tiếp theo</button>
         }
     </div>
+    @if(ownsReview && Head?.Registration is not null)
+    {
+        <div class="actions">
+            <button class="small secondary" @onclick="SaveNow">Lưu nháp thẩm định</button>
+            <span class="review-resume" role="status">@workStatus</span>
+        </div>
+        <p class="muted">Tự lưu dữ liệu đối chiếu và ghi chú sau khi rời ô. Có thể tải lại trong cùng tab khi quyền giữ còn hạn. Cần xác nhận lại và chọn lại căn cứ trước khi ghi.</p>
+    }
     <p class="muted">Chỉ cán bộ đang giữ hồ sơ trong tab này được ghi kết quả. Nhả hồ sơ để cán bộ khác tiếp tục; không đổi vị trí FIFO. Nếu đóng tab, quyền giữ tự hết hạn.</p>
 </section>
 @if (Head is Applicant current && ownsReview)
@@ -367,14 +376,18 @@ private void RefreshReview()
     }
     catch(Exception e) { message=e.Message; }
 }
-private void ClaimReview()
+private async Task ClaimReview()
 {
     try
     {
         if(dirty || ownsReview)throw new InvalidOperationException("Hãy lưu dữ liệu hoặc nhả hồ sơ trước khi nhận.");
         reviewToken=StaffFlow.ClaimNext(actor).Token;
         ClearEvidence();lastCheck=null;RefreshReview();
-        if(ownsReview)message="Đã nhận hồ sơ trong 5 phút.";
+        if(ownsReview)
+        {
+            message="Đã nhận hồ sơ trong 5 phút.";
+            if(Head?.Registration is not null)await PrepareDraft();
+        }
     }
     catch(Exception e) { RefreshReview();message=e.Message; }
 }
@@ -535,11 +548,103 @@ private void PreviewCheck()
 }
 protected override async Task OnAfterRenderAsync(bool firstRender)
 {
+    if(firstRender && loaded)
+    {
+        await TryResume();
+        workLoop=AutoSaveReview(stopWork.Token);
+    }
     if(!revealReview)return;
     revealReview=false;
     try{await JS.InvokeVoidAsync("scrollReviewResult");}
     catch(JSDisconnectedException){}
 }
+private readonly CancellationTokenSource stopWork=new();
+private Task? workLoop;
+private string? workHandle,workSnapshot,workToken;
+private string workStatus="";
+private string ResumeSlot=>"tuyensinh.review."+Store.IntakeId;
+private ReviewWork Capture()=>new(extended.Copy(),new(tId,tName,tBirth,tSchool,t1,t2,t3),
+    new(cId,cName,cBirth,cCategory,cNumber),hasTranscript,hasCertificate,practiceLoaded,reviewNote);
+
+private async Task PrepareDraft()
+{
+    var handle=Guid.NewGuid().ToString("N");
+    var token=reviewToken;workHandle=workSnapshot=null;workStatus="";
+    try
+    {
+        await JS.InvokeVoidAsync("sessionStorage.setItem",ResumeSlot,handle);
+        if(token!=reviewToken || !ownsReview)return;
+        workHandle=handle;workToken=token;SaveNow();
+    }
+    catch(JSException){workStatus="Trình duyệt không cho lưu mã khôi phục. Giữ nguyên tab này.";}
+    catch(InvalidOperationException){workStatus="Chưa kết nối được với tab.";}
+}
+
+private void SaveNow()=>SaveReview(true);
+private void SaveReview(bool force)
+{
+    if(!ownsReview || reviewToken is null || reviewToken!=workToken || workHandle is null || dirty)return;
+    try
+    {
+        var data=Capture();
+        var serialized=System.Text.Json.JsonSerializer.Serialize(data);
+        if(!force && serialized==workSnapshot)return;
+        StaffFlow.SaveWork(actor,reviewToken,workHandle,data);
+        workSnapshot=serialized;
+        workStatus="Đã lưu nháp lúc "+DateTimeOffset.UtcNow.ToOffset(Intake.Vietnam).ToString("HH:mm:ss")+" (giờ Việt Nam).";
+    }
+    catch(Exception){workStatus="Chưa lưu được nháp. Kiểm tra quyền giữ và kết nối.";}
+}
+
+private async Task TryResume()
+{
+    try
+    {
+        var prior=await JS.InvokeAsync<string?>("sessionStorage.getItem",ResumeSlot);
+        if(prior is null || ownsReview || dirty || tab!=0)return;
+        var next=Guid.NewGuid().ToString("N");
+        var result=StaffFlow.Resume(actor,prior,next);
+        if(result is null)return;
+        ClearEvidence();tab=2;reviewToken=result.Token;RefreshReview();
+        if(!ownsReview || reviewHold?.ApplicantId!=result.Hold.ApplicantId)return;
+        var d=result.Draft;
+        extended=d.Form;practiceLoaded=d.Example;reviewNote=d.Note;
+        hasTranscript=d.HasSchool;hasCertificate=d.HasPriority;
+        (tId,tName,tBirth,tSchool,t1,t2,t3)=(d.School.ApplicantId,d.School.Name,d.School.BirthDate,d.School.School,d.School.Score1,d.School.Score2,d.School.Score3);
+        (cId,cName,cBirth,cCategory,cNumber)=(d.Priority.ApplicantId,d.Priority.Name,d.Priority.BirthDate,d.Priority.Category,d.Priority.Number);
+        workToken=reviewToken;workHandle=next;
+        workSnapshot=System.Text.Json.JsonSerializer.Serialize(Capture());
+        workStatus="Đã khôi phục nháp thẩm định. Kiểm tra lại và chọn lại căn cứ.";
+        await JS.InvokeVoidAsync("sessionStorage.setItem",ResumeSlot,next);
+        StateHasChanged();
+    }
+    catch(Exception){if(ownsReview){workStatus="Không thể hoàn tất khôi phục nháp.";StateHasChanged();}}
+}
+
+private async Task AutoSaveReview(CancellationToken cancellation)
+{
+    using var timer=new PeriodicTimer(TimeSpan.FromSeconds(3));
+    try
+    {
+        while(await timer.WaitForNextTickAsync(cancellation))
+            await InvokeAsync(()=>{
+                if(!ownsReview || tab!=2 || reviewToken!=workToken)return;
+                var previous=workStatus;
+                SaveReview(false);
+                if(previous!=workStatus)StateHasChanged();
+            });
+    }
+    catch(OperationCanceledException) when(cancellation.IsCancellationRequested){}
+    catch(ObjectDisposedException){}
+}
+
+public async ValueTask DisposeAsync()
+{
+    stopWork.Cancel();
+    if(workLoop is not null)await workLoop;
+    stopWork.Dispose();
+}
+
 private DemoPhoneVerification verification=new();
 private string? otpDraft;
 private Applicant RegistrationDraft(){exam.Validate();var y=exam.Years[2];return new Applicant(rId,rName,rGroup,y.Marks[0]??0,y.Marks[1]??0,y.Marks[2]??0,false,Registration:new RegistrationDetails(rBirth,y.School,rPhone,rPriority,exam.Copy()));}

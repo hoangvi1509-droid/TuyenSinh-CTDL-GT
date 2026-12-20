@@ -19,7 +19,8 @@ public sealed partial class SqliteWorkspaceStore
         new("documents",["id","applicant_id","revision","kind","filename","mime","uploaded_utc","content"],"id",true),
         new("ocr_results",["document_id","page","text","tsv","read_utc"],"document_id,page"),
         new("review_activity",["id","applicant_id","revision","officer","action","utc"],"id",true),
-        new("review_basis",["round_id","applicant_id","revision","field_id","document_id","page_no"],"round_id,field_id")
+        new("review_basis",["round_id","applicant_id","revision","field_id","document_id","page_no"],"round_id,field_id"),
+        new("submission_receipts",["seq","applicant_id","request_id","operation","digest","revision","utc"],"seq",true)
     ];
     private static List<object[]> FixtureRows(DbConnection db,DbTransaction tx,string sql)
     {
@@ -54,7 +55,8 @@ public sealed partial class SqliteWorkspaceStore
         for(int i=0;i<FixtureTables.Length;i++)
         {
             var table=FixtureTables[i];
-            if(table.Name=="review_basis" && FixtureRows(source,sourceTx,"SELECT name FROM sqlite_master WHERE type='table' AND name='review_basis'").Count==0)
+            if((table.Name is "review_basis" or "submission_receipts") &&
+                FixtureRows(source,sourceTx,$"SELECT name FROM sqlite_master WHERE type='table' AND name='{table.Name}'").Count==0)
             { sourceRows[i]=new();continue; }
             sourceRows[i]=FixtureRows(source,sourceTx,$"SELECT {Columns(table)} FROM [{table.Name}] ORDER BY {table.Order}");
         }
@@ -98,6 +100,7 @@ public sealed partial class SqliteWorkspaceStore
         Execute(target,tx,SqlServerSchema);
         EnsureDirectory(target,tx,true);
         EnsureAssignments(target,tx);
+        EnsureRecovery(target,tx);
         EnsureDuplicateChecks(target,tx);
         if(schedule is not null)
         {
