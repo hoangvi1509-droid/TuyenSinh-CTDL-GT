@@ -681,6 +681,26 @@ with sync_playwright() as p:
         print("V5.6: staff and candidate evidence links, missing file, Escape, matching file ID across revisions 1 and 2: PASS")
         print("V5.5: staff request insertion, duplicate protection, note received, before/after comparison for both roles: PASS")
         print("V5.4 B: new OTP + revision, prior files separate, 4 to 2 issues, both rounds preserved: PASS")
+        def printed(viewer,link,expected):
+            with viewer.expect_popup() as opened:
+                link.click()
+            page=opened.value
+            page.wait_for_load_state()
+            expect(page.locator(".sheet")).to_have_count(expected)
+            assert page.locator(".lookup img").first.evaluate("image=>image.complete && image.naturalWidth>100")
+            raw=page.pdf(prefer_css_page_size=True,print_background=True)
+            pages=len(re.findall(rb"/Type\s*/Page\b",raw))
+            assert raw.startswith(b"%PDF") and pages==expected, (pages,expected)
+            return page
+        sheet=printed(b,b.locator(".print-one"),1)
+        expect(sheet.locator(".sheet")).to_contain_text("Trần Ngọc Linh")
+        lookup=sheet.locator(".lookup").get_attribute("href")
+        assert "0900" not in lookup.split("?")[0] and "Linh" not in lookup
+        assert "Hiện tại v2" in b.context.request.get(lookup).text()
+        assert practice_a.context.request.get(lookup).status==403
+        assert practice_a.context.request.get(sheet.url).status==403
+        sheet.close()
+        print("V7.4: PDF, current version QR lookup, other candidate denied: PASS")
         admin.reload()
         manager=admin.locator(".intake-manager")
         expect(manager).to_be_visible()
@@ -751,6 +771,12 @@ with sync_playwright() as p:
         expect(pulse.locator("tbody")).to_contain_text("canbo")
         print("V7.3: live queue counts, scope and officer report: PASS")
         report=admin.locator(".intake-report")
+        expect(dash.locator(".batch-print")).to_have_count(0)
+        report.locator(".batch-print summary").click()
+        pack=printed(admin,report.locator(".batch-print a").first,3)
+        assert b.context.request.get(pack.url).status==403
+        pack.close()
+        print("V7.4: administrator three-form PDF, candidate denied: PASS")
         for key,count in [("total",3),("reviewed",3),("rounds",5),("repeat",2)]:
             expect(report.locator(f'[data-stat="{key}"]')).to_have_text(str(count))
         show_all=report.get_by_role("button",name=re.compile("^Xem cả [0-9]+ mục$"))

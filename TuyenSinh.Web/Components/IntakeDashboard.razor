@@ -15,6 +15,23 @@
             }
         </div>
     </div>
+    @if(Accounts.IsAdmin(Actor))
+    {
+        int count=Workspace.All().Count(a=>a.Registration?.Form2026 is not null && a.Status!=FileStatus.Archived);
+        @if(count>0)
+        {
+            <details class="batch-print"><summary>In hàng loạt · @count phiếu 2026</summary>
+                <p>Xếp theo mã, bỏ qua hồ sơ đã lưu trữ. Mỗi lượt tối đa 20 phiếu.</p>
+                <div class="actions">
+                @for(int i=0;i<count;i+=ApplicationPrinting.Limit)
+                {
+                    string target=$"/print/sheet?start={i}&version={Version}&scope={Store.IntakeId}";
+                    <a data-enhance-nav="false" href="@target" target="_blank" rel="noopener">In phiếu @(i+1)–@Math.Min(count,i+ApplicationPrinting.Limit)</a>
+                }
+                </div>
+            </details>
+        }
+    }
     <p role="status">@notice</p>
     <dl class="report-numbers">
         <div><dt>Tổng hồ sơ</dt><dd data-stat="total">@report.Total</dd></div>

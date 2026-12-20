@@ -88,6 +88,8 @@ app.Use(async (context,next) => {
     await next(context);
 });
 app.UseStaticFiles();app.UseRouting();app.UseAuthentication();app.UseAuthorization();app.UseRateLimiter();app.UseAntiforgery();
+app.MapGet("/print/sheet",ApplicationPrinting.Sheet).RequireAuthorization();
+app.MapGet("/print/lookup",ApplicationPrinting.Lookup).AllowAnonymous();
 app.MapGet("/", AuthPages.CandidateLanding).AllowAnonymous();
 app.MapGet("/candidate", AuthPages.CandidateLanding).AllowAnonymous();
 app.MapPost("/candidate/start", AuthPages.StartCandidate).AllowAnonymous().RequireRateLimiting("candidate-access");

@@ -174,6 +174,11 @@
         }
         @if(!formOpen && view.Applicant is Applicant selected)
         {
+            @if(selected.Registration?.Form2026 is not null && selected.Status!=FileStatus.Archived)
+            {
+                <section class="panel"><h2>Phiếu đã nộp</h2><PrintLink File="selected" Scope="Store.IntakeId" />
+                <p class="muted">Mở bản in A4 trong thẻ mới. Chọn “Lưu dưới dạng PDF” trong hộp thoại in.</p></section>
+            }
             <DocumentArchive Store="Store" @ref="archive" Applicant="selected" Version="view.Version" CandidateMode="true" @key="selected.Id" />
             @if(selected.Status==FileStatus.NeedsCorrection)
             {
