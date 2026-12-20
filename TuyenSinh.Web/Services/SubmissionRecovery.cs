@@ -50,10 +50,27 @@ public sealed partial class SqliteWorkspaceStore
         =>Execute(c,t,"INSERT INTO submission_receipts(applicant_id,request_id,operation,digest,revision,utc) VALUES($a,$r,$o,$d,$v,$u)",
             ("$a",id),("$r",request.Id),("$o",request.Operation),("$d",request.Fingerprint),("$v",revision),("$u",reviewClock.GetUtcNow().ToUnixTimeSeconds()));
 
+    // One consistent transaction for access, queue position, history and the latest receipt.
+    internal (StoredWorkspace Saved,SubmissionReceipt? Receipt) CandidateSnapshot(CandidateIdentity own)
+    {
+        EnsureReady();
+        using var c=Open();using var t=BeginStore(c,readOnly:true);
+        RequireGrant(c,t,own);
+        var saved=ReadWorkspace(c,t);
+        var receipt=ReadReceipt(c,t,own,null);
+        t.Commit();
+        return (saved,receipt);
+    }
+
     internal SubmissionReceipt? Receipt(CandidateIdentity own,SubmissionRequest? request=null)
     {
-        using var c=Open();using var t=BeginStore(c);
+        using var c=Open();using var t=BeginStore(c,readOnly:true);
         RequireGrant(c,t,own);
+        var result=ReadReceipt(c,t,own,request);
+        t.Commit();return result;
+    }
+    private SubmissionReceipt? ReadReceipt(DbConnection c,DbTransaction t,CandidateIdentity own,SubmissionRequest? request)
+    {
         string sql=(sqlServer?"SELECT TOP(1) ":"SELECT ")+
             "seq,operation,digest,revision,utc FROM submission_receipts WHERE applicant_id=$a AND ($r='' OR request_id=$r) ORDER BY seq DESC"+
             (sqlServer?"":" LIMIT 1");

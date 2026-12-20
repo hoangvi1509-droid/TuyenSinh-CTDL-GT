@@ -20,8 +20,10 @@ public sealed class CandidateWorkspace(SqliteWorkspaceStore store, DemoAccounts 
     }
     public CandidateView Load(ClaimsPrincipal user)
     {
-        var own=RequireCurrentAccess(user);var saved=store.LoadOrCreate();
-        return Project(saved,own.ApplicantId) with {Receipt=store.Receipt(own)};
+        accounts.RequireIntake(user,store.IntakeId);
+        var own=accounts.RequireCandidate(user);
+        var snapshot=store.CandidateSnapshot(own);
+        return Project(snapshot.Saved,own.ApplicantId) with {Receipt=snapshot.Receipt};
     }
     public StoredCandidateDraft? LoadDraft(ClaimsPrincipal user)=>store.LoadDraft(RequireCurrentAccess(user));
     public StoredCandidateDraft SaveDraft(ClaimsPrincipal user,int baseRevision,CandidateDraft draft,string? expectedTag)

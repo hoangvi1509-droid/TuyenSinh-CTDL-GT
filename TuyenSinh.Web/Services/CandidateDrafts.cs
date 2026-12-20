@@ -61,7 +61,7 @@ public sealed partial class SqliteWorkspaceStore
     }
     internal StoredCandidateDraft? LoadDraft(CandidateIdentity own)
     {
-        _=LoadOrCreate();
+        EnsureReady();
         using var c=Open();using var t=BeginStore(c);
         RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);
         int? revision=EditableRevision(c,t,own.ApplicantId);
@@ -85,7 +85,7 @@ public sealed partial class SqliteWorkspaceStore
         ValidateDraft(draft);
         string payload=SerializeDraft(draft);
         if(Encoding.UTF8.GetByteCount(payload)>DraftLimit)throw new ArgumentException("Phiếu nháp vượt 64 KB.");
-        _=LoadOrCreate();
+        EnsureReady();
         using var c=Open();using var t=BeginStore(c);
         RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);
         if(EditableRevision(c,t,own.ApplicantId)!=baseRevision)
@@ -100,7 +100,7 @@ public sealed partial class SqliteWorkspaceStore
     }
     internal void DeleteDraft(CandidateIdentity own,string? expectedTag)
     {
-        _=LoadOrCreate();
+        EnsureReady();
         using var c=Open();using var t=BeginStore(c);
         RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);CheckDraftTag(c,t,own.ApplicantId,expectedTag);
         EraseDraft(c,t,own.ApplicantId);t.Commit();

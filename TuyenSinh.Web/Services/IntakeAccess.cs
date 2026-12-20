@@ -73,7 +73,7 @@ public sealed partial class SqliteWorkspaceStore
     }
     internal long? PermissionVersion(int intake,string officer)
     {
-        using var c=Open();using var t=BeginStore(c);
+        using var c=Open();using var t=BeginStore(c,readOnly:true);
         var revision=PermissionVersion(c,t,intake,officer);
         t.Commit();return revision;
     }
@@ -84,7 +84,7 @@ public sealed partial class SqliteWorkspaceStore
     }
     internal List<OfficerGrant> ListGrants(int id)
     {
-        using var c=Open();using var t=BeginStore(c);
+        using var c=Open();using var t=BeginStore(c,readOnly:true);
         var rows=new List<OfficerGrant>();
         using(var cmd=Command(c,t,"SELECT officer,enabled,revision FROM intake_permissions WHERE intake_id=$id ORDER BY officer",("$id",id)))
         using(var r=cmd.ExecuteReader())
@@ -115,7 +115,7 @@ public sealed partial class SqliteWorkspaceStore
 
     internal List<IntakeAudit> RecentEvents(int? id)
     {
-        using var c=Open();using var t=BeginStore(c);
+        using var c=Open();using var t=BeginStore(c,readOnly:true);
         string sql=(sqlServer?"SELECT TOP (50) ":"SELECT ")+
             "e.event_id,e.intake_id,d.title,e.actor,e.action,e.detail,e.utc FROM intake_events e JOIN admission_intakes d ON d.id=e.intake_id "+
             "WHERE $i=-1 OR e.intake_id=$i ORDER BY e.event_id DESC"+(sqlServer?"":" LIMIT 50");

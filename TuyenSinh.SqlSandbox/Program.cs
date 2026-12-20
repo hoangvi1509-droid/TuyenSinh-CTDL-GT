@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using System.Text.RegularExpressions;
 using TuyenSinh.SqlSandbox;
 
+if(args.Length>0 && args[0] is "--backup-web" or "--restore-web")
+    return await WebBackup.RunAsync(args);
+
 // Không nhận đường dẫn file hoặc database đích. Luôn tạo một DB mới có tên ngẫu nhiên.
 if(args.Length!=1 || args[0] is not ("--demo" or "--verify"))
 {

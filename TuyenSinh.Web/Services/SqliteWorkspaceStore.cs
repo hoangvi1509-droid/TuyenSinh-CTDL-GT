@@ -92,11 +92,18 @@ public sealed partial class SqliteWorkspaceStore
             PRIMARY KEY(document_id,page)
         );
         """;
+    // The first operation on a new instance still verifies/creates its schema.
+    // Never cache rows, authorization decisions, mutable workspaces or credentials.
+    private volatile bool initialized;
+    private void EnsureReady()
+    {
+        if(!initialized)_=LoadOrCreate();
+    }
     public StoredWorkspace LoadOrCreate()
     {
         using var c=Open();using var t=BeginStore(c);
         var saved=Initialize(c,t);
-        t.Commit();return saved;
+        t.Commit();initialized=true;return saved;
     }
     private StoredWorkspace Initialize(DbConnection c,DbTransaction t)
     {
@@ -149,8 +156,8 @@ public sealed partial class SqliteWorkspaceStore
     {
         string code=rawCode.Trim().ToUpperInvariant();
         if(code.Length!=32 || !code.All(Uri.IsHexDigit))return null;
-        _=LoadOrCreate();
-        using var c=Open();using var t=BeginStore(c);
+        EnsureReady();
+        using var c=Open();using var t=BeginStore(c,readOnly:true);
         using var cmd=Command(c,t,"SELECT applicant_id,phone FROM candidate_access WHERE receipt_hash=$h",("$h",HashReceipt(code)));
         using var r=cmd.ExecuteReader();
         CandidateIdentity? result=r.Read()?new(r.GetString(0),r.GetString(1)):null;
@@ -158,8 +165,8 @@ public sealed partial class SqliteWorkspaceStore
     }
     public bool HasCandidateAccess(CandidateIdentity own)
     {
-        _=LoadOrCreate();
-        using var c=Open();using var t=BeginStore(c);
+        EnsureReady();
+        using var c=Open();using var t=BeginStore(c,readOnly:true);
         using var cmd=Command(c,t,"SELECT "+(sqlServer?"COUNT_BIG(*)":"count(*)")+" FROM candidate_access WHERE applicant_id=$i AND phone=$p",("$i",own.ApplicantId),("$p",own.Phone));
         bool result=(long)cmd.ExecuteScalar()! == 1;t.Commit();return result;
     }

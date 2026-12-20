@@ -30,9 +30,9 @@ public sealed partial class SqliteWorkspaceStore
         return new(b,clock);
     }
 
-    // The Web snapshot and its auxiliary tables are one consistency boundary. Serialize the short
-    // transactions across connections/processes using a database-scoped application lock.
-    private DbTransaction BeginStore(DbConnection c)
+    // Pure reads can hold a shared application lock together. All writes (including DDL,
+    // lease expiry and cleanup) keep the original exclusive lock on the same resource.
+    private DbTransaction BeginStore(DbConnection c,bool readOnly=false)
     {
         if(!sqlServer)return c.BeginTransaction();
         var t=c.BeginTransaction(IsolationLevel.ReadCommitted);
@@ -40,10 +40,10 @@ public sealed partial class SqliteWorkspaceStore
         {
             using var cmd=Command(c,t,"""
                 DECLARE @result int;
-                EXEC @result=sys.sp_getapplock @Resource=N'TuyenSinhWebDemo.v1',@LockMode='Exclusive',
+                EXEC @result=sys.sp_getapplock @Resource=N'TuyenSinhWebDemo.v1',@LockMode=$mode,
                     @LockOwner='Transaction',@LockTimeout=5000,@DbPrincipal='public';
                 SELECT @result;
-                """);
+                """,("$mode",readOnly?"Shared":"Exclusive"));
             if((int)cmd.ExecuteScalar()!<0)throw new InvalidOperationException("Kho SQL đang bận; hãy thử lại.");
             return t;
         }

@@ -22,7 +22,7 @@ public sealed partial class SqliteWorkspaceStore
 
     internal bool HasPersonalAdmin()
     {
-        using var c=Open();using var t=BeginStore(c);
+        using var c=Open();using var t=BeginStore(c,readOnly:true);
         using var cmd=Command(c,t,"SELECT 1 FROM officer_logins WHERE username='admin'");
         bool result=cmd.ExecuteScalar() is not null;t.Commit();return result;
     }
@@ -47,7 +47,7 @@ public sealed partial class SqliteWorkspaceStore
     }
     internal bool ValidInvitation(string name,string digest,DateTimeOffset now)
     {
-        using var c=Open();using var t=BeginStore(c);
+        using var c=Open();using var t=BeginStore(c,readOnly:true);
         using var cmd=Command(c,t,"SELECT 1 FROM officer_logins WHERE username=$u AND password_hash='' AND invite_digest=$d AND expires>$now",
             ("$u",name),("$d",digest),("$now",now.ToUnixTimeSeconds()));
         bool result=cmd.ExecuteScalar() is not null;t.Commit();return result;
@@ -80,7 +80,7 @@ public sealed partial class SqliteWorkspaceStore
             """);
     internal PersonalLogin? PersonalLoginFor(string name)
     {
-        using var c=Open();using var t=BeginStore(c);
+        using var c=Open();using var t=BeginStore(c,readOnly:true);
         using var cmd=Command(c,t,"SELECT password_hash,protected_seed FROM officer_logins WHERE username=$u AND password_hash<>''",("$u",name));
         PersonalLogin? row;
         using(var r=cmd.ExecuteReader())row=r.Read()?new(r.GetString(0),r.GetString(1)):null;

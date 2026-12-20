@@ -95,7 +95,7 @@ public sealed partial class SqliteWorkspaceStore
         DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(2)),DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(3)),r.GetInt32(4)==1,r.GetInt64(5));
     internal List<Intake> Intakes()
     {
-        using var c=Open();using var t=BeginStore(c);
+        using var c=Open();using var t=BeginStore(c,readOnly:true);
         var rows=new List<Intake>();
         using(var cmd=Command(c,t,"SELECT id,title,opens,closes,enabled,revision FROM admission_intakes ORDER BY id"))
         using(var r=cmd.ExecuteReader())while(r.Read())rows.Add(ReadIntake(r));

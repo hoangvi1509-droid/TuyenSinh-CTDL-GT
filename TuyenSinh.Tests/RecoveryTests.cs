@@ -43,6 +43,38 @@ public class RecoveryTests
         otp=new();
         Assert.IsTrue(otp.Confirm(otp.Issue("Demo@12345",a.Id,own.Phone),a.Id,own.Phone));
     }
+    [TestMethod] public void SnapshotDoesNotKeepOldAccessAfterReset()
+    {
+        var sent=portal.Submit(candidate,version,a,otp,requestId:Guid.NewGuid());
+        Assert.AreEqual(sent.Receipt,portal.Load(candidate).Receipt);
+        store.Save(new AdmissionWorkspace(),sent.Version,true);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>portal.Load(candidate));
+        Assert.IsFalse(store.HasCandidateAccess(new(a.Id,a.Registration!.Phone)));
+    }
+
+    [TestMethod] public async Task ConcurrentReadersSeeTheirOwnReceiptAndIndependentForms()
+    {
+        var sent=portal.Submit(candidate,version,a,otp,requestId:Guid.NewGuid());
+        var empty=accounts.OpenCandidateSession(store.CreateCandidateAccess("0900000002").Identity)!;
+        var tasks=Enumerable.Range(0,12).Select(i=>Task.Run(()=>portal.Load(i%2==0?candidate:empty))).ToArray();
+        var results=await Task.WhenAll(tasks);
+        for(int i=0;i<results.Length;i++)
+        {
+            Assert.AreEqual(sent.Version,results[i].Version);
+            if(i%2==0)
+            {
+                Assert.AreEqual(sent.Receipt,results[i].Receipt);
+                Assert.AreEqual(a.Id,results[i].Applicant?.Id);
+                Assert.AreEqual(1,results[i].QueuePosition);
+            }
+            else
+            {
+                Assert.IsNull(results[i].Applicant);Assert.IsNull(results[i].Receipt);
+                Assert.IsNull(results[i].QueuePosition);
+            }
+        }
+        Assert.AreNotSame(results[0].Applicant!.Registration!.Form2026,results[2].Applicant!.Registration!.Form2026);
+    }
     [TestCleanup] public void Close()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
