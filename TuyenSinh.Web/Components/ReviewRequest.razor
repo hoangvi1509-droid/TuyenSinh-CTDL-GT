@@ -1,0 +1,46 @@
+@if(issues.Length>0)
+{
+    <details class="request-picker">
+        <summary>Soạn yêu cầu theo từng mục</summary>
+        <div class="request-fields">
+            <label>Mục cần xử lý
+                <select @bind="selected">
+                    @for(int i=0;i<issues.Length;i++)
+                    {
+                        <option value="@i">@issues[i].Caption</option>
+                    }
+                </select>
+            </label>
+            <label>Yêu cầu thí sinh
+                <select @bind="action">
+                    <option>Kiểm tra phiếu</option>
+                    <option>Bổ sung tệp</option>
+                    <option>Xác minh thêm</option>
+                </select>
+            </label>
+            <button class="secondary" type="button" @onclick="Add">Chèn vào ghi chú</button>
+        </div>
+        <p role="status">@feedback</p>
+    </details>
+}
+@code {
+    [Parameter,EditorRequired] public DocumentCheck Result {get;set;}=default!;
+    [Parameter] public string Note {get;set;}="";
+    [Parameter] public EventCallback<string> NoteChanged {get;set;}
+    private CheckItem[] issues=[];
+    private int selected;
+    private string feedback="",action="Kiểm tra phiếu";
+    protected override void OnInitialized()=>issues=Result.Items.Where(x=>!x.Matches).ToArray();
+    private async Task Add()
+    {
+        if(selected<0 || selected>=issues.Length)return;
+        try
+        {
+            var next=ReviewComparison.AppendRequest(Note,issues[selected],action);
+            if(next==Note){feedback="Yêu cầu này đã có trong ghi chú.";return;}
+            feedback="Đã chèn vào bản nháp. Kiểm tra ghi chú trước khi ghi kết quả.";
+            await NoteChanged.InvokeAsync(next);
+        }
+        catch(ArgumentException e){feedback=e.Message;}
+    }
+}

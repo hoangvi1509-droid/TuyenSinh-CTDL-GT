@@ -8,13 +8,13 @@ class AdmissionDocumentPreview extends HTMLElement {
     constructor(){super();this.attachShadow({mode:'open'});this.url=null;}
     clear(){if(this.url){URL.revokeObjectURL(this.url);this.url=null;}this.shadowRoot.replaceChildren();}
     disconnectedCallback(){this.clear();}
-    show(file){
+    show(file,source='Xem cục bộ'){
         this.clear();
         const note=document.createElement('p');
         note.setAttribute('role','status');note.style.cssText='font:14px system-ui;color:#465d69;overflow-wrap:anywhere';
         if(!file || !['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type) || file.size<=0 || file.size>10*1024*1024){note.textContent='Chọn ảnh/PDF mẫu hợp lệ, tối đa 10 MB.';this.shadowRoot.append(note);return;}
         this.url=URL.createObjectURL(file);
-        note.textContent='Xem cục bộ: '+file.name;
+        note.textContent=source+': '+file.name;
         const link=document.createElement('a');link.href=this.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Mở chứng từ ở kích thước đầy đủ';link.style.cssText='display:block;margin:8px 0;color:#086b65;font:600 14px system-ui';
         this.shadowRoot.append(note,link);
         if(file.type!=='application/pdf'){
@@ -38,3 +38,28 @@ window.downloadStoredDocument = async (filename, stream) => {
 
 // V3.1: CSV contains synthetic benchmark metrics only.
 window.exportExperimentCsv = (content) => {const url=URL.createObjectURL(new Blob(['\uFEFF',content],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='thuc-nghiem-ctdl-v31.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+
+window.showReviewDocument = async (host,name,mime,stream) => {
+    const data=await stream.arrayBuffer();
+    if(host?.isConnected && !host.closest('dialog:not([open])'))host.show(new File([data],name,{type:mime}),'Đã nộp');
+};
+window.scrollReviewResult = () => {
+    const result=document.getElementById('review-outcome');
+    if(result){result.focus({preventScroll:true});result.scrollIntoView({block:'start'});}
+};
+
+window.reviewFilesDialog = (dialog,show) => {
+    if (!dialog?.isConnected) return;
+    if (!show) { dialog.close(); return; }
+    if (dialog.open) return;
+    dialog.addEventListener('close',()=>dialog.querySelector('document-preview')?.clear(),{once:true});
+    dialog.showModal();
+};
+
+window.reviewPdfPage = (host,page) => {
+    const link=host?.shadowRoot?.querySelector('a');
+    if(!link||!host.url||!Number.isInteger(page)||page<1||page>30)return;
+    if(host.shadowRoot.querySelector('img'))return;
+    link.href=host.url+'#page='+page;
+    link.textContent='Mở PDF tại trang '+page;
+};
