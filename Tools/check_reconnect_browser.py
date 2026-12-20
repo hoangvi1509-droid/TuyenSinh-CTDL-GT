@@ -270,6 +270,18 @@ with sync_playwright() as p:
             expect(check.locator(".page-count")).to_contain_text("PDF · 2 trang",timeout=35000)
             archive.get_by_role("button",name=f"Lưu chứng từ vào {provider}",exact=True).click()
             expect(archive.get_by_text("two-pages.pdf",exact=True)).to_be_visible(timeout=15000)
+        archive.locator(".begin-batch").click()
+        basket=archive.locator(".upload-basket")
+        basket.locator('input[type=file]').set_input_files([
+            {"name":"renamed.png","mimeType":"image/png","buffer":png},
+            {"name":"unique.png","mimeType":"image/png","buffer":base64.b64decode(blurry)},
+            {"name":"duplicate.png","mimeType":"image/png","buffer":base64.b64decode(blurry)}])
+        expect(basket.locator(".batch-status")).to_contain_text("1/3",timeout=20000)
+        expect(basket.locator(".batch-row").filter(has_text="Trùng nội dung")).to_have_count(2)
+        basket.locator("select").select_option(label="Chứng từ khác")
+        basket.get_by_role("button",name="Lưu 1 tệp đã chọn").click()
+        expect(archive.get_by_text("unique.png",exact=True)).to_be_visible()
+        print("V6.9: batch removed duplicate on file and in selection, stored new document: PASS")
         print("Browser: candidate submission, OTP, persistent FIFO state and document upload/reload: PASS")
         officer=staff_page("canbo","CanBo!Demo22")
         officer.get_by_role("button",name="Nhận hồ sơ tiếp theo").click()

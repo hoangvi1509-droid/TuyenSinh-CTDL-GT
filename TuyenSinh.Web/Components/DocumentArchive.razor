@@ -17,7 +17,7 @@
             @if(sample==PracticeCase.NgocLinh){<p>Bộ B cố ý thiếu giấy chứng nhận gia đình liệt sĩ. Giữ trống mục này để thử yêu cầu bổ sung.</p>}
             @if(missing>0)
             {
-                <button disabled="@(busy || chosen is not null)" @onclick="AttachPractice">Đính kèm @missing ảnh mẫu</button>
+                <button disabled="@HasPendingUpload" @onclick="AttachPractice">Đính kèm @missing ảnh mẫu</button>
                 <small>Chỉ thêm các loại chưa có trên phiên bản này. Giữ nguyên tệp bạn đã lưu.</small>
             }
             else { <p>Đã có đủ loại tệp của bộ thực hành. Bạn có thể chuyển sang cửa sổ cán bộ.</p> }
@@ -25,6 +25,13 @@
     }
     @if(Applicant.Status is FileStatus.Pending or FileStatus.NeedsCorrection)
     {
+        @if(batchMode)
+        {
+            <UploadBasket Actor="actor" Store="Store" Applicant="Applicant" Version="Version" Done="FinishBatch" @key="(Applicant.Id,Version)" />
+        }
+        else
+        {
+        <button type="button" class="secondary begin-batch" disabled="@HasPendingUpload" @onclick="()=>batchMode=true">Thêm nhiều tệp</button>
         <p class="muted">Khi chọn tệp, máy chủ cục bộ sẽ đọc tạm để kiểm tra loại giấy tờ và số trang. Chỉ bấm Lưu chứng từ mới ghi vào hồ sơ.</p>
         <div class="fields form-columns"><label>Loại chứng từ<select @bind="kind" disabled="@busy">@foreach(var item in SqliteWorkspaceStore.Kinds){<option value="@item">@item</option>}</select></label><label>Ảnh/PDF (tối đa 10 MB)<InputFile @key="fileKey" OnChange="Choose" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled="@busy" /></label></div>
         @if(chosen is not null)
@@ -61,6 +68,7 @@
         }
         <button @onclick="Upload" disabled="@(busy || chosen is null || scanning || invalidFile)">Lưu chứng từ vào @StorageLabel</button>
         @if(chosen is not null){<button class="secondary" disabled="@busy" @onclick="ClearChoice">Bỏ tệp đã chọn</button>}
+        }
     }
     <button class="secondary" @onclick="Refresh" disabled="@busy">Làm mới danh sách</button>
     <p role="status">@status</p>
@@ -79,7 +87,7 @@
                     <small>@item.Note</small>
                     @if(!item.HasCurrent && (Applicant.Status is FileStatus.Pending or FileStatus.NeedsCorrection))
                     {
-                        <button class="small secondary" aria-label="Chọn loại @item.Kind" @onclick="()=>PickKind(item.Kind)" disabled="@(busy || chosen is not null)">Chọn loại này</button>
+                        <button class="small secondary" aria-label="Chọn loại @item.Kind" @onclick="()=>PickKind(item.Kind)" disabled="@HasPendingUpload">Chọn loại này</button>
                     }
                 </li>
             }
@@ -119,7 +127,13 @@
     private IBrowserFile? chosen;
     private string kind=SqliteWorkspaceStore.Kinds[0],status="";
     private int page=1, fileKey;
-    public bool HasPendingUpload=>busy || chosen is not null;
+    private bool batchMode;
+    public bool HasPendingUpload=>batchMode || busy || chosen is not null;
+    private void FinishBatch(int saved)
+    {
+        batchMode=false;Refresh();
+        if(listAvailable)status=saved==0?"Đã đóng lượt chọn tệp.":$"Đã lưu {saved} tệp trong cùng một lượt.";
+    }
     public async Task OpenCandidateUpload(string value)
     {
         if(!CandidateMode || Applicant.Status!=FileStatus.NeedsCorrection || HasPendingUpload ||
@@ -157,7 +171,7 @@
     {
         actor=(await AuthState.GetAuthenticationStateAsync()).User;
         if(loadedId==Applicant.Id && loadedVersion==Version)return;
-        CancelScan();loadedId=Applicant.Id;loadedVersion=Version;fileKey++;chosen=null;selected=null;saved=null;Refresh();
+        CancelScan();batchMode=false;loadedId=Applicant.Id;loadedVersion=Version;fileKey++;chosen=null;selected=null;saved=null;Refresh();
     }
     private void Refresh(){listAvailable=false;try{Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,Applicant.Id);rows=Store.Documents(Version,Applicant.Id);listAvailable=true;status=$"{rows.Count} chứng từ đã lưu.";}catch(Exception e){rows.Clear();status=e.Message;}}
     private ElementReference archiveRoot;
@@ -241,7 +255,7 @@
         if(chosen is null||busy||scanning||invalidFile)return;
         var f=chosen;string id=Applicant.Id;int revision=Applicant.Revision;long version=Version;string category=kind;
         busy=true;
-        try{if(f.Size<=0||f.Size>SqliteWorkspaceStore.MaxDocumentBytes)throw new ArgumentException("Tệp tối đa 10 MB.");using var ms=new MemoryStream();await using var stream=f.OpenReadStream(SqliteWorkspaceStore.MaxDocumentBytes,lifetime.Token);await stream.CopyToAsync(ms,lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,id);Store.AddDocument(version,id,revision,category,f.Name,ms.ToArray());chosen=null;fileKey++;Refresh();if(listAvailable)status="Đã lưu chứng từ. Chưa thẩm định.";}
+        try{if(f.Size<=0||f.Size>SqliteWorkspaceStore.MaxDocumentBytes)throw new ArgumentException("Tệp tối đa 10 MB.");using var ms=new MemoryStream();await using var stream=f.OpenReadStream(SqliteWorkspaceStore.MaxDocumentBytes,lifetime.Token);await stream.CopyToAsync(ms,lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,id);Store.SaveBatch(actor,Accounts,version,id,revision,[new(f.Name,category,ms.ToArray())]);chosen=null;fileKey++;Refresh();if(listAvailable)status="Đã lưu chứng từ. Chưa thẩm định.";}
         catch(Exception e){status=e is OperationCanceledException?"Đã hủy tải tệp.":e.Message;}
         finally{busy=false;}
     }
