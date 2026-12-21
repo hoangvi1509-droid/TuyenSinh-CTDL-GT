@@ -1,8 +1,123 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V4.3 UI
+# Hệ thống quản lý hồ sơ tuyển sinh — V7.8 (mô phỏng)
+
+[Thẩm định hai cấp theo đợt](Docs/V7_8.md)
+
+[Phân công tự động theo tải và FIFO](Docs/V7_7.md)
+
+[Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
+
+## Chạy thử nhanh V7.5
+
+Mở `TuyenSinh.sln` bằng Visual Studio, chọn `TuyenSinh.Web` làm dự án khởi động và nhấn Ctrl+F5. Truy cập [hướng dẫn theo vai trò](http://localhost:5217/huong-dan.html) trên máy chạy ứng dụng. Để thử đồng thời hai vai trò, dùng cửa sổ thường cho thí sinh và cửa sổ riêng tư cho cán bộ. Dùng hai phiên khác nhau để tránh thay đổi tài khoản của tab đang thao tác.
+
+1. Thí sinh chọn bộ A để xem trường hợp khớp hoặc bộ B để thử bốn mục cần xem lại. Nộp phiếu mẫu rồi đính kèm ảnh mẫu tương ứng.
+2. Cán bộ chọn đúng đợt và nhận hồ sơ theo hàng chờ. Mở thẩm định tập trung, đọc chứng từ và kiểm tra gợi ý trước khi ghi kết quả.
+3. Thí sinh cập nhật tiến độ. Sửa và xác thực lại nếu khai sai. Nếu nhận thấy cán bộ đọc nhầm, gửi đề nghị xem lại cho đúng lần thẩm định.
+4. Cán bộ mở **Bổ sung & tiến độ**, xử lý yêu cầu rồi kiểm tra lịch sử. Quản trị theo dõi hàng chờ và in các phiếu ở **Thống kê**.
+
+Giữ cấu hình SQL Server của nhóm hoặc xem [cách cấu hình SQL Server](Docs/V5_1_RC5_WEB_SQL_SERVER.md). Khi chưa cấu hình, web mặc định mở SQLite riêng. Chỉ thử trên dữ liệu mô phỏng. Không đặt lại kho khi nâng phiên bản.
+
+## Chức năng theo phiên bản
+
+[Đề nghị xem lại, phúc tra và lịch sử sửa phiếu](Docs/V7_5.md)
+
+[In phiếu, lưu PDF và tra cứu bằng QR](Docs/V7_4.md)
+
+[Theo dõi hàng chờ và dự báo](Docs/V7_3.md)
+
+[Tra cứu tên gần đúng](Docs/V7_2.md)
+
+[Bàn đối chiếu tập trung](Docs/V7_1.md)
+
+[Đối chiếu tự động và đánh dấu vị trí trên ảnh](Docs/V7_0.md)
+
+[Nộp nhiều chứng từ và kiểm tra trùng](Docs/V6_9.md)
+
+[Kiểm tra chất lượng và loại chứng từ](Docs/V6_8_DOCUMENTS.md)
+
+[Đọc đồng thời, sao lưu và khôi phục SQL Server](Docs/V6_7_RECOVERY.md)
+
+[Tài khoản riêng và mã xác thực điện thoại](Docs/V6_6_OFFICERS.md)
+
+[Sửa theo yêu cầu, xem lại từng thay đổi](Docs/V6_5_CORRECTIONS.md)
+
+[Nhập điểm cả năm từ ảnh](Docs/V6_4_GRADE_PHOTO.md)
+
+[Biên nhận và khôi phục nháp thẩm định](Docs/V6_3_RECOVERY.md)
+
+[Phân quyền và kiểm tra nhật ký theo đợt](Docs/V6_2_ACCESS.md)
+
+[Cảnh báo hồ sơ có thể trùng](Docs/V6_1_DUPLICATES.md)
+
+[Phân công song song theo FIFO](Docs/V6_0_PARALLEL.md)
+
+[Thống kê và tải báo cáo Excel theo đợt](Docs/V5_9_REPORTS.md)
+
+[Quản lý các đợt tuyển sinh](Docs/V5_8_INTAKES.md)
+
+[Chọn tệp và trang PDF làm căn cứ](Docs/V5_7_BASIS.md)
+
+[Mở V5.6 và kiểm tra chứng từ theo từng lỗi](Docs/V5_6_EVIDENCE.md) · Cán bộ và thí sinh xem đúng loại giấy tờ theo phiên bản và thời điểm thẩm định.
+
+[Chạy V5.5 và đối chiếu hai lần thẩm định](Docs/V5_5_RECHECK.md) · Ghi chú theo mục, so sánh lần trước và lần này cho cả hai vai trò.
+
+[Thí sinh xử lý yêu cầu bổ sung](Docs/V5_4_CORRECTIONS.md) · Đến ô cần sửa hoặc chọn loại giấy tờ từ từng dòng sai lệch.
+
+[Đối chiếu hồ sơ, xem ảnh đã nộp và dùng OCR](Docs/V5_3_REVIEW.md) · Thực hành cán bộ với mẫu A khớp và mẫu B có 4 mục cần xử lý.
+
+[Nhập hai hồ sơ thực hành và đính kèm ảnh](Docs/V5_2_CANDIDATE.md) · Phiếu 5 bước, 30 điểm, bộ A/B và kho ảnh mẫu.
+
 Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT, 10 thành viên. Sản phẩm mô phỏng độc lập, không phải cổng chính thức. Không nhập dữ liệu cá nhân thật. Mẫu phiếu, số điện thoại, điểm và diện ưu tiên đều giả lập.
 
+## Bàn giao V5.1
+[Hướng dẫn nghiệm thu và bàn giao Final](Docs/V5_1_FINAL_HANDOVER.md) · [Kết quả RC7](Docs/V5_1_RC7_ACCEPTANCE.md) · [Chạy Web SQL Server](Docs/V5_1_RC5_WEB_SQL_SERVER.md). Hai provider SQLite / SQL Server, mặc định SQLite; kiểm thử cả hai trên CI. Không tự chuyển kho thật. Các mục phiên bản bên dưới là lịch sử phát triển.
+
 ## Chạy
-Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (130 phương thức kiểm thử hiện có; chưa chạy trong môi trường đóng gói).
+Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (tối thiểu 270 phép kiểm thử, xem kết quả CI của PR hiện hành).
+
+## V5.1 RC2 — SQLite fixture import và repository đọc
+Đọc SQLite fixture riêng qua Mode=ReadOnly, nhập quan hệ và staging archive, đối chiếu BLOB SHA-256, OCR, nháp, lịch sử, test rollback nguyên tử và repository theo scope. Web vẫn SQLite. [Hướng dẫn RC2](Docs/V5_1_RC2_SQLITE_IMPORT.md).
+
+## V5.1 RC1 — SQL Server relational sandbox
+Project độc lập `TuyenSinh.SqlSandbox`: EF Core + SQL Server, migration, import fixture từ Core, so sánh điểm/NULL/FIFO/lịch sử và kiểm thử rollback/rowversion. Web tiếp tục SQLite; không tự chuyển dữ liệu. Xem [hướng dẫn SQL Server](Docs/V5_1_SQLSERVER_SANDBOX.md).
+
+## V5.0 — Thiết kế kiến trúc (chờ duyệt)
+Ứng dụng chạy vẫn là V4.8 RC1; không đổi code/schema/theme. [Kiến trúc](Docs/V5_0_ARCHITECTURE.md) · [ERD](Docs/V5_0_DATABASE.md) · [Use case và quyền](Docs/V5_0_WORKFLOW.md) · [Migration/test](Docs/V5_0_MIGRATION_ACCEPTANCE.md) · [Quyết định cần duyệt](Docs/V5_0_DECISIONS.md) · [Phân công](Docs/V5_0_TEAM.md). Đã chọn SQL Server + EF Core cho sandbox V5.1; quy chế/hạ tầng pilot vẫn chưa duyệt.
+
+## V4.8 RC1 — Phối hợp thẩm định nhiều cán bộ
+Nhận hồ sơ đầu FIFO, giữ tối đa 5 phút mỗi lần (gia hạn thủ công), nhả để chuyển giao, ghi kết quả và nhật ký phân công nguyên tử trong SQLite. Xem [hướng dẫn V4.8](Docs/V4_8_STAFF_WORKFLOW.md). Cần CI xanh và review trước khi merge.
+
+## V4.7 RC1 — Checklist và hướng dẫn sửa phiếu
+- Kiểm tra nhiều trường cùng lúc, nhóm theo bốn bước nhập phiếu, chỉ rõ trường và cách sửa; nút Sửa/Xem chuyển bước, đưa tiêu điểm về ô tương ứng nếu có.
+- Phân biệt lỗi phải sửa trước bước OTP và lưu ý được bổ sung sau (ví dụ lớp 12 mới có HK I). Chưa kết luận đủ điều kiện hay trúng tuyển. Kiểm tra nghiệp vụ Core và OTP vẫn có hiệu lực.
+- Danh sách chứng từ gợi ý theo ưu tiên, chứng chỉ, tình trạng học bạ; dùng chung quy tắc với kho chứng từ sau khi nộp.
+- Giữ giao diện V5, các tệp CSS/logo, API, SQLite và thuật toán. Chỉ chỉnh BMI xem trước để không làm lỗi phiên khi nhập số quá lớn hoặc quá nhỏ.
+- Xem [phạm vi, kiểm thử và đề xuất phiên bản tiếp theo](Docs/V4_7_CHECKLIST.md).
+
+## V4.6 RC1 — Lưu nháp và khôi phục hồ sơ
+- Giữ giao diện V5 của nhóm (logo, màu sắc, sáng/tối); tích hợp cơ chế kết nối lại V4.5.1.
+- Bản nháp tự lưu SQLite khi có thay đổi đã truyền tới máy chủ (kiểm tra mỗi 2 giây, lưu khi chuyển bước), khôi phục đúng bước khi tải lại hoặc mở lại bằng mã tra cứu; hết hạn sau 7 ngày kể từ lần lưu cuối.
+- Không lưu OTP, mã bí mật hay chứng từ trong nháp; nộp vẫn cần OTP mẫu. Hủy có xác nhận; nộp thành công xóa nháp trong cùng transaction. ETag ngăn tab khác ghi đè.
+- Thêm bảng `candidate_drafts` có FK và giới hạn 64 KiB mỗi phiếu. Không thay đổi Core, đường dẫn API, bảng cũ. Chỉ dùng dữ liệu giả lập, vẫn chạy cục bộ.
+- Xem [thiết kế, nghiệm thu và đề xuất bản kế tiếp](Docs/V4_6_DRAFTS.md).
+
+## V4.5.1 RC1 — Khôi phục kết nối
+- Blazor/SignalR timeout hai phía 60 giây, keep-alive 15 giây, giữ circuit ngắt kết nối tối đa 5 phút (có giới hạn số circuit). Thử kết nối lại tối đa 20 lượt, cách nhau 3 giây chưa kể thời gian kết nối.
+- Thông báo tiếng Việt, nút thử lại; không tự reload hoặc nộp lại hồ sơ. Cảnh báo trước khi tải lại vì nháp chưa lưu có thể mất. Phiên xác thực 30 phút giữ nguyên.
+- Visual Studio: nếu gặp disconnect khi chạy debug, thử Ctrl+F5 và xem Output (ASP.NET Core Web Server/Debug) vào lúc xảy ra lỗi; không chia sẻ mã bí mật hoặc dữ liệu thật.
+- Xem [hướng dẫn chẩn đoán](Docs/V4_5_1_RECONNECT.md). Giữ nguyên Core, API, cơ sở dữ liệu và quyền.
+
+## V4.5 RC1 — Thí sinh không cần tài khoản
+- Tại `http://localhost:5217/` hoặc `/candidate`, mở đăng ký trực tiếp. Chọn điện thoại mẫu, nhận mã tra cứu bí mật riêng, lưu mã, tiếp tục phiếu 5 bước và OTP mô phỏng. Quay lại bằng mã tra cứu (không cần tên tài khoản, mật khẩu).
+- `/login` chỉ nhận tài khoản cán bộ và quản trị; bàn nghiệp vụ chuyển tới `/staff`. Phiên hồ sơ riêng hết hạn sau 30 phút; mã tra cứu tồn tại trong SQLite cho đến khi reset demo.
+- Thêm bảng `candidate_access` (hash SHA-256 của mã ngẫu nhiên 128 bit), không ghi mã rõ vào snapshot/log, không tạo mã cho dữ liệu cũ. Giữ kho SQLite v22, tắt bản cũ trước khi chạy; reset admin xóa cả mã tra cứu. Không mở Internet, không có SMS thật/cấp lại mã mất.
+- Xem [thiết kế và giới hạn](Docs/V4_5_ACCOUNTLESS.md). Chưa đủ điều kiện triển khai tuyển sinh thật.  
+
+## V4.4 RC1 — Dễ tiếp cận
+- Hướng dẫn theo vai trò ngay tại màn hình đăng nhập, có thể mở trong tab mới từ khu thí sinh/cán bộ mà không rời phiếu đang nhập.
+- Cán bộ có lối tắt theo công việc; tên mục chính dễ hiểu. Thí sinh biết việc cần làm với từng trạng thái, tránh nhầm "đã kiểm tra" với "trúng tuyển".
+- Giữ nguyên chức năng, event handler, phân quyền, API, SQLite và thuật toán. Không mở kết nối Internet.
+- Xem [lộ trình phát triển và tiêu chí nghiệm thu](Docs/ROADMAP.md). RC1 cần CI và kiểm tra tương tác trên desktop/mobile trước khi phát hành.
 
 ## V4.3 — Thiết kế lại giao diện
 Bản chỉ thay đổi UI trên V4.2 RC1; giữ nguyên Core, API, phân quyền, SQLite, OTP, OCR, các kiểm thử C#. Xem `Docs/UI_V4_3.md` và `Results/V4_3_browser.txt`. Chưa nghiệm thu .NET; dùng `NGHIEM_THU_RC1.cmd` để chạy gate tích hợp.
@@ -33,16 +148,15 @@ Giữ nguyên tài khoản, quyền và đường dẫn kho SQLite `v22` của V
 Xem `Docs/PORTAL_V2_3.md`. Kiểm tra tĩnh/SQL và mẫu bố cục Chromium đã chạy; 92 MSTest mới/cũ chưa chạy do thiếu .NET SDK.
 
 ## V2.2 — Đăng nhập và phân quyền (nền tảng được giữ nguyên)
-Mở http://localhost:5217 (tự chuyển sang /login). Bốn tài khoản chỉ phục vụ demo:
+Mở http://localhost:5217 để vào cổng thí sinh (không tài khoản). Cán bộ/quản trị mở http://localhost:5217/login. Hai tài khoản chỉ phục vụ demo:
 
 | Tài khoản | Mật khẩu demo | Vai trò |
 |---|---|---|
-| thisinh01 | ThiSinh01!Demo | Thí sinh, mã HS-TS01, điện thoại 0900000001 |
-| thisinh02 | ThiSinh02!Demo | Thí sinh, mã HS-TS02, điện thoại 0900000002 |
 | canbo | CanBo!Demo22 | Cán bộ tuyển sinh |
+| canbo2 | CanBo2!Demo22 | Cán bộ tuyển sinh thứ hai (mẫu) |
 | admin | QuanTri!Demo22 | Quản trị viên |
 
-Thí sinh đăng nhập, nộp phiếu 2026 với OTP mẫu, tải chứng từ, xem tiến độ/lịch sử riêng, sửa phiếu khi cần bổ sung và nộp lại. Cán bộ sử dụng 9 mục nghiệp vụ cũ để thẩm định FIFO/OCR, quản lý hồ sơ, xếp hạng và thống kê. Quản trị viên có thêm xuất toàn bộ JSON và đặt lại kho (xác nhận trước khi xóa). Không sửa phiếu đã gán tài khoản thí sinh từ cổng cán bộ. Cán bộ có thể tiếp nhận hồ sơ mẫu ngoài hai mã dành riêng.
+Thí sinh mở trang web và dùng mã tra cứu bí mật để quay lại hồ sơ, nộp phiếu 2026 với OTP mẫu, tải chứng từ, xem tiến độ/lịch sử riêng, sửa phiếu khi cần bổ sung và nộp lại. Cán bộ sử dụng 9 mục nghiệp vụ cũ để thẩm định FIFO/OCR, quản lý hồ sơ, xếp hạng và thống kê. Quản trị viên có thêm xuất toàn bộ JSON và đặt lại kho (xác nhận trước khi xóa). Không sửa phiếu do thí sinh nộp từ cổng cán bộ. Cán bộ có thể tiếp nhận hồ sơ mẫu ngoài miền mã WEB- và hai mã lịch sử dành riêng.
 
 **Kho V2.2 là kho SQLite riêng:** `%LOCALAPPDATA%/TuyenSinhBTL/v22/admissions.sqlite3`. Khi chạy lần đầu tạo 36 hồ sơ demo; kho V2.1 không tự di trú, không ghi đè. Chọn `admin` → Bắt đầu phiên trống nếu muốn demo hai thí sinh mà không có hàng đợi mẫu trước. Thoát đăng nhập để đổi tài khoản; dùng các profile/trình duyệt khác nhau nếu demo đồng thời. Nạp lại dữ liệu sau khi tài khoản khác cập nhật.
 
@@ -84,3 +198,28 @@ Xem `Docs/SQLITE_V2_1.md` để biết vị trí DB, giới hạn, hướng dẫ
 
 ## Kiểm tra V2.2
 `python Tools/check_v22.py` kiểm tra tĩnh/fixture/SQLite tham chiếu. `NGHIEM_THU.cmd` chạy build/test .NET. Sau khi chạy web, `python Tools/check_http_v22.py` kiểm tra HTTP/SSR phân quyền, CSRF và đăng xuất (không sửa hồ sơ). Kiểm tra tương tác theo Docs/AUTH_V2_2.md.
+
+
+### V5.1 RC3 — SQL Server native workflow sandbox
+
+Xem [thiết kế và phạm vi RC3](Docs/V5_1_RC3_SQL_WORKFLOW.md). Luồng ghi thử nghiệm giữ FIFO, lease cán bộ và revision/audit nguyên tử; chưa chuyển Web/SQLite sang SQL Server.
+
+
+### V5.1 RC4 — Detailed SQL workflow sandbox
+
+Xem [phiếu chi tiết, nháp, OTP, chứng từ và OCR RC4](Docs/V5_1_RC4_DETAILED_SQL.md). Chưa nối Web, không chuyển kho SQLite.
+
+
+### V5.1 RC5 — SQL Server Web demo
+
+[Hướng dẫn chạy SQL Server với Visual Studio/SSMS](Docs/V5_1_RC5_WEB_SQL_SERVER.md). SQLite mặc định; SQL Server opt-in độc lập, không tự chuyển dữ liệu. Mô hình quan hệ RC4 và Web compatibility store còn riêng.
+
+
+### V5.1 RC6 — Web SQL relational storage
+
+[Xem thiết kế, nâng cấp RC5 và truy vấn SSMS](Docs/V5_1_RC6_RELATIONAL_WEB.md). Các bảng quan hệ dựng lại Core, JSON đối chứng; SQLite mặc định không thay đổi.
+
+
+### V5.1 RC7 — Pre-Final acceptance
+
+[Xem nghiệm thu chuyển dữ liệu, benchmark, OCR và backup/restore](Docs/V5_1_RC7_ACCEPTANCE.md). Chỉ thử nghiệm fixture tự sinh và SQL Server local; không cutover kho đang dùng.
