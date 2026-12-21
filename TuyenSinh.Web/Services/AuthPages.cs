@@ -13,17 +13,46 @@ public static class AuthPages
         var t=csrf.GetAndStoreTokens(context);
         return $"<input type=\"hidden\" name=\"{WebUtility.HtmlEncode(t.FormFieldName)}\" value=\"{WebUtility.HtmlEncode(t.RequestToken)}\">";
     }
-    private static IResult Page(HttpContext context,string title,string body,int status=200)
+    /// <summary>Line drawing of an academy building with the flag, drawn for this page (not a copy of any real photo).
+    /// Sits behind the left panel's text; purely decorative.</summary>
+    private const string CampusArt="<svg class=\"auth-campus\" viewBox=\"0 0 640 220\" aria-hidden=\"true\" focusable=\"false\" preserveAspectRatio=\"xMidYMax meet\">"
+        +"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linejoin=\"round\">"
+        // ground, steps
+        +"<path d=\"M0 214H640\"/><path d=\"M150 214v-8h340v8M162 206v-7h316v7\"/>"
+        // side wings with window grid
+        +"<path d=\"M40 199V128h150v71M450 199V128h150v71M30 128h170M440 128h170\"/>"
+        +"<path d=\"M58 144h18v14H58zM92 144h18v14H92zM126 144h18v14h-18zM160 144h18v14h-18zM58 172h18v14H58zM92 172h18v14H92zM126 172h18v14h-18zM160 172h18v14h-18z\"/>"
+        +"<path d=\"M462 144h18v14h-18zM496 144h18v14h-18zM530 144h18v14h-18zM564 144h18v14h-18zM462 172h18v14h-18zM496 172h18v14h-18zM530 172h18v14h-18zM564 172h18v14h-18z\"/>"
+        // central hall: pediment, entablature, columns, door
+        +"<path d=\"M190 199V112h260v87\"/><path d=\"M178 112h284M184 104h272M196 104l124-44 124 44\"/><circle cx=\"320\" cy=\"88\" r=\"9\"/>"
+        +"<path d=\"M214 118v81M238 118v81M262 118v81M378 118v81M402 118v81M426 118v81\"/><path d=\"M298 199v-46a22 22 0 0 1 44 0v46\"/>"
+        // flagpole
+        +"<path d=\"M320 60V8\"/></g>"
+        +"<path class=\"auth-campus__flag\" d=\"M320 9h38v24h-38z\"/><path class=\"auth-campus__star\" d=\"m339 14 1.9 4.6 4.9.3-3.8 3.1 1.2 4.8-4.2-2.7-4.2 2.7 1.2-4.8-3.8-3.1 4.9-.3z\"/>"
+        +"</svg>";
+    /// <summary>An optional real photo of the academy: put hoc-vien.jpg (or .jpeg/.png/.webp) in wwwroot/Picture and it appears behind the left panel.</summary>
+    private static string? CampusPhoto(HttpContext context)
+    {
+        var env=context.RequestServices.GetService<IWebHostEnvironment>();
+        if(env?.WebRootPath is not string root)return null;
+        foreach(var name in new[]{"hoc-vien.jpg","hoc-vien.jpeg","hoc-vien.png","hoc-vien.webp"})
+            if(File.Exists(Path.Combine(root,"Picture",name)))return "/Picture/"+name;
+        return null;
+    }
+    private static IResult Page(HttpContext context,string title,string body,int status=200,bool wide=false)
     {
         context.Response.Headers["Cache-Control"]="no-store";
+        string? photo=CampusPhoto(context);
         // Sign-in card: academy intro on the left, the form on the right, centred in the window.
-        string html="<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap\"><link rel=\"stylesheet\" href=\"/site.css?v=10\"><script>(function(){var t=\"light\";try{if(localStorage.getItem(\"ts-theme\")===\"dark\")t=\"dark\"}catch(e){}document.documentElement.setAttribute(\"data-theme\",t)})()</script><meta name=\"theme-color\" content=\"#0b1f3a\"><title>"+title+" | Tuyển sinh mô phỏng</title></head><body class=\"auth-body\">"
+        string html="<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap\"><link rel=\"stylesheet\" href=\"/site.css?v=12\"><script>(function(){var t=\"light\";try{if(localStorage.getItem(\"ts-theme\")===\"dark\")t=\"dark\"}catch(e){}document.documentElement.setAttribute(\"data-theme\",t)})()</script><meta name=\"theme-color\" content=\"#0b1222\"><title>"+title+" | Tuyển sinh mô phỏng</title></head><body class=\"auth-body\">"
             +"<main class=\"auth-shell\" id=\"main-content\">"
-            +"<div class=\"auth-layout\"><aside class=\"auth-intro\"><div class=\"auth-brand\"><img src=\"/Picture/Logo_Aca.png\" alt=\"\" width=\"48\" height=\"48\"><span>Học viện Kỹ thuật và Công nghệ An ninh<small>Hệ thống tuyển sinh · bản mô phỏng</small></span></div>"
+            +"<div class=\"auth-layout\"><aside class=\"auth-intro"+(photo is null?"":" auth-intro--photo")+"\""+(photo is null?"":" style=\"--campus:url('"+photo+"')\"")+">"
+            +"<div class=\"auth-lockup\"><div class=\"auth-emblem\"><img src=\"/Picture/Logo_Aca.png\" alt=\"Logo Học viện Kỹ thuật và Công nghệ An ninh\" width=\"132\" height=\"132\"></div>"
+            +"<div class=\"auth-lockup__text\"><strong>Học viện Kỹ thuật và Công nghệ An ninh</strong><small>Hệ thống tuyển sinh · bản mô phỏng học tập</small></div></div>"
             +"<div class=\"auth-intro__body\"><p class=\"auth-intro__title\">Quản lý hồ sơ dự tuyển</p><p>Nộp phiếu đăng ký, kiểm tra giấy tờ và theo dõi tiến độ hồ sơ ở cùng một nơi.</p>"
-            +Ui.HeroArtHtml
-            +"<ul class=\"auth-features\"><li>"+Ui.Chip("key","amber")+"<span>Nộp phiếu và xác nhận bằng mã OTP</span></li><li>"+Ui.Chip("sparkles","teal")+"<span>Đọc học bạ từ ảnh và so với phiếu đăng ký</span></li><li>"+Ui.Chip("chart","rose")+"<span>Thống kê hồ sơ và học thuật toán</span></li></ul></div></aside>"
-            +"<section class=\"auth-card\"><h1>"+title+"</h1>"+body+"</section></div>"
+            +"<ul class=\"auth-features\"><li>"+Ui.Chip("key","amber")+"<span>Nộp phiếu và xác nhận bằng mã OTP</span></li><li>"+Ui.Chip("sparkles","teal")+"<span>Đọc học bạ từ ảnh và so với phiếu đăng ký</span></li><li>"+Ui.Chip("chart","rose")+"<span>Thống kê hồ sơ và học thuật toán</span></li></ul></div>"
+            +CampusArt+"</aside>"
+            +"<div class=\"auth-stage\"><section class=\"auth-card"+(wide?" auth-card--wide":"")+"\"><div class=\"auth-card__badge\" aria-hidden=\"true\">"+Ui.IconSvg("shield")+"</div><h1>"+title+"</h1>"+body+"</section></div></div>"
             +"<p class=\"auth-note\">Bản mô phỏng học tập, chỉ dùng dữ liệu giả. Không phải cổng tuyển sinh chính thức.</p></main>"
             +Ui.ThemeToggleHtml("theme-toggle--float")+"<script src=\"/theme-toggle.js\"></script></body></html>";
         return Results.Content(html,"text/html; charset=utf-8",statusCode:status);
@@ -32,7 +61,7 @@ public static class AuthPages
     {
         if(c.User.Identity?.IsAuthenticated==true)return Results.Redirect(c.User.IsInRole(AdmissionRoles.Candidate)?"/candidate":"/");
         string error=c.Request.Query.ContainsKey("error")?"<p class=\"portal-alert\" role=\"alert\">Không đăng nhập được. Kiểm tra lại tên đăng nhập và mật khẩu, hoặc thử lại sau ít phút.</p>":"";
-        return Page(c,"Đăng nhập",error+"<p>Dành cho thí sinh và cán bộ tuyển sinh.</p><form class=\"fields\" method=\"post\" action=\"/login\">"+Token(c,csrf)+"<label>Tên đăng nhập<input name=\"username\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\" required maxlength=\"64\"></label><label>Mật khẩu<input type=\"password\" name=\"password\" autocomplete=\"current-password\" required maxlength=\"128\"></label><button type=\"submit\">Đăng nhập</button></form><p class=\"auth-switch\">Chưa có tài khoản? <a href=\"/register\">Đăng ký tài khoản thí sinh</a></p><p class=\"muted\">Tài khoản cán bộ do quản trị viên cấp. Tài khoản mẫu có trong tệp README.</p>");
+        return Page(c,"Đăng nhập",error+"<p>Dành cho thí sinh và cán bộ tuyển sinh.</p><form class=\"fields\" method=\"post\" action=\"/login\">"+Token(c,csrf)+"<label>Tên đăng nhập<span class=\"input-icon\">"+Ui.IconSvg("user")+"<input name=\"username\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\" required maxlength=\"64\" placeholder=\"Nhập tên đăng nhập\"></span></label><label>Mật khẩu<span class=\"input-icon\">"+Ui.IconSvg("key")+"<input type=\"password\" name=\"password\" autocomplete=\"current-password\" required maxlength=\"128\" placeholder=\"Nhập mật khẩu\"></span></label><button type=\"submit\">Đăng nhập</button></form><p class=\"auth-switch\">Chưa có tài khoản? <a href=\"/register\">Đăng ký tài khoản thí sinh</a></p><p class=\"muted\">Tài khoản cán bộ do quản trị viên cấp. Tài khoản mẫu có trong tệp README.</p>");
     }
     public static async Task<IResult> SignIn(HttpContext c,IAntiforgery csrf,DemoAccounts accounts)
     {
@@ -62,7 +91,7 @@ public static class AuthPages
             +"<label>Nhập lại mật khẩu<input type=\"password\" name=\"confirm\" autocomplete=\"new-password\" required minlength=\"8\" maxlength=\"128\"></label>"
             +"<label class=\"check\"><input type=\"checkbox\" name=\"agree\" value=\"yes\" required> Tôi hiểu đây là bản mô phỏng học tập và chỉ nhập thông tin giả.</label>"
             +"<button type=\"submit\">Tạo tài khoản</button></form>"
-            +"<p class=\"auth-switch\">Đã có tài khoản? <a href=\"/login\">Đăng nhập</a></p><p class=\"muted\">Tài khoản cán bộ do quản trị viên cấp.</p>",status);
+            +"<p class=\"auth-switch\">Đã có tài khoản? <a href=\"/login\">Đăng nhập</a></p><p class=\"muted\">Tài khoản cán bộ do quản trị viên cấp.</p>",status,wide:true);
     }
     public static async Task<IResult> SignUp(HttpContext c,IAntiforgery csrf,DemoAccounts accounts)
     {

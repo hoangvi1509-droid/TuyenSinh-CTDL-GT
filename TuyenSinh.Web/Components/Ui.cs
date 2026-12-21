@@ -63,9 +63,9 @@ public static class Ui
         3 => "gold", 4 => "sky", 5 => "rose", 6 => "violet", 9 => "orange", 10 => "red", _ => "blue",
     };
 
-    /// <summary>Square coloured tile holding a line icon.</summary>
+    /// <summary>Hairline square holding a one-colour line icon. The tone argument is kept for callers but no longer colours the tile.</summary>
     public static MarkupString Chip(string icon, string tone, string extraClass = "") =>
-        new("<span class=\"chip chip--" + tone + (extraClass.Length > 0 ? " " + extraClass : "") + "\" aria-hidden=\"true\">" + IconSvg(icon) + "</span>");
+        new("<span class=\"chip" + (extraClass.Length > 0 ? " " + extraClass : "") + "\" aria-hidden=\"true\">" + IconSvg(icon) + "</span>");
 
     /// <summary>Greeting by time of day (server clock, local time).</summary>
     public static string Greeting()
@@ -82,37 +82,24 @@ public static class Ui
         return days[(int)d.DayOfWeek] + ", " + d.ToString("dd/MM/yyyy");
     }
 
-    /// <summary>Decorative illustration for banners: a dossier with a check, a score chart and a mortarboard. Hidden from assistive technology.</summary>
+    /// <summary>Decorative line drawing for console panels: an AVL tree with the search path for key 60 highlighted. Hidden from assistive technology.</summary>
     public const string HeroArtHtml =
-        "<svg class=\"hero-art\" viewBox=\"0 0 360 240\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\">"
-        + "<circle cx=\"250\" cy=\"118\" r=\"96\" fill=\"#fff\" fill-opacity=\".08\"/>"
-        + "<circle cx=\"250\" cy=\"118\" r=\"64\" fill=\"#fff\" fill-opacity=\".08\"/>"
-        // back sheet
-        + "<rect x=\"146\" y=\"52\" width=\"120\" height=\"150\" rx=\"14\" fill=\"#9cc2ff\" fill-opacity=\".55\" transform=\"rotate(-8 206 127)\"/>"
-        // front sheet
-        + "<rect x=\"170\" y=\"40\" width=\"124\" height=\"160\" rx=\"14\" fill=\"#fff\"/>"
-        + "<rect x=\"186\" y=\"58\" width=\"34\" height=\"34\" rx=\"9\" fill=\"#e8f0ff\"/>"
-        + "<circle cx=\"203\" cy=\"71\" r=\"7\" fill=\"#3b6fe0\"/><path d=\"M193 88c2-6 6-9 10-9s8 3 10 9\" fill=\"#3b6fe0\"/>"
-        + "<rect x=\"228\" y=\"62\" width=\"50\" height=\"8\" rx=\"4\" fill=\"#0b1f3a\" fill-opacity=\".8\"/>"
-        + "<rect x=\"228\" y=\"78\" width=\"36\" height=\"6\" rx=\"3\" fill=\"#94a3b8\"/>"
-        + "<rect x=\"186\" y=\"106\" width=\"92\" height=\"6\" rx=\"3\" fill=\"#cbd5e1\"/>"
-        + "<rect x=\"186\" y=\"120\" width=\"74\" height=\"6\" rx=\"3\" fill=\"#cbd5e1\"/>"
-        // bars
-        + "<rect x=\"190\" y=\"158\" width=\"14\" height=\"26\" rx=\"4\" fill=\"#14b8a6\"/>"
-        + "<rect x=\"210\" y=\"146\" width=\"14\" height=\"38\" rx=\"4\" fill=\"#f59e0b\"/>"
-        + "<rect x=\"230\" y=\"136\" width=\"14\" height=\"48\" rx=\"4\" fill=\"#3b6fe0\"/>"
-        + "<rect x=\"250\" y=\"150\" width=\"14\" height=\"34\" rx=\"4\" fill=\"#e5484d\"/>"
-        // check badge
-        + "<circle cx=\"294\" cy=\"184\" r=\"24\" fill=\"#10b981\" stroke=\"#fff\" stroke-width=\"5\"/>"
-        + "<path d=\"m283 184 8 8 14-15\" stroke=\"#fff\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
-        // mortarboard
-        + "<g transform=\"rotate(-12 140 70)\"><path d=\"M98 66 140 48l42 18-42 18z\" fill=\"#0b1f3a\"/>"
-        + "<path d=\"M114 73v16c0 6 12 11 26 11s26-5 26-11V73l-26 11z\" fill=\"#16325c\"/>"
-        + "<path d=\"M174 70v22\" stroke=\"#f5b301\" stroke-width=\"3\" stroke-linecap=\"round\"/><circle cx=\"174\" cy=\"95\" r=\"4.5\" fill=\"#f5b301\"/></g>"
-        // sparkles
-        + "<path d=\"M322 52l4 10 10 4-10 4-4 10-4-10-10-4 10-4z\" fill=\"#f5b301\"/>"
-        + "<path d=\"M120 170l3 7 7 3-7 3-3 7-3-7-7-3 7-3z\" fill=\"#fff\" fill-opacity=\".85\"/>"
-        + "<circle cx=\"330\" cy=\"140\" r=\"5\" fill=\"#fff\" fill-opacity=\".7\"/><circle cx=\"150\" cy=\"130\" r=\"4\" fill=\"#14b8a6\"/>"
+        "<svg class=\"hero-art\" viewBox=\"0 0 360 236\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\">"
+        + "<line class=\"edge\" pathLength=\"100\" x1=\"180\" y1=\"40\" x2=\"100\" y2=\"104\"/>"
+        + "<line class=\"edge\" pathLength=\"100\" x1=\"180\" y1=\"40\" x2=\"260\" y2=\"104\"/>"
+        + "<line class=\"edge\" pathLength=\"100\" x1=\"100\" y1=\"104\" x2=\"56\" y2=\"168\"/>"
+        + "<line class=\"edge\" pathLength=\"100\" x1=\"100\" y1=\"104\" x2=\"144\" y2=\"168\"/>"
+        + "<line class=\"edge\" pathLength=\"100\" x1=\"260\" y1=\"104\" x2=\"216\" y2=\"168\"/>"
+        + "<line class=\"edge\" pathLength=\"100\" x1=\"260\" y1=\"104\" x2=\"304\" y2=\"168\"/>"
+        + "<polyline class=\"path\" points=\"180,40 260,104 216,168\"/>"
+        + "<circle class=\"node node--hit\" cx=\"180\" cy=\"40\" r=\"17\"/><text class=\"node-text node-text--hit\" x=\"180\" y=\"40\">50</text>"
+        + "<circle class=\"node\" cx=\"100\" cy=\"104\" r=\"17\"/><text class=\"node-text\" x=\"100\" y=\"104\">30</text>"
+        + "<circle class=\"node node--hit\" cx=\"260\" cy=\"104\" r=\"17\"/><text class=\"node-text node-text--hit\" x=\"260\" y=\"104\">70</text>"
+        + "<circle class=\"node\" cx=\"56\" cy=\"168\" r=\"17\"/><text class=\"node-text\" x=\"56\" y=\"168\">20</text>"
+        + "<circle class=\"node\" cx=\"144\" cy=\"168\" r=\"17\"/><text class=\"node-text\" x=\"144\" y=\"168\">40</text>"
+        + "<circle class=\"node node--hit\" cx=\"216\" cy=\"168\" r=\"17\"/><text class=\"node-text node-text--hit\" x=\"216\" y=\"168\">60</text>"
+        + "<circle class=\"node\" cx=\"304\" cy=\"168\" r=\"17\"/><text class=\"node-text\" x=\"304\" y=\"168\">80</text>"
+        + "<text class=\"caption\" x=\"0\" y=\"226\">AVL · search(60) · 3 bước · O(log n)</text>"
         + "</svg>";
 
     public static MarkupString HeroArt => new(HeroArtHtml);

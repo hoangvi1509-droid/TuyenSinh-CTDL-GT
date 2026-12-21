@@ -60,7 +60,8 @@ else
 <p>Hiện có <strong>@workspace.Pending().Length hồ sơ</strong> đang chờ kiểm tra và <strong>@Count(FileStatus.NeedsCorrection) hồ sơ</strong> cần bổ sung.</p>
 <div class="actions"><button class="btn-light" @onclick="Review">@Ui.Icon("check")<span>Kiểm tra hồ sơ tiếp theo</span></button><button class="btn-glass" @onclick="NewRegistration">@Ui.Icon("file-plus")<span>Nhập phiếu mới</span></button></div>
 </div>
-@Ui.HeroArt
+@{ var preview=QueuePreview(); }
+@if(preview.Count>0){<div class="queue-viz" aria-hidden="true"><p class="queue-viz__head"><span>hàng chờ · FIFO</span><span><b>@workspace.Pending().Length</b> hồ sơ</span></p><ol>@foreach(var qid in preview){<li><span>@qid</span></li>}</ol><p class="queue-viz__foot">dequeue() → @preview[0]</p></div>}else{@Ui.HeroArt}
 </section>
 <div class="metrics" role="group" aria-label="Thống kê tình trạng hồ sơ">
 <article class="metric metric-total">@Ui.Chip("layers","white")<span class="metric__label">Tổng hồ sơ</span><strong>@workspace.All().Count</strong><small>Mọi hồ sơ đã tiếp nhận</small></article>
