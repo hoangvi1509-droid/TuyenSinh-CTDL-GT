@@ -469,6 +469,14 @@ with sync_playwright() as p:
         def review_example(case,demo,width,issues):
             officer.set_viewport_size({"width":width,"height":900})
             officer.get_by_role("button",name="Nhận hồ sơ tiếp theo").click()
+            signals=officer.locator(".review-alerts")
+            expect(signals).to_be_visible()
+            missing=signals.locator('[data-rule="missing"]')
+            expect(missing).to_have_count(0 if case=="A" else 1)
+            if case=="B":
+                expect(missing).to_contain_text("Chứng nhận gia đình liệt sĩ")
+                assert signals.evaluate("e=>e.scrollWidth<=e.clientWidth+2")
+            print("V7.6: scoped evidence suggestions "+case+": PASS")
             if case=="A":
                 flagged=officer.locator(".duplicate-panel")
                 expect(flagged.locator(".duplicate-pair")).to_have_count(1)
