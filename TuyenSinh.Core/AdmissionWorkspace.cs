@@ -192,13 +192,29 @@ public sealed class AdmissionWorkspace
     public string ExportJson()=>JsonSerializer.Serialize(new { Note="Dữ liệu mô phỏng, không phải hồ sơ tuyển sinh thật", Applicants=All(), Pending=Pending(), Audit=Logs(), ReviewRounds=ReviewHistory() },new JsonSerializerOptions{WriteIndented=true});
     public bool CheckInvariant()
     {
+        // Reuse the project's chained hash table instead of rescanning the queue and all identities per file.
         var waiting=Pending();int n=0;
+        var queued=new IdIndex();var identities=new IdIndex();
+        foreach(string id in waiting)
+        {
+            var node=index.Find(id);
+            if(node is null || node.Value.Status!=FileStatus.Pending || queued.Find(id) is not null)return false;
+            queued.Add(id,node);
+        }
         foreach(var a in list.Items())
         {
-            if(!ReferenceEquals(index.Find(a.Id)?.Value,a) || !IdentityAvailable(a))return false;
+            var node=index.Find(a.Id);
+            if(node is null || !ReferenceEquals(node.Value,a))return false;
+            if(a.Registration?.Form2026 is Exam2026 f)
+            {
+                var key=NormalizeId(f.Identity);
+                if(identities.Find(key) is not null)return false;
+                identities.Add(key,node);
+            }
             if(a.Status==FileStatus.Pending && (a.Check is not null || a.Evidence is not null))return false;
             ReviewRound? latest=null;
-            foreach(var round in rounds)if(round.ApplicantId==a.Id && round.Revision==a.Revision)latest=round;
+            if(a.Check is not null || a.Status is FileStatus.Verified or FileStatus.NeedsCorrection)
+                latest=rounds.FindLast(r=>r.ApplicantId==a.Id && r.Revision==a.Revision);
             if(a.Registration is not null)
             {
                 if(a.Status is FileStatus.Verified or FileStatus.NeedsCorrection)
@@ -224,8 +240,7 @@ public sealed class AdmissionWorkspace
             else if(a.Check is not null || a.Evidence is not null)return false;
             if(a.Status is FileStatus.Verified or FileStatus.NeedsCorrection)
                 if(latest is null || latest.Outcome!=a.Status || a.HasDocuments!=(a.Status==FileStatus.Verified))return false;
-            int count=0;foreach(string id in waiting)if(id==a.Id)count++;
-            if(a.Status==FileStatus.Pending){n++;if(count!=1)return false;}else if(count!=0)return false;
+            if(a.Status==FileStatus.Pending){n++;if(queued.Find(a.Id) is null)return false;}
         }
         long previousSequence=0;
         foreach(var round in rounds)
@@ -247,13 +262,20 @@ public sealed class AdmissionWorkspace
         if (snapshot.SchemaVersion != 1 || snapshot.Applicants is null || snapshot.Pending is null || snapshot.Audit is null || snapshot.ReviewRounds is null)
             throw new InvalidDataException("Phiên bản hoặc cấu trúc bản chụp không hợp lệ.");
         var ws = new AdmissionWorkspace();
+        var seenIdentities=new IdIndex();
         foreach (var a in snapshot.Applicants)
         {
             var validated = Validate(a);
             if (validated.Id != a.Id || validated.Name != a.Name || a.Revision < 1 || !Enum.IsDefined(a.Status) || ws.index.Find(a.Id) is not null)
                 throw new InvalidDataException("Hồ sơ lưu không hợp lệ hoặc trùng mã.");
-            if(!ws.IdentityAvailable(a))throw new InvalidDataException("Kho cũ có căn cước mẫu trùng giữa các hồ sơ; sao lưu và rà soát trước khi dùng.");
-            ws.index.Add(a.Id, ws.list.Add(a)); // giữ trạng thái, kết quả và revision đã lưu
+            var node=ws.list.Add(a);
+            if(a.Registration?.Form2026 is Exam2026 f)
+            {
+                string key=NormalizeId(f.Identity);
+                if(seenIdentities.Find(key) is not null)throw new InvalidDataException("Kho cũ có căn cước mẫu trùng giữa các hồ sơ; sao lưu và rà soát trước khi dùng.");
+                seenIdentities.Add(key,node);
+            }
+            ws.index.Add(a.Id,node); // giữ trạng thái, kết quả và revision đã lưu
         }
         foreach (string id in snapshot.Pending)
         {

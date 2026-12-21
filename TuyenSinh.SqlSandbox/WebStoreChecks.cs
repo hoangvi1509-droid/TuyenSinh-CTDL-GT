@@ -224,20 +224,27 @@ internal static class WebStoreChecks
     {
         var store=SqliteWorkspaceStore.ForSqlServer(Target(master,await NewDatabase(master)));
         long version=store.LoadOrCreate().Version;
-        foreach(int size in new[]{100,500,1000})
+        int[] sizes=Environment.GetEnvironmentVariable("TUYENSINH_SCALE_TEST")=="1"?[100,500,1000,10000,50000,100000]:[100,500,1000];
+        foreach(int size in sizes)
         {
-            var ws=new AdmissionWorkspace();
-            for(int i=1;i<=size;i++)
-                ws.Add(new Applicant($"LOAD-{i:D5}",$"Mau thi sinh {i:D5}","Nhóm A",6+i%5,7,8,true));
-            for(int i=0;i<40;i++)ws.ReviewNext();
+            var ws=size>=10000?ScaleTrial.Create(size):new AdmissionWorkspace();
+            if(size<10000)
+            {
+                for(int i=1;i<=size;i++)
+                    ws.Add(new Applicant($"LOAD-{i:D5}",$"Mau thi sinh {i:D5}","Nhóm A",6+i%5,7,8,true));
+                for(int i=0;i<40;i++)ws.ReviewNext();
+            }
             var clock=System.Diagnostics.Stopwatch.StartNew();
             version=store.Save(ws,version,true);long writeMs=clock.ElapsedMilliseconds;
             clock.Restart();var loaded=store.LoadOrCreate();long readMs=clock.ElapsedMilliseconds;
             Require(loaded.Version==version && loaded.Workspace.All().Count==size &&
                 loaded.Workspace.Pending().SequenceEqual(ws.Pending()) && loaded.Workspace.CheckInvariant(),"benchmark FIFO/invariant");
-            Require(loaded.Workspace.FindBinary($"LOAD-{size:D5}")?.Id==ws.Find($"LOAD-{size:D5}")?.Id &&
+            string key=size>=10000?ScaleTrial.Code(size):$"LOAD-{size:D5}";
+            Require(loaded.Workspace.FindBinary(key)?.Id==key && ws.Find(key)?.Id==key &&
+                loaded.Workspace.ReviewHistory().Count==40 && loaded.Workspace.Logs().Count==size+40 &&
                 loaded.Workspace.Rank("Nhóm A",10).Select(r=>r.Applicant.Id).SequenceEqual(ws.Rank("Nhóm A",10).Select(r=>r.Applicant.Id)),
                 "benchmark CTDL search/rank parity");
+            if(size>=10000)Console.WriteLine($"V7.9: SQL Server n={size} write_ms={writeMs} read_ms={readMs} pending={loaded.Workspace.Pending().Length} FIFO + audit + rank + search PASS");
             Console.WriteLine($"BENCH Web SQL n={size} write_ms={writeMs} read_ms={readMs} pending={loaded.Workspace.Pending().Length}; PASS");
         }
     }

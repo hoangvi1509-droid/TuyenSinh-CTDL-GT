@@ -39,14 +39,10 @@ public sealed partial class SqliteWorkspaceStore
     }
     private static void Same(bool ok,string what)
     {if(!ok)throw new InvalidDataException("Kho SQL quan hệ không khớp: "+what);}
-    private static void WriteRelational(DbConnection c,DbTransaction t,AdmissionWorkspace ws,bool reset)
+    private static void WriteFiles(DbConnection c,DbTransaction t,AdmissionWorkspace ws,List<Applicant> files)
     {
-        // Replace current views from validated Core, preserving historical declarations.
-        // Explicit reset is the sole operation that erases historical declarations.
-        Execute(c,t,"DELETE FROM dbo.rel_review_items; DELETE FROM dbo.rel_reviews; DELETE FROM dbo.rel_audit; DELETE FROM dbo.rel_fifo; DELETE FROM dbo.rel_current;");
-        if(reset)Execute(c,t,"DELETE FROM dbo.rel_academic_scores; DELETE FROM dbo.rel_academic_years; DELETE FROM dbo.rel_versions;");
         int ordinal=0;
-        foreach(var a in ws.All())
+        foreach(var a in files)
         {
             var declaration=JsonSerializer.Serialize(Declaration(a));
             string? existing;
@@ -91,6 +87,18 @@ public sealed partial class SqliteWorkspaceStore
             Execute(c,t,"INSERT INTO dbo.rel_fifo(position,code,revision) VALUES($p,$c,$r)",("$p",++position),("$c",id),("$r",ws.Find(id)!.Revision));
         foreach(var entry in ws.Logs())
             Execute(c,t,"INSERT INTO dbo.rel_audit([sequence],code,occurred_at,action) VALUES($s,$c,$t,$a)",("$s",entry.Sequence),("$c",entry.Id),("$t",entry.Time.ToString("O")),("$a",entry.Action));
+    }
+    private static void WriteRelational(DbConnection c,DbTransaction t,AdmissionWorkspace ws,bool reset)
+    {
+        // Replace current views from validated Core, preserving historical declarations.
+        // Explicit reset is the sole operation that erases historical declarations.
+        Execute(c,t,"DELETE FROM dbo.rel_review_items; DELETE FROM dbo.rel_reviews; DELETE FROM dbo.rel_audit; DELETE FROM dbo.rel_fifo; DELETE FROM dbo.rel_current;");
+        if(reset)Execute(c,t,"DELETE FROM dbo.rel_academic_scores; DELETE FROM dbo.rel_academic_years; DELETE FROM dbo.rel_versions;");
+        var files=ws.All();
+        if(reset && files.Count>=10000 && files.All(a=>a.Registration is null))
+            WriteSimpleBatch(c,t,ws,files);
+        else
+            WriteFiles(c,t,ws,files);
         foreach(var round in ws.ReviewHistory())
         {
             Execute(c,t,"INSERT INTO dbo.rel_reviews([sequence],code,revision,occurred_at,outcome,note) VALUES($s,$c,$r,$t,$o,$n)",
