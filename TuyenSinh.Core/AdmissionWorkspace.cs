@@ -131,10 +131,29 @@ public sealed class AdmissionWorkspace
         queue.Remove(a.Id); queue.Enqueue(a.Id);
         Log(a.Id, $"Bổ sung chứng từ (giữ phiếu v{a.Revision}); về cuối FIFO. Ghi chú: {note}");
     }
+    /// <summary>Chỉ mở lại lần thẩm định cuối. Kết quả cũ vẫn nằm trong lịch sử.</summary>
+    public void ReopenReview(string id,int revision,long sequence)
+    {
+        var node=index.Find(NormalizeId(id))??throw new InvalidOperationException("Không tìm thấy phiếu.");
+        var a=node.Value;
+        var last=rounds.FindLast(r=>r.ApplicantId==a.Id);
+        if(a.Registration is null || a.Revision!=revision || last is null || last.Sequence!=sequence ||
+           last.Outcome!=a.Status || last.Revision!=revision || !Workflow.CanMove(a.Status,FileStatus.Pending))
+            throw new InvalidOperationException("Lần thẩm định đã thay đổi. Vui lòng tải lại.");
+        node.Value=a with {Status=FileStatus.Pending,Check=null,Evidence=null,HasDocuments=false};
+        queue.Enqueue(a.Id);
+        Log(a.Id,$"Phúc tra lần #{sequence}, giữ phiếu v{revision} và đưa về cuối hàng chờ.");
+    }
     public Applicant ReviewNext(ReviewDocuments? evidence = null, string? note = null)
+        => ReviewAssigned(queue.Peek()??throw new InvalidOperationException("Hàng chờ đang rỗng."),evidence,note);
+
+    /// <summary>Called by the web workflow only after it has validated the live assignment in its transaction.</summary>
+    public Applicant ReviewAssigned(string id, ReviewDocuments? evidence = null, string? note = null)
     {
         string reviewNote=CleanNote(note);
-        string id=queue.Peek()??throw new InvalidOperationException("Hàng chờ đang rỗng.");var node=index.Find(id)!;var a=node.Value;
+        var node=index.Find(id)??throw new InvalidOperationException("Không tìm thấy hồ sơ.");
+        var a=node.Value;
+        if(a.Status!=FileStatus.Pending)throw new InvalidOperationException("Hồ sơ không còn chờ thẩm định.");
         DocumentCheck? check=null;
         if(a.Registration is not null)
         {
@@ -147,7 +166,7 @@ public sealed class AdmissionWorkspace
         // Chuẩn bị bản chụp trước khi thay đổi hàng đợi.
         ReviewDocuments? stored = check is null || evidence is null ? null : (evidence with {Extended=evidence.Extended?.Copy()});
         CheckItem[] items = check is null ? [new("Giấy tờ mẫu V1.0", "Đầy đủ", a.HasDocuments ? "Đủ" : "Thiếu", a.HasDocuments)] : (CheckItem[])check.Items.Clone();
-        queue.Dequeue();
+        if(queue.Peek()==id)queue.Dequeue();else queue.Remove(id);
         node.Value=a with { Status=next, Evidence=stored, Check=check, HasDocuments=check?.Passed ?? a.HasDocuments };
         var entry=Log(id,$"Thẩm định phiếu v{a.Revision}: {Labels.Status(next)}");
         rounds.Add(new(entry.Sequence,entry.Time,id,a.Revision,next,reviewNote,items));
@@ -173,13 +192,29 @@ public sealed class AdmissionWorkspace
     public string ExportJson()=>JsonSerializer.Serialize(new { Note="Dữ liệu mô phỏng, không phải hồ sơ tuyển sinh thật", Applicants=All(), Pending=Pending(), Audit=Logs(), ReviewRounds=ReviewHistory() },new JsonSerializerOptions{WriteIndented=true});
     public bool CheckInvariant()
     {
+        // Reuse the project's chained hash table instead of rescanning the queue and all identities per file.
         var waiting=Pending();int n=0;
+        var queued=new IdIndex();var identities=new IdIndex();
+        foreach(string id in waiting)
+        {
+            var node=index.Find(id);
+            if(node is null || node.Value.Status!=FileStatus.Pending || queued.Find(id) is not null)return false;
+            queued.Add(id,node);
+        }
         foreach(var a in list.Items())
         {
-            if(!ReferenceEquals(index.Find(a.Id)?.Value,a) || !IdentityAvailable(a))return false;
+            var node=index.Find(a.Id);
+            if(node is null || !ReferenceEquals(node.Value,a))return false;
+            if(a.Registration?.Form2026 is Exam2026 f)
+            {
+                var key=NormalizeId(f.Identity);
+                if(identities.Find(key) is not null)return false;
+                identities.Add(key,node);
+            }
             if(a.Status==FileStatus.Pending && (a.Check is not null || a.Evidence is not null))return false;
             ReviewRound? latest=null;
-            foreach(var round in rounds)if(round.ApplicantId==a.Id && round.Revision==a.Revision)latest=round;
+            if(a.Check is not null || a.Status is FileStatus.Verified or FileStatus.NeedsCorrection)
+                latest=rounds.FindLast(r=>r.ApplicantId==a.Id && r.Revision==a.Revision);
             if(a.Registration is not null)
             {
                 if(a.Status is FileStatus.Verified or FileStatus.NeedsCorrection)
@@ -205,8 +240,7 @@ public sealed class AdmissionWorkspace
             else if(a.Check is not null || a.Evidence is not null)return false;
             if(a.Status is FileStatus.Verified or FileStatus.NeedsCorrection)
                 if(latest is null || latest.Outcome!=a.Status || a.HasDocuments!=(a.Status==FileStatus.Verified))return false;
-            int count=0;foreach(string id in waiting)if(id==a.Id)count++;
-            if(a.Status==FileStatus.Pending){n++;if(count!=1)return false;}else if(count!=0)return false;
+            if(a.Status==FileStatus.Pending){n++;if(queued.Find(a.Id) is null)return false;}
         }
         long previousSequence=0;
         foreach(var round in rounds)
@@ -228,13 +262,20 @@ public sealed class AdmissionWorkspace
         if (snapshot.SchemaVersion != 1 || snapshot.Applicants is null || snapshot.Pending is null || snapshot.Audit is null || snapshot.ReviewRounds is null)
             throw new InvalidDataException("Phiên bản hoặc cấu trúc bản chụp không hợp lệ.");
         var ws = new AdmissionWorkspace();
+        var seenIdentities=new IdIndex();
         foreach (var a in snapshot.Applicants)
         {
             var validated = Validate(a);
             if (validated.Id != a.Id || validated.Name != a.Name || a.Revision < 1 || !Enum.IsDefined(a.Status) || ws.index.Find(a.Id) is not null)
                 throw new InvalidDataException("Hồ sơ lưu không hợp lệ hoặc trùng mã.");
-            if(!ws.IdentityAvailable(a))throw new InvalidDataException("Kho cũ có căn cước mẫu trùng giữa các hồ sơ; sao lưu và rà soát trước khi dùng.");
-            ws.index.Add(a.Id, ws.list.Add(a)); // giữ trạng thái, kết quả và revision đã lưu
+            var node=ws.list.Add(a);
+            if(a.Registration?.Form2026 is Exam2026 f)
+            {
+                string key=NormalizeId(f.Identity);
+                if(seenIdentities.Find(key) is not null)throw new InvalidDataException("Kho cũ có căn cước mẫu trùng giữa các hồ sơ; sao lưu và rà soát trước khi dùng.");
+                seenIdentities.Add(key,node);
+            }
+            ws.index.Add(a.Id,node); // giữ trạng thái, kết quả và revision đã lưu
         }
         foreach (string id in snapshot.Pending)
         {

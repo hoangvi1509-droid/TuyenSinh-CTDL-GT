@@ -10,7 +10,13 @@ public sealed record Transcript(string ApplicantId, string Name, string BirthDat
     decimal Score1, decimal Score2, decimal Score3);
 public sealed record PriorityCertificate(string ApplicantId, string Name, string BirthDate, string Category, string Number);
 public sealed record ReviewDocuments(Transcript? Transcript, PriorityCertificate? Certificate, ExtendedEvidence? Extended = null);
-public sealed record CheckItem(string Field, string Declared, string Evidence, bool Matches);
+public sealed record CheckItem(string Field, string Declared, string Evidence, bool Matches)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? FieldId=>ReviewFields.Resolve(Field)?.Id;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Caption=>ReviewFields.Resolve(Field)?.Caption??Field;
+}
 public sealed record DocumentCheck(CheckItem[] Items)
 {
     public bool Passed { get { foreach (var item in Items) if (!item.Matches) return false; return Items.Length > 0; } }
@@ -45,29 +51,29 @@ public static class DocumentVerifier
         void Score(string field, decimal expected, decimal actual) => items.Add(new(field, expected.ToString("0.##"), actual.ToString("0.##"), actual >= 0 && actual <= 10 && expected == actual));
         if (evidence.Transcript is Transcript t)
         {
-            Text("Học bạ / Mã hồ sơ mẫu", a.Id, t.ApplicantId);
-            Text("Học bạ / Họ tên", a.Name, t.Name);
-            Text("Học bạ / Ngày sinh", d.BirthDate, t.BirthDate);
-            Text("Học bạ / Trường", d.School, t.School);
-            Score("Học bạ / Điểm 1", a.Score1, t.Score1);
-            Score("Học bạ / Điểm 2", a.Score2, t.Score2);
-            Score("Học bạ / Điểm 3", a.Score3, t.Score3);
+            Text(ReviewFields.StorageName("cover.id"), a.Id, t.ApplicantId);
+            Text(ReviewFields.StorageName("cover.name"), a.Name, t.Name);
+            Text(ReviewFields.StorageName("cover.birth"), d.BirthDate, t.BirthDate);
+            Text(ReviewFields.StorageName("record.school"), d.School, t.School);
+            Score(ReviewFields.StorageName("record.score1"), a.Score1, t.Score1);
+            Score(ReviewFields.StorageName("record.score2"), a.Score2, t.Score2);
+            Score(ReviewFields.StorageName("record.score3"), a.Score3, t.Score3);
         }
-        else items.Add(new("Học bạ", "Bắt buộc", "Thiếu", false));
+        else items.Add(new(ReviewFields.StorageName("record.required"), "Bắt buộc", "Thiếu", false));
         if (d.Priority != RegistrationRules.NoPriority)
         {
             if (evidence.Certificate is PriorityCertificate c)
             {
-                Text("Chứng nhận / Mã hồ sơ mẫu", a.Id, c.ApplicantId);
-                Text("Chứng nhận / Họ tên", a.Name, c.Name);
-                Text("Chứng nhận / Ngày sinh", d.BirthDate, c.BirthDate);
-                Text("Chứng nhận / Diện ưu tiên", d.Priority, c.Category);
-                items.Add(new("Chứng nhận / Số giấy mẫu", "Không bỏ trống", c.Number, !string.IsNullOrWhiteSpace(c.Number) && c.Number.Length <= 50));
+                Text(ReviewFields.StorageName("priority.id"), a.Id, c.ApplicantId);
+                Text(ReviewFields.StorageName("priority.name"), a.Name, c.Name);
+                Text(ReviewFields.StorageName("priority.birth"), d.BirthDate, c.BirthDate);
+                Text(ReviewFields.StorageName("priority.category"), d.Priority, c.Category);
+                items.Add(new(ReviewFields.StorageName("priority.number"), "Không bỏ trống", c.Number, !string.IsNullOrWhiteSpace(c.Number) && c.Number.Length <= 50));
             }
-            else items.Add(new("Chứng nhận ưu tiên", "Bắt buộc khi khai ưu tiên", "Thiếu", false));
+            else items.Add(new(ReviewFields.StorageName("priority.required"), "Bắt buộc khi khai ưu tiên", "Thiếu", false));
         }
         else if (evidence.Certificate is not null)
-            items.Add(new("Chứng nhận ưu tiên", "Không khai ưu tiên", "Có chứng nhận; cần làm rõ", false));
+            items.Add(new(ReviewFields.StorageName("priority.required"), "Không khai ưu tiên", "Có chứng nhận; cần làm rõ", false));
         return new(items.ToArray());
     }
 }

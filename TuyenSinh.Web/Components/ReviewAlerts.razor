@@ -1,0 +1,46 @@
+@inject DemoAccounts Accounts
+<section class="panel review-alerts">
+    <div class="report-heading">
+        <h2>Các mục cần xem kỹ</h2>
+        <button class="secondary small" type="button" @onclick="Inspect">Kiểm tra lại cảnh báo</button>
+    </div>
+    @if(rows is null){<p role="alert">Chưa kiểm tra được. Cập nhật phân công và kiểm tra quyền giữ hồ sơ.</p>}
+    else if(rows.Count==0){<p class="muted">Chưa có cảnh báo từ dữ liệu đã lưu. Vẫn cần đối chiếu từng chứng từ.</p>}
+    else
+    {
+        <details open>
+            <summary>@rows.Count mục gợi ý · Phiếu v@(File.Revision)</summary>
+            @foreach(var row in rows)
+            {
+                <article class="review-signal" data-rule="@row.Rule">
+                    <strong>@row.Item</strong>
+                    <p>@row.Evidence</p>
+                    <p class="muted">@row.Next</p>
+                </article>
+            }
+        </details>
+        <small>Các gợi ý này không thay đổi kết quả, thứ tự xử lý hay điểm của thí sinh.</small>
+    }
+</section>
+
+@code{
+    [Parameter,EditorRequired] public Applicant File {get;set;}=null!;
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=null!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=null!;
+    [Parameter] public string? Token {get;set;}
+    private List<ReviewSignal>? rows;
+    protected override void OnInitialized()=>Inspect();
+    private void Inspect()
+    {
+        rows=null;
+        try
+        {
+            var view=new StaffReviewWorkflow(Store,Accounts).Load(Actor,Token);
+            if(!view.OwnsHold || view.Hold?.ApplicantId!=File.Id || view.Hold.Revision!=File.Revision)return;
+            var saved=view.Saved;
+            var file=saved.Workspace.Find(File.Id)!;
+            rows=ReviewSignals.Inspect(file,Store.Documents(saved.Version,file.Id),saved.Workspace.ReviewHistory(file.Id));
+        }
+        catch(Exception e) when(e is InvalidOperationException or UnauthorizedAccessException or System.Data.Common.DbException){rows=null;}
+    }
+}
