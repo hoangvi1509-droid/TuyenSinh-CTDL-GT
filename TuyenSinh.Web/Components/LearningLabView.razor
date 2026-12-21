@@ -63,12 +63,12 @@
                         </div>
                     }
                     else if (frame.Tree is null) { <div class="lab-empty">Cấu trúc rỗng</div> }
-                    <div class="lab-controls actions"><button class="secondary" disabled="@(step == 0)" @onclick="First">Đầu</button><button class="secondary" disabled="@(step == 0)" @onclick="Previous">← Lùi</button><button disabled="@(step >= run.Frames.Length - 1)" @onclick="Next">Tiếp →</button><button class="secondary" disabled="@(step >= run.Frames.Length - 1)" @onclick="Last">Cuối</button></div>
+                    <div class="lab-controls actions"><button class="secondary" disabled="@(step == 0)" @onclick="First">Đầu</button><button class="secondary" disabled="@(step == 0)" @onclick="Previous"><span aria-hidden="true">←</span> Lùi</button><button disabled="@(step >= run.Frames.Length - 1)" @onclick="Next">Tiếp <span aria-hidden="true">→</span></button><button class="secondary" disabled="@(step >= run.Frames.Length - 1)" @onclick="Last">Cuối</button></div>
                     @if (step == run.Frames.Length - 1) { <div class="lab-summary" role="status"><strong>Kết quả đầu ra</strong><p>@run.Result</p></div> }
                     <details class="lab-quiz lab-history"><summary>Xem danh sách các bước (@run.Frames.Length)</summary><ol>@for(int i=0;i<run.Frames.Length;i++){int position=i;<li><button class="secondary @(step==position?"selected":"")" aria-current="@(step==position?"step":"false")" @onclick="@(() => Jump(position))">@run.Frames[position].Title</button></li>}</ol></details>
                 </div>
             }
-            else { <div class="lab-empty">Nhập dữ liệu rồi chọn Chạy mô phỏng để quan sát thuật toán.</div> }
+            else { <div class="lab-empty">Nhập dữ liệu rồi bấm Chạy từng bước để quan sát thuật toán.</div> }
         </div>
     </div>
     <p class="lab-footnote">Các bước được ghi khi chạy các cấu trúc và hàm Core trên dữ liệu giả lập; riêng Top K dừng sau K lần Pop để học, còn Rank nghiệp vụ xếp đủ mọi hạng. AVL hiển thị cây sau mỗi lần chèn, kèm tên phép xoay. Không dùng thời gian chạy mô phỏng làm số liệu hiệu năng.</p>

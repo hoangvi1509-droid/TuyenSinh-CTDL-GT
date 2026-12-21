@@ -30,7 +30,7 @@
         <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Giấy tờ</th><th>Lần nộp</th><th>Dung lượng</th><th>Thao tác</th></tr></thead><tbody>
         @foreach(var doc in rows)
         {
-            <tr @key="doc.Id"><td>@doc.Kind<br/><small>@doc.Name</small></td><td>@(doc.Revision) @(doc.Revision==Applicant.Revision?"(hiện tại)":"(cũ)")</td><td>@Math.Ceiling(doc.Bytes/1024.0) KB</td><td><div class="actions"><button class="small secondary" @onclick="@(() => Download(doc))" disabled="@busy">Tải về</button>@if(!CandidateMode){<button class="small secondary" @onclick="@(() => Select(doc))" disabled="@busy">Đọc chữ</button>}</div></td></tr>
+            <tr @key="doc.Id"><td>@doc.Kind<br/><small>@doc.Name</small></td><td>@(doc.Revision) @(doc.Revision==Applicant.Revision?"(hiện tại)":"(cũ)")</td><td>@Math.Ceiling(doc.Bytes/1024.0).ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))&nbsp;KB</td><td><div class="actions"><button class="small secondary" @onclick="@(() => Download(doc))" disabled="@busy">Tải về</button>@if(!CandidateMode){<button class="small secondary" @onclick="@(() => Select(doc))" disabled="@busy">Đọc chữ</button>}</div></td></tr>
         }
         </tbody></table></div>
     }
@@ -39,7 +39,7 @@
         <h3>Đọc chữ từ ảnh · @active.Name</h3>
         @if(active.Mime=="application/pdf"){<label>Trang số (1–30)<input type="number" min="1" max="30" @bind="page" @bind:after="LoadOcr" disabled="@busy" /></label>}
         <button @onclick="ReadOcr" disabled="@busy">@(busy?"Đang xử lý…":"Đọc chữ và lưu kết quả")</button>
-        @if(saved is StoredOcr result){<p>Thời điểm đọc (giờ UTC): @result.ReadUtc</p><p>Chữ đọc được</p><pre class="stored-ocr">@result.Text</pre><p class="muted">Kết quả đọc tự động có thể sai và chưa được kiểm tra. Bạn có thể sao chép chữ sang phần so sánh. Đọc lại cùng trang sẽ thay kết quả cũ.</p>}
+        @if(saved is StoredOcr result){<p>Thời điểm đọc: @ReadTime(result.ReadUtc)</p><p>Chữ đọc được</p><pre class="stored-ocr">@result.Text</pre><p class="muted">Kết quả đọc tự động có thể sai và chưa được kiểm tra. Bạn có thể sao chép chữ sang phần so sánh. Đọc lại cùng trang sẽ thay kết quả cũ.</p>}
         else{<p class="muted">Trang này chưa được đọc.</p>}
     }
 </section>
@@ -90,5 +90,6 @@
         catch(Exception e){status=e is OperationCanceledException?"Đã dừng đọc chữ.":e.Message;}
         finally{busy=false;}
     }
+    private static string ReadTime(string utc)=>DateTimeOffset.TryParse(utc,System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.AssumeUniversal,out var t)?t.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss"):utc+" (UTC)";
     public void Dispose(){lifetime.Cancel();lifetime.Dispose();}
 }

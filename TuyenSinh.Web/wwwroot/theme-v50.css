@@ -197,7 +197,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,.
   transition:border-color .16s ease,box-shadow .16s ease;
 }
 input:not([type=checkbox]):hover:not(:disabled):not([readonly]),select:hover:not(:disabled),textarea:hover:not(:disabled) { border-color:var(--seal); }
-input:focus,select:focus,textarea:focus { border-color:var(--seal); box-shadow:0 0 0 4px rgb(27 79 160 / .16); outline:none; }
+/* Inputs always match :focus-visible, so the 3px ring below is their focus indicator; do not remove the outline here. */
+input:focus,select:focus,textarea:focus { border-color:var(--seal); }
 input[readonly],input:disabled,select:disabled,textarea:disabled { background:var(--subtle); color:var(--muted); }
 input::placeholder,textarea::placeholder { color:#7d8ba1; }
 input[type=file] { padding:8px; }
@@ -419,3 +420,7 @@ footer { max-width:var(--page); margin:0 auto; padding:24px var(--gutter) 40px; 
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition:none!important; animation:none!important; }
 }
+
+/* Touch and typography polish */
+button,a,summary,label,select,input[type=checkbox],input[type=file] { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+h1,h2,h3 { text-wrap:balance; }

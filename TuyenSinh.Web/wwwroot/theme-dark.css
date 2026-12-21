@@ -388,7 +388,7 @@ html[data-theme="dark"] .danger:hover:not(:disabled),html[data-theme="dark"] .se
 html[data-theme="dark"] label{color:var(--ink)}
 html[data-theme="dark"] input:not([type=checkbox]):not([type=radio]):not([type=range]),html[data-theme="dark"] select,html[data-theme="dark"] textarea,html[data-theme="dark"] .review-note{border:1px solid var(--line-strong);background:var(--paper);color:var(--ink)}
 html[data-theme="dark"] input:not([type=checkbox]):hover:not(:disabled):not([readonly]),html[data-theme="dark"] select:hover:not(:disabled),html[data-theme="dark"] textarea:hover:not(:disabled){border-color:var(--seal)}
-html[data-theme="dark"] input:focus,html[data-theme="dark"] select:focus,html[data-theme="dark"] textarea:focus{border-color:var(--seal);outline:none}
+html[data-theme="dark"] input:focus,html[data-theme="dark"] select:focus,html[data-theme="dark"] textarea:focus{border-color:var(--seal)}
 html[data-theme="dark"] input[readonly],html[data-theme="dark"] input:disabled,html[data-theme="dark"] select:disabled,html[data-theme="dark"] textarea:disabled{background:var(--subtle);color:var(--muted)}
 html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#8e9aae}
 html[data-theme="dark"] input[type=file]::file-selector-button{background:var(--seal-soft);color:var(--seal);border:0}

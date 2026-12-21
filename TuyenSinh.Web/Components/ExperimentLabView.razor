@@ -9,7 +9,7 @@
         <label>Mã sinh dữ liệu (seed)<input type="number" @bind="seed" disabled="@busy" /></label>
     </div>
     <div class="actions"><button @onclick="Run" disabled="@busy">@(busy?"Đang đo…":"Bắt đầu đo")</button><button class="secondary" @onclick="Export" disabled="@(busy || report is null)">Tải kết quả từng lượt (CSV)</button></div>
-    <p role="status" aria-live="polite">@status</p>
+    <p role="status">@status</p>
     @if(report is not null)
     {
         <div class="experiment-meta"><strong>@report.Options.Size hồ sơ · @report.Options.Queries truy vấn · @report.Options.Repeats lượt · seed @report.Options.Seed</strong><p>@ScenarioName(report.Options.Scenario) · @report.Runtime · @report.MeasuredAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</p></div>
