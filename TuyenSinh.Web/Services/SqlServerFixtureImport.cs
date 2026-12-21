@@ -104,6 +104,7 @@ public sealed partial class SqliteWorkspaceStore
         Execute(target,tx,SqlServerSchema);
         EnsureDirectory(target,tx,true);
         EnsureAssignments(target,tx);
+        EnsureWaiters(target,tx);
         EnsureAppeals(target,tx);
         EnsureRecovery(target,tx);
         EnsureDuplicateChecks(target,tx);

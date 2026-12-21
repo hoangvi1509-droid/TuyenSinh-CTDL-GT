@@ -164,11 +164,18 @@ public sealed partial class SqliteWorkspaceStore
         var current=ws.Find(id)!;
         if(version.HasValue && (version.Value!=saved.Version || requested!=id || current.Revision!=revision))
             throw new InvalidOperationException("Hồ sơ trống đầu tiên đã thay đổi. Hãy cập nhật phân công.");
+        var ticket=Assign(c,t,saved,officer,session,current,now);
+        t.Commit();return ticket;
+    }
+    private ReviewTicket Assign(DbConnection c,DbTransaction t,StoredWorkspace saved,string officer,string session,Applicant current,DateTimeOffset now)
+    {
+        var id=current.Id;
+        Execute(c,t,"DELETE FROM review_waiters WHERE officer=$o",("$o",officer));
         string token=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var hold=new ReviewHold(id,current.Revision,officer,DateTimeOffset.FromUnixTimeSeconds(now.Add(ReviewHoldDuration).ToUnixTimeSeconds()));
         Execute(c,t,"INSERT INTO review_assignments(applicant_id,revision,officer,session_id,token,until_utc,min_version) VALUES($i,$r,$o,$s,$t,$u,$v)",
             ("$i",id),("$r",current.Revision),("$o",officer),("$s",LeaseValue(session)),("$t",LeaseValue(token)),("$u",hold.Until.ToUnixTimeSeconds()),("$v",saved.Version));
-        Activity(c,t,hold,"Nhận xử lý",now);t.Commit();return new(hold,token);
+        Activity(c,t,hold,"Nhận xử lý",now);return new(hold,token);
     }
     internal ReviewTicket RenewReview(string officer,string session,string token)
     {

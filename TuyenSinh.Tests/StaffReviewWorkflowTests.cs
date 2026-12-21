@@ -67,6 +67,58 @@ public class StaffReviewWorkflowTests
         accounts.Revoke(first);
         Assert.ThrowsException<UnauthorizedAccessException>(()=>store.ReadPulse(first,accounts));
     }
+    [TestMethod] public void FewerCompletionsWinsEvenAfterJoiningLater()
+    {
+        var v=workflow.Load(first).Saved.Version;var ticket=Claim(first);
+        workflow.Complete(first,v,ticket.Token,"A",1,null,"Xong");
+        var x=Guid.NewGuid();var y=Guid.NewGuid();
+        Assert.IsNull(store.Route(first,accounts,x).Ticket);
+        clock.Now=clock.Now.AddSeconds(1);
+        Assert.IsNull(store.Route(second,accounts,y).Ticket);
+        clock.Now=clock.Now.AddSeconds(3);
+        Assert.IsNull(store.Route(first,accounts,x).Ticket);
+        var winner=store.Route(second,accounts,y).Ticket!;
+        Assert.AreEqual("B",winner.Hold.ApplicantId);
+        Assert.IsTrue(workflow.Load(second,winner.Token).OwnsHold);
+        Assert.IsFalse(workflow.Load(first,winner.Token).OwnsHold);
+    }
+    [TestMethod] public void TiedWorkUsesWaitingTimeThenOrdinalName()
+    {
+        Assert.IsNull(BalancedRouting.Choose([]));
+        Assert.AreEqual("z",BalancedRouting.Choose([new("z",1,1),new("a",2,1)])!.Code);
+        Assert.AreEqual("a",BalancedRouting.Choose([new("z",2,1),new("a",2,1)])!.Code);
+    }
+    [TestMethod] public void FreshTabCannotTakeOverUntilOldWaitExpires()
+    {
+        var x=Guid.NewGuid();var y=Guid.NewGuid();
+        store.Route(first,accounts,x);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.Route(first,accounts,y));
+        clock.Now=clock.Now.AddSeconds(12);
+        Assert.IsNull(store.Route(first,accounts,y).Ticket);
+        clock.Now=clock.Now.AddSeconds(3);
+        Assert.AreEqual("A",store.Route(first,accounts,y).Ticket!.Hold.ApplicantId);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.Route(first,accounts,x));
+    }
+    [TestMethod] public void CancelAndRevokeCannotClaim()
+    {
+        var x=Guid.NewGuid();
+        store.Route(first,accounts,x);store.Route(first,accounts,x,true);
+        clock.Now=clock.Now.AddSeconds(3);
+        Assert.IsNull(store.Route(first,accounts,x).Ticket);
+        accounts.Revoke(first);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.Route(first,accounts,x));
+        Assert.AreEqual("A",workflow.ClaimNext(second).Hold.ApplicantId);
+    }
+    [TestMethod] public void TwoReadyOfficersClaimInFifoOrder()
+    {
+        var x=Guid.NewGuid();var y=Guid.NewGuid();
+        store.Route(first,accounts,x);store.Route(second,accounts,y);
+        clock.Now=clock.Now.AddSeconds(3);
+        Assert.IsNull(store.Route(second,accounts,y).Ticket);
+        Assert.AreEqual("A",store.Route(first,accounts,x).Ticket!.Hold.ApplicantId);
+        Assert.AreEqual("B",store.Route(second,accounts,y).Ticket!.Hold.ApplicantId);
+        Assert.AreEqual(2,workflow.Load(first).Active.Length);
+    }
     [TestCleanup] public void Cleanup(){SqliteConnection.ClearAllPools();if(Directory.Exists(dir))Directory.Delete(dir,true);}
     private ReviewTicket Claim(ClaimsPrincipal user)
     {
