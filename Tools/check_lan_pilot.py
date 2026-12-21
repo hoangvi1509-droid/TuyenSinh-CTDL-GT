@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlparse
 from urllib.request import build_opener, Request, HTTPCookieProcessor, HTTPSHandler, HTTPRedirectHandler, ProxyHandler
-import base64, hashlib, hmac, os, re, secrets, ssl, subprocess, tempfile, time
+import base64, hmac, os, re, secrets, shutil, ssl, subprocess, tempfile, time
 from playwright.sync_api import sync_playwright, expect
 
 if os.environ.get("GITHUB_ACTIONS")!="true" or not re.search(
@@ -81,7 +81,7 @@ with tempfile.TemporaryDirectory() as folder:
     invite=secrets.token_hex(28);password=secrets.token_urlsafe(24)
     with run({**base_env,"TUYENSINH_ADMIN_ACTIVATION":invite},boot,build_opener(ProxyHandler({}))):
         with sync_playwright() as p:
-            browser=p.chromium.launch()
+            browser=p.chromium.launch(channel="chrome" if shutil.which("google-chrome") else None)
             page=browser.new_page()
             page.goto(boot+"/activate")
             page.locator("[name=username]").fill("admin")
@@ -95,6 +95,7 @@ with tempfile.TemporaryDirectory() as folder:
             page.get_by_role("button",name="Kích hoạt tài khoản",exact=True).click()
             expect(page.locator("[role=status]")).to_contain_text("Đã kích hoạt")
             browser.close()
+    print("V8.0: personal admin enrolled on temporary loopback SQL store: PASS")
     context=ssl.create_default_context(cafile=str(root/"local.pem"))
     jar=CookieJar()
     client=build_opener(ProxyHandler({}),HTTPSHandler(context=context),HTTPCookieProcessor(jar),StopRedirect())
@@ -111,6 +112,7 @@ with tempfile.TemporaryDirectory() as folder:
         assert status in (302,303)
         return urlparse(h.get("Location","")).path
     with run(env,origin,client):
+        print("V8.0: certificate-verified HTTPS login page reachable: PASS")
         assert request("/login",extra={"Origin":"https://example.invalid"})[0]==403
         assert request("/login",extra={"Host":"example.invalid"})[0]==403
         assert request("/login",{},{} )[0]==403
