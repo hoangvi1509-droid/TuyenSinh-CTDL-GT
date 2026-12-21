@@ -3,7 +3,7 @@
 (() => {
   const KEY = 'ts-theme';
   const root = document.documentElement;
-  const COLORS = { light: '#0b2350', dark: '#08162f' };
+  const COLORS = { light: '#0b1f3a', dark: '#070c16' };
 
   const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
   const current = () => root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
