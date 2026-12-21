@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V7.9 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V8.0 (mô phỏng)
+
+[Chạy thử HTTPS trong mạng nội bộ](Docs/V8_0.md)
 
 [Thử tải 10.000 đến 100.000 hồ sơ](Docs/V7_9.md)
 
@@ -8,7 +10,7 @@
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
 
-## Chạy thử nhanh V7.5
+## Chạy thử nhanh V8.0
 
 Mở `TuyenSinh.sln` bằng Visual Studio, chọn `TuyenSinh.Web` làm dự án khởi động và nhấn Ctrl+F5. Truy cập [hướng dẫn theo vai trò](http://localhost:5217/huong-dan.html) trên máy chạy ứng dụng. Để thử đồng thời hai vai trò, dùng cửa sổ thường cho thí sinh và cửa sổ riêng tư cho cán bộ. Dùng hai phiên khác nhau để tránh thay đổi tài khoản của tab đang thao tác.
 
@@ -75,7 +77,7 @@ Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT,
 [Hướng dẫn nghiệm thu và bàn giao Final](Docs/V5_1_FINAL_HANDOVER.md) · [Kết quả RC7](Docs/V5_1_RC7_ACCEPTANCE.md) · [Chạy Web SQL Server](Docs/V5_1_RC5_WEB_SQL_SERVER.md). Hai provider SQLite / SQL Server, mặc định SQLite; kiểm thử cả hai trên CI. Không tự chuyển kho thật. Các mục phiên bản bên dưới là lịch sử phát triển.
 
 ## Chạy
-Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (tối thiểu 274 phép kiểm thử, xem kết quả CI của PR hiện hành).
+Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (tối thiểu 280 phép kiểm thử, xem kết quả CI của PR hiện hành).
 
 ## V5.1 RC2 — SQLite fixture import và repository đọc
 Đọc SQLite fixture riêng qua Mode=ReadOnly, nhập quan hệ và staging archive, đối chiếu BLOB SHA-256, OCR, nháp, lịch sử, test rollback nguyên tử và repository theo scope. Web vẫn SQLite. [Hướng dẫn RC2](Docs/V5_1_RC2_SQLITE_IMPORT.md).

@@ -8,6 +8,7 @@ using TuyenSinh.Web.Components;
 using TuyenSinh.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+var pilot=PilotNetwork.Configure(builder);
 // Allow brief pauses in a local browser/Visual Studio without changing session lifetime.
 builder.Services.AddRazorComponents().AddInteractiveServerComponents(options =>
 {
@@ -29,7 +30,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     options.Cookie.Name="TuyenSinhBTL.V22.Session";
     options.Cookie.HttpOnly=true;
     options.Cookie.SameSite=SameSiteMode.Strict;
-    options.Cookie.SecurePolicy=CookieSecurePolicy.SameAsRequest; // HTTP loopback demo only
+    options.Cookie.SecurePolicy=pilot is null?CookieSecurePolicy.SameAsRequest:CookieSecurePolicy.Always;
     options.LoginPath="/login";options.AccessDeniedPath="/denied";
     options.Events.OnRedirectToLogin=context=> { context.Response.Redirect(context.Request.Path.StartsWithSegments("/candidate/ho-so")?"/":context.RedirectUri);return Task.CompletedTask; };
     options.ExpireTimeSpan=DemoAccounts.SessionDuration;options.SlidingExpiration=false;
@@ -75,13 +76,26 @@ builder.Services.AddSingleton<IntakeDirectory>();
 builder.Services.AddSingleton<CandidateWorkspace>();
 builder.Services.AddSingleton<StaffReviewWorkflow>();
 var app = builder.Build();
-_=app.Services.GetRequiredService<DemoAccounts>();
+var accounts=app.Services.GetRequiredService<DemoAccounts>();
+if(pilot is not null)
+{
+    accounts.CheckPilotAdministrator();
+    Console.WriteLine("V8.0 · Thử nội bộ HTTPS · Chỉ dùng hồ sơ mô phỏng.");
+}
 app.Use(async (context,next) => {
-    var ip=context.Connection.RemoteIpAddress;
-    if(ip is null || !System.Net.IPAddress.IsLoopback(ip.IsIPv4MappedToIPv6?ip.MapToIPv4():ip)) { context.Response.StatusCode=403; return; }
-    // Reject unexpected Host to reduce DNS rebinding exposure of the local demo.
-    string host=context.Request.Host.Host;
-    if(host is not ("localhost" or "127.0.0.1" or "[::1]" or "::1")) {context.Response.StatusCode=403;return;}
+    if(pilot is not null)
+    {
+        if(!pilot.Accept(context)){context.Response.StatusCode=403;return;}
+        context.Response.Headers["X-Frame-Options"]="DENY";
+        context.Response.Headers["Content-Security-Policy"]="frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+    }
+    else
+    {
+        var ip=context.Connection.RemoteIpAddress;
+        if(ip is null || !System.Net.IPAddress.IsLoopback(ip.IsIPv4MappedToIPv6?ip.MapToIPv4():ip)){context.Response.StatusCode=403;return;}
+        string host=context.Request.Host.Host;
+        if(host is not ("localhost" or "127.0.0.1" or "[::1]" or "::1")){context.Response.StatusCode=403;return;}
+    }
     context.Response.Headers["X-Content-Type-Options"]="nosniff";
     context.Response.Headers["Referrer-Policy"]="no-referrer";
     if(!context.Request.Path.StartsWithSegments("/_framework"))context.Response.Headers["Cache-Control"]="no-store";

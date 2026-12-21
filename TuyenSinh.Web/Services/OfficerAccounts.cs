@@ -38,6 +38,14 @@ public sealed partial class DemoAccounts
         PersonalOnly=store.HasPersonalAdmin();
     }
 
+    internal void CheckPilotAdministrator()
+    {
+        if(!PersonalOnly || permissions?.PersonalLoginFor("admin") is not { } row || seedProtector is null)
+            throw new InvalidOperationException("Kích hoạt quản trị cá nhân và xác thực điện thoại trên máy chủ trước khi bật thử nội bộ.");
+        try{_ = seedProtector.CreateProtector("admin").Unprotect(row.ProtectedKey);}
+        catch(CryptographicException){throw new InvalidOperationException("Không đọc được khóa quản trị. Kiểm tra lại tài khoản chạy dịch vụ và kho khóa.");}
+    }
+
     public string InviteOfficer(ClaimsPrincipal actor,string raw,int intake)
     {
         RequireAdmin(actor);

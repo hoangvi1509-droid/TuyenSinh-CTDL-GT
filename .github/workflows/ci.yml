@@ -42,6 +42,17 @@ jobs:
         run: |
           node --check TuyenSinh.Web/wwwroot/reconnect-v451.js
           node --check TuyenSinh.Web/wwwroot/checklist-v47.js
+          node --check TuyenSinh.Web/wwwroot/appeal.js
+          node --check TuyenSinh.Web/wwwroot/routing.js
+          node --check TuyenSinh.Web/wwwroot/region.js
+          python -m py_compile Tools/check_lan_pilot.py
+      - name: Check PowerShell pilot launcher syntax
+        shell: pwsh
+        run: |
+          $parseErrors = $null
+          $tokens = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "Tools/Start-Pilot.ps1").ProviderPath, [ref]$tokens, [ref]$parseErrors)
+          if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
       - name: Run acceptance gate
         env:
           TUYENSINH_BROWSER_RECONNECT: '1'
@@ -115,6 +126,10 @@ jobs:
           grep -F 'Storage provider: SqlServer' Results/sql-sandbox/web.log
           python3 Tools/check_http_v22.py http://127.0.0.1:5217 | tee Results/sql-sandbox/http.log
           python -u Tools/check_reconnect_browser.py http://127.0.0.1:5217 'SQL Server' 2>&1 | tee Results/sql-sandbox/browser.log
+          kill "$webpid"
+          wait "$webpid" || true
+          webpid=""
+          python -u Tools/check_lan_pilot.py 2>&1 | tee Results/sql-sandbox/https-pilot.log
       - name: Preserve SQL sandbox evidence
         if: always()
         uses: actions/upload-artifact@v4
