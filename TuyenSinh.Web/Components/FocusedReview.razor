@@ -1,0 +1,162 @@
+@inject DemoAccounts Accounts
+@inject IJSRuntime JS
+@inject LocalOcrService Ocr
+@implements IDisposable
+<button class="secondary open-focus" @onclick="()=>Open(null)">Thẩm định tập trung</button>
+<dialog class="focus-desk" aria-labelledby="focus-title" @ref="dialog" @onkeydown="HandleEscape">
+    @if(opened)
+    {
+        <header>
+            <h2 id="focus-title">Đối chiếu · @Applicant.Name · v@(Applicant.Revision)</h2>
+            <button class="secondary small" @onclick="Close">Đóng bàn đối chiếu</button>
+        </header>
+        <div class="focus-columns">
+            <div class="focus-source">
+                <label>Chứng từ gốc
+                    <select @bind="selected" @bind:after="SwitchFile" disabled="@loading">
+                        @foreach(var d in files){<option value="@d.Id">@d.Kind · @d.Name</option>}
+                    </select>
+                </label>
+                <div class="actions">
+                    <button class="small secondary" disabled="@(loading || page<=1)" @onclick="()=>Move(-1)">Trang trước</button>
+                    <span>Trang @(page) / @pages</span>
+                    <button class="small secondary" disabled="@(loading || page>=pages)" @onclick="()=>Move(1)">Trang sau</button>
+                    <button class="small secondary" @onclick="()=>zoom=zoom==100?180:100">@(zoom==100?"Phóng to":"Vừa khung")</button>
+                </div>
+                <div class="focus-scroll"><canvas @ref="image" style="@($"width:{zoom}%")" hidden="@(!ready)" aria-label="Bản gốc đang đối chiếu"></canvas></div>
+            </div>
+            <div class="focus-form">
+                <h3>@(Current?.Kind??"Chưa có tệp")</h3>
+                <p class="focus-message" aria-live="polite">@message</p>
+                @if(target is not null && ready)
+                {
+                    <p class="focus-suggestion">OCR đề xuất <strong>@target.Value</strong>. Kiểm tra khung trên ảnh trước khi áp dụng.</p>
+                }
+                @foreach(var field in fields)
+                {
+                    <div class="focus-entry" data-key="@field.Key" @key="(selected,field.Key)">
+                        <div><strong>@field.Label</strong><small>Phiếu · @field.Declared</small></div>
+                        <div>
+                            <input aria-label="@("Đọc từ giấy · "+field.Label)" @bind="field.Value" @bind:event="oninput" maxlength="180" disabled="@(loading || !ready)" placeholder="Nhập từ ảnh" />
+                            @if(target?.Key==field.Key && ready)
+                            {
+                                <button class="small secondary" @onclick="()=>field.Value=target!.Value">Dùng gợi ý OCR</button>
+                            }
+                        </div>
+                    </div>
+                }
+                @if(fields.Count==0 && Current is not null)
+                {
+                    <p>Đối chiếu quan hệ thân nhân hoặc giấy tờ khác tại biểu mẫu chi tiết phía dưới. Không tự xác nhận quan hệ.</p>
+                }
+                <p class="muted">Chỉ lưu các ô đã nhập khi bấm nút dưới. Đóng hoặc đổi tệp sẽ bỏ phần chưa lưu. Xác nhận đủ giấy tờ và ghi kết quả ở màn hình thẩm định.</p>
+                <button class="focus-save" disabled="@(!ready || loading || fields.Count==0)" @onclick="Apply">Đưa vào nháp thẩm định</button>
+            </div>
+        </div>
+    }
+</dialog>
+@code{
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=default!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=default!;
+    [Parameter,EditorRequired] public Applicant Applicant {get;set;}=default!;
+    [Parameter,EditorRequired] public ExtendedEvidence Evidence {get;set;}=default!;
+    [Parameter] public string Token {get;set;}="";
+    [Parameter] public long Version {get;set;}
+    [Parameter] public EventCallback OnApplied {get;set;}
+    private readonly CancellationTokenSource lifetime=new();
+    private ElementReference dialog,image;
+    private List<StoredDocument> files=[];
+    private List<DeskField> fields=[];
+    private long selected;
+    private int page,pages,zoom=100,epoch;
+    private bool opened,ready,loading,render;
+    private string message="";
+    private DetectedField? target;
+    private StoredDocument? Current=>files.Find(x=>x.Id==selected);
+    private void Guard()
+    {
+        var view=new StaffReviewWorkflow(Store,Accounts).Load(Actor,Token);
+        if(!view.OwnsHold || view.Hold?.ApplicantId!=Applicant.Id || view.Hold.Revision!=Applicant.Revision)
+            throw new UnauthorizedAccessException();
+    }
+    public void Open(DetectedField? hint)
+    {
+        files.Clear();fields.Clear();ready=false;opened=render=true;
+        try
+        {
+            Guard();
+            files=Store.Documents(Version,Applicant.Id).Where(f=>f.Revision==Applicant.Revision)
+                .OrderBy(f=>Array.IndexOf(SqliteWorkspaceStore.Kinds,f.Kind)).ThenByDescending(f=>f.Id).ToList();
+            selected=hint?.File??files.FirstOrDefault()?.Id??0;
+            page=hint?.Page??1;pages=1;target=hint;zoom=100;
+            if(Current is { } doc)fields=DeskField.For(Applicant,Evidence,doc.Kind);
+            message=Current is null?"Chưa có chứng từ thuộc phiên bản này.":"Đang mở ảnh…";
+        }
+        catch(Exception){message="Hồ sơ đã thay đổi hoặc hết quyền giữ.";}
+        StateHasChanged();
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if(!render)return;
+        render=false;
+        await JS.InvokeVoidAsync("reviewFilesDialog",dialog,true);
+        if(Current is not null)await Draw(true);
+    }
+    private async Task SwitchFile()
+    {
+        page=1;target=null;zoom=100;fields=DeskField.For(Applicant,Evidence,Current!.Kind);
+        await Draw(true);
+    }
+    private async Task Move(int delta)
+    {
+        if(loading || page+delta<1 || page+delta>pages)return;
+        page+=delta;target=null;await Draw(false);
+    }
+    private async Task Draw(bool count)
+    {
+        int ticket=++epoch;
+        loading=true;ready=false;message="Đang mở ảnh…";StateHasChanged();
+        try
+        {
+            Guard();
+            var file=Store.GetDocument(Version,Applicant.Id,selected);
+            if(file.Info.Revision!=Applicant.Revision)throw new UnauthorizedAccessException();
+            if(count)
+            {
+                int? total;
+                try{total=await Ocr.StoredPageCount(file,lifetime.Token);}
+                catch(InvalidOperationException){total=null;}
+                if(ticket!=epoch)return;
+                pages=Math.Min(30,total??page);
+            }
+            var bytes=await Ocr.PageImage(file,page,lifetime.Token);
+            if(ticket!=epoch)return;
+            Guard();
+            using var stream=new DotNetStreamReference(new MemoryStream(bytes,false));
+            int result=await JS.InvokeAsync<int>("tsShowRegion",image,stream,target?.Box);
+            if(ticket!=epoch)return;
+            ready=result>0;
+            message=ready?"Cột Phiếu là dữ liệu đã nộp. Nhập số liệu đọc được vào ô bên cạnh.":"Không đọc được ảnh.";
+        }
+        catch(Exception){if(ticket==epoch)message="Không mở được tệp. Kiểm tra lượt giữ hoặc công cụ đọc PDF.";}
+        finally{if(ticket==epoch){loading=false;StateHasChanged();}}
+    }
+    private async Task Apply()
+    {
+        if(!ready || loading || Current is null)return;
+        try
+        {
+            Guard();
+            var changed=DeskField.Commit(Applicant,Evidence,Current.Kind,fields);
+            if(changed>0)await OnApplied.InvokeAsync();
+            fields=DeskField.For(Applicant,Evidence,Current.Kind);
+            message=$"Đã đưa {changed} ô vào nháp thẩm định. Chưa ghi kết quả.";
+        }
+        catch(ArgumentException e){message=e.Message;}
+        catch(Exception){message="Dữ liệu đã thay đổi hoặc hết quyền giữ. Mở lại bàn đối chiếu.";}
+    }
+    private void HandleEscape(KeyboardEventArgs e){if(e.Key=="Escape")Closed();}
+    private async Task Close(){await JS.InvokeVoidAsync("reviewFilesDialog",dialog,false);Closed();}
+    private void Closed(){epoch++;opened=render=ready=loading=false;target=null;fields.Clear();}
+    public void Dispose(){epoch++;lifetime.Cancel();lifetime.Dispose();}
+}

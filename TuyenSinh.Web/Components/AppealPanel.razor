@@ -1,0 +1,111 @@
+@inject DemoAccounts Accounts
+
+<section class="panel appeal-panel" id="appeal-panel">
+    <div class="report-heading">
+        <h2>Đề nghị xem lại kết quả · @File.Name</h2>
+        <button type="button" class="secondary" @onclick="Reload">Tải lại phản hồi</button>
+    </div>
+    @if(!string.IsNullOrEmpty(message)){<p role="status">@message</p>}
+    @if(history is { } saved)
+    {
+        @if(Candidate && File.Status is (FileStatus.NeedsCorrection or FileStatus.Verified) &&
+           Last is { } last && last.Revision==File.Revision && !saved.Cases.Any(x=>x.Round==last.Sequence))
+        {
+            <details class="appeal-open">
+                <summary>Gửi đề nghị cho lần thẩm định #@last.Sequence</summary>
+                <p>Nếu bạn cho rằng cán bộ đã đọc nhầm giấy tờ, hãy ghi rõ tên chứng từ, trang và mục cần xem lại. Nếu bạn khai sai, hãy chỉnh phiếu theo hướng dẫn bổ sung.</p>
+                <label>Nội dung đề nghị
+                    <textarea class="review-note" rows="3" maxlength="500" @bind="reason" @bind:event="oninput" placeholder="Ví dụ, xin xem lại điểm Toán lớp 12 trên trang 1 của học bạ."></textarea>
+                </label>
+                <p class="muted">10–500 ký tự. Chỉ gửi một lần cho mỗi kết quả. Không nhập mã bí mật hoặc OTP.</p>
+                <button class="send-appeal" disabled="@(reason.Trim().Length<10)" @onclick="()=>Send(last.Sequence)">Gửi đề nghị xem lại</button>
+            </details>
+        }
+        @foreach(var row in saved.Cases)
+        {
+            <article class="appeal-case" @key="row.Round">
+                <h3>@row.Caption · Phiếu v@(row.Revision) · Lần #@row.Round</h3>
+                <p><strong>@Time(row.Opened)</strong> · @row.Reason</p>
+                @if(row.Taken>0){<p>Đã tiếp nhận lúc @Time(row.Taken) @row.Officer</p>}
+                @if(row.Decided>0){<p><strong>Phản hồi · @Time(row.Decided)</strong> · @row.Response</p>}
+                @if(row.Step==AppealStep.Requeued){<p>Đã đưa vào cuối hàng chờ. Xem tiến độ để theo dõi lần kiểm tra mới.</p>}
+                @if(row.Step==AppealStep.Reviewed){<p>Đã phúc tra lúc @Time(row.Finished). Xem lần #@row.FinalRound trong lịch sử thẩm định.</p>}
+                @if(row.Step==AppealStep.Superseded){<p>Đã dừng lúc @Time(row.Finished) do phiếu hoặc trạng thái đã thay đổi.</p>}
+                @if(!Candidate)
+                {
+                    @if(row.Step==AppealStep.Open)
+                    {
+                        <button class="take-appeal" @onclick="()=>Decide(row,AppealAction.Take)">Tiếp nhận yêu cầu</button>
+                    }
+                    else if(row.Step==AppealStep.Assigned && row.Officer==Actor.FindFirst(ClaimTypes.NameIdentifier)?.Value)
+                    {
+                        <p>Đối chiếu tệp gốc và lần thẩm định tương ứng bên dưới. Phản hồi sẽ được hiển thị cho thí sinh.</p>
+                        <label>Căn cứ và phản hồi (10–500 ký tự)
+                            <textarea class="review-note" rows="3" maxlength="500" @bind="answer" @bind:event="oninput"></textarea>
+                        </label>
+                        <div class="actions">
+                            <button class="secondary confirm-appeal" disabled="@(answer.Trim().Length<10)" @onclick="()=>Decide(row,AppealAction.Confirm)">Trả lời và giữ kết quả</button>
+                            <button class="requeue-appeal" disabled="@(answer.Trim().Length<10)" @onclick="()=>Decide(row,AppealAction.Recheck)">Chuyển phúc tra cuối hàng chờ</button>
+                        </div>
+                    }
+                    else if(row.Step==AppealStep.Assigned && Accounts.IsAdmin(Actor))
+                    {
+                        <button class="secondary" @onclick="()=>Decide(row,AppealAction.Take)">Nhận xử lý thay @row.Officer</button>
+                    }
+                }
+            </article>
+        }
+        @if(saved.Cases.Length==0){<p class="muted">Chưa có đề nghị xem lại.</p>}
+        <details class="field-history">
+            <summary>Lịch sử sửa phiếu · @saved.Edits.Length lần có bản ghi</summary>
+            @if(saved.Edits.Length==0){<p>Chưa có bản ghi chi tiết. Các lần điều chỉnh trước V7.5 có thể chỉ có trong nhật ký.</p>}
+            @foreach(var edit in saved.Edits)
+            {
+                <h3>v@(edit.Revision-1) → v@(edit.Revision) · @edit.Source · @edit.Time.ToOffset(Intake.Vietnam).ToString("dd/MM/yyyy HH:mm")</h3>
+                @if(edit.Items.Length==0){<p>Nộp lại, các ô khai báo giữ nguyên.</p>}
+                else
+                {
+                    <div class="tablewrap"><table><thead><tr><th>Mục</th><th>Trước khi sửa</th><th>Sau khi sửa</th></tr></thead><tbody>
+                    @foreach(var field in edit.Items)
+                    {
+                        <tr><td>@field.Field</td><td>@field.Before</td><td>@field.After</td></tr>
+                    }
+                    </tbody></table></div>
+                }
+            }
+        </details>
+    }
+</section>
+@code {
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=null!;
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=null!;
+    [Parameter,EditorRequired] public Applicant File {get;set;}=null!;
+    [Parameter] public ReviewRound? Last {get;set;}
+    [Parameter] public bool Candidate {get;set;}
+    [Parameter] public EventCallback Updated {get;set;}
+    private string reason="",answer="",message="";
+    private AppealDetails? history;
+    private static string Time(long time)=>DateTimeOffset.FromUnixTimeSeconds(time).ToOffset(Intake.Vietnam).ToString("dd/MM/yyyy HH:mm");
+    protected override void OnParametersSet()=>Load();
+    private void Reload(){message="";Load();}
+    private void Load()
+    {
+        try{history=Store.AppealHistory(Actor,Accounts,File.Id);}
+        catch(Exception e) when(e is UnauthorizedAccessException or InvalidOperationException or System.Data.Common.DbException or System.Text.Json.JsonException)
+        {history=null;message="Không đọc được yêu cầu. Kiểm tra kết nối và phiên làm việc.";}
+    }
+    private void Send(long round)
+    {
+        try{Store.FileAppeal(Actor,Accounts,File.Revision,round,reason);reason="";message="Đã gửi yêu cầu xem lại.";}
+        catch(Exception e) when(e is UnauthorizedAccessException or InvalidOperationException or ArgumentException){message=e.Message;}
+        catch(System.Data.Common.DbException){message="Chưa xác nhận được yêu cầu. Tải lại để kiểm tra.";}
+        Load();
+    }
+    private async Task Decide(ReviewAppeal row,AppealAction action)
+    {
+        try{Store.HandleAppeal(Actor,Accounts,File.Id,row.Round,action,answer);answer="";message="Đã cập nhật yêu cầu.";}
+        catch(Exception e) when(e is UnauthorizedAccessException or InvalidOperationException or ArgumentException){message=e.Message;}
+        catch(System.Data.Common.DbException){message="Chưa xác nhận được quyết định. Tải lại để kiểm tra.";}
+        Load();await Updated.InvokeAsync();
+    }
+}
