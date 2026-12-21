@@ -1,0 +1,7 @@
+.batch-drop{position:relative;display:grid;place-items:center;text-align:center;min-height:108px;border:2px dashed var(--seal-text);background:var(--seal-soft);border-radius:var(--r-ctl);padding:18px;color:var(--seal-text);font-weight:650}
+.batch-drop:focus-within{outline:3px solid var(--seal-text);outline-offset:4px}
+.batch-drop input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.batch-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,30%) auto;gap:1rem;align-items:center;border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}
+.batch-row small{display:block;margin-top:4px}
+.batch-row select,.batch-row label{max-width:100%;min-width:0;width:100%}
+@media(max-width:720px){.batch-row{grid-template-columns:minmax(0,1fr);gap:7px}.batch-row button{justify-self:start}}

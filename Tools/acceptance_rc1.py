@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[1]
 STAMP=datetime.datetime.now().strftime('%Y%m%d_%H%M%S_%f')
 OUT=ROOT/'Results'/('RC1_'+STAMP)
-EXPECTED=130
+EXPECTED=274
 
 def main():
     OUT.mkdir(parents=True,exist_ok=False)
@@ -21,13 +21,17 @@ def main():
     def run(name,args,timeout=600,env=None):
         with (OUT/(name+'.log')).open('wb') as log:
             result=subprocess.run(args,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,timeout=timeout,env=env)
-        if result.returncode!=0:raise RuntimeError(f'{name} exit {result.returncode}; see {name}.log')
+        if result.returncode!=0:
+            if name in ('build','test','reconnect_browser'):print((OUT/(name+'.log')).read_text(encoding='utf-8',errors='replace')[-8000:],flush=True)
+            raise RuntimeError(f'{name} exit {result.returncode}; see {name}.log')
         record(name,'PASS')
     dotnet=shutil.which('dotnet')
     if not dotnet:
         record('SDK','BLOCKED','dotnet not found');record('RELEASE GATE','NOT PASSED');return 1
     env=os.environ.copy();env.pop('TUYENSINH_ACCEPTANCE_DB',None)
     env['DOTNET_CLI_TELEMETRY_OPTOUT']='1'
+    env.pop('TUYENSINH_WEB_SQLSERVER',None)
+    env['TUYENSINH_STORE_PROVIDER']='Sqlite'
     proc=None
     try:
         run('sdk',[dotnet,'--info'],env=env)
@@ -65,6 +69,8 @@ def main():
                         time.sleep(.5)
                     else:raise RuntimeError('Web server not ready within timeout')
                     run('http',[sys.executable,str(ROOT/'Tools/check_http_v22.py'),base],timeout=180,env=env)
+                    if env.get('TUYENSINH_BROWSER_RECONNECT')=='1':
+                        run('reconnect_browser',[sys.executable,str(ROOT/'Tools/check_reconnect_browser.py'),base],timeout=300,env=env)
                     if proc.poll() is not None or not db.is_file():raise RuntimeError('Isolated SQLite database missing or server stopped')
                     record('isolated SQLite','PASS','test database exists; normal v22 path unused by runner')
                 finally:
@@ -72,7 +78,7 @@ def main():
                         proc.terminate()
                         try:proc.wait(timeout=15)
                         except subprocess.TimeoutExpired:proc.kill();proc.wait()
-        record('AUTOMATED GATE','PASS','Build + MSTest + HTTP/SSR; manual Blazor and OCR checklist still required')
+        record('AUTOMATED GATE','PASS','Build + MSTest + HTTP/SSR; browser reconnect, submission, upload, correction and reset when enabled; SQL/OCR gate separate')
         return 0
     except Exception as exc:
         record('AUTOMATED GATE','NOT PASSED',str(exc));return 1
