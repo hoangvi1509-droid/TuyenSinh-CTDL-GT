@@ -14,8 +14,13 @@ public sealed record StaffReviewView(StoredWorkspace Saved, ReviewHold? Hold, bo
 {
     public ReviewHold[] Active {get;init;}=[];
     public string? NextId {get;init;}
+    public string Leader {get;init;}="";
+    public string ReturnReason {get;init;}="";
 }
-public sealed record StaffReviewResult(StoredWorkspace Saved, Applicant Applicant);
+public sealed record StaffReviewResult(StoredWorkspace Saved, Applicant Applicant)
+{
+    public bool AwaitingLead {get;init;}
+}
 
 /// <summary>Server-side authorization; a ticket belongs to one authenticated session AND one circuit/tab.</summary>
 public sealed class StaffReviewWorkflow(SqliteWorkspaceStore store, DemoAccounts accounts)
@@ -94,10 +99,11 @@ public sealed partial class SqliteWorkspaceStore
     private static bool Pending(AdmissionWorkspace ws,ReviewHold hold)
         =>ws.Find(hold.ApplicantId) is {Status:FileStatus.Pending} a && a.Revision==hold.Revision;
 
-    private static string? NextFree(AdmissionWorkspace ws,List<Lease> active)
+    private static string? NextFree(DbConnection c,DbTransaction t,AdmissionWorkspace ws,List<Lease> active)
     {
+        var waiting=Proposals(c,t).Select(x=>x.Code).ToHashSet(StringComparer.Ordinal);
         foreach(var id in ws.Pending())
-            if(!active.Exists(l=>l.Hold.ApplicantId==id))return id;
+            if(!waiting.Contains(id) && !active.Exists(l=>l.Hold.ApplicantId==id))return id;
         return null;
     }
     private bool Owns(Lease lease,string officer,string session,string? token)
@@ -142,11 +148,14 @@ public sealed partial class SqliteWorkspaceStore
         using(var cmd=Command(c,t,sqlServer?"SELECT TOP(20) id,applicant_id,revision,officer,action,utc FROM review_activity ORDER BY id DESC":"SELECT id,applicant_id,revision,officer,action,utc FROM review_activity ORDER BY id DESC LIMIT 20"))
         using(var r=cmd.ExecuteReader())
             while(r.Read())activity.Add(new(r.GetInt64(0),r.GetString(1),r.GetInt32(2),r.GetString(3),r.GetString(4),DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(5))));
+        var leader=Policy(c,t).Lead;
+        var next=leader==officer || active.Exists(x=>x.Hold.Officer==officer)?null:NextFree(c,t,saved.Workspace,active);
+        var reason=mine is null?"":ReturnNote(c,t,mine.Hold.ApplicantId,mine.Hold.Revision);
         t.Commit();
         return new(saved,mine?.Hold,mine is not null,activity)
         {
             Active=active.Select(x=>x.Hold).ToArray(),
-            NextId=active.Exists(x=>x.Hold.Officer==officer)?null:NextFree(saved.Workspace,active)
+            Leader=leader,ReturnReason=reason,NextId=next
         };
     }
     internal ReviewTicket ClaimReview(string officer,string session,long? version,string? requested,int? revision)
@@ -160,7 +169,8 @@ public sealed partial class SqliteWorkspaceStore
         var active=ActiveAssignments(c,t,ws,now);
         if(active.Exists(l=>l.Hold.Officer==officer))
             throw new InvalidOperationException("Bạn đã nhận một hồ sơ. Về đúng tab đã nhận để xử lý hoặc chờ hết hạn.");
-        string id=NextFree(ws,active)??throw new InvalidOperationException("Hiện không có hồ sơ trống. Hãy cập nhật phân công sau.");
+        if(Policy(c,t).Lead==officer)throw new InvalidOperationException("Trưởng ban chỉ duyệt cấp hai trong đợt này.");
+        string id=NextFree(c,t,ws,active)??throw new InvalidOperationException("Hiện không có hồ sơ trống. Hãy cập nhật phân công sau.");
         var current=ws.Find(id)!;
         if(version.HasValue && (version.Value!=saved.Version || requested!=id || current.Revision!=revision))
             throw new InvalidOperationException("Hồ sơ trống đầu tiên đã thay đổi. Hãy cập nhật phân công.");
@@ -203,6 +213,12 @@ public sealed partial class SqliteWorkspaceStore
         if(lease.Hold.ApplicantId!=id || lease.Hold.Revision!=revision || !Pending(ws,lease.Hold))
             throw new InvalidOperationException("Phiếu không khớp với hồ sơ đã nhận.");
         if(practiceLoaded)RequirePracticePack(c,t,ws.Find(id)!);
+        if(Policy(c,t).Lead.Length!=0)
+        {
+            var draft=AdmissionWorkspace.Restore(ws.SnapshotJson());
+            var proposed=draft.ReviewAssigned(id,evidence,note);
+            return Propose(c,t,lease,saved,proposed,draft.ReviewHistory(id)[^1],practiceLoaded,basis,now);
+        }
         var result=ws.ReviewAssigned(id,evidence,note);
         if(basis is {Count:>0})SaveBasis(c,t,ws.ReviewHistory(id)[^1],basis);
         if(!ws.CheckInvariant())throw new InvalidOperationException("Kết quả vi phạm bất biến.");
@@ -217,6 +233,11 @@ public sealed partial class SqliteWorkspaceStore
     // Only review commits can advance the shared version without a refresh of another review.
     private void ProtectAssignments(DbConnection c,DbTransaction t,AdmissionWorkspace previous,AdmissionWorkspace next,long version)
     {
+        foreach(var proposal in Proposals(c,t))
+        {
+            if(System.Text.Json.JsonSerializer.Serialize(previous.Find(proposal.Code))!=System.Text.Json.JsonSerializer.Serialize(next.Find(proposal.Code)))
+                throw new InvalidOperationException("Hồ sơ đang chờ duyệt cấp hai. Trả đề xuất trước khi sửa hoặc lưu trữ.");
+        }
         foreach(var row in ActiveAssignments(c,t,previous,reviewClock.GetUtcNow()))
         {
             var id=row.Hold.ApplicantId;

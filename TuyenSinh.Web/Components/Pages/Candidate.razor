@@ -27,6 +27,10 @@
                 <br/><small>Giữ mã tra cứu bí mật để mở lại hồ sơ. Mã biên nhận chỉ dùng để đối chiếu.</small>
             </p>
         }
+        @if(view.AwaitingLead)
+        {
+            <p class="notice awaiting-lead">Cán bộ đã đối chiếu. Phiếu đang chờ trưởng ban duyệt. Kết quả sẽ hiển thị sau khi duyệt.</p>
+        }
         @if(view.Applicant?.Status != FileStatus.Archived)
         {
             <ol class="portal-track" aria-label="Tiến độ hồ sơ">

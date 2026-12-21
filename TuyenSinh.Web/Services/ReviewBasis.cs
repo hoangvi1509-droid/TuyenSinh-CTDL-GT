@@ -20,7 +20,7 @@ public sealed record ReviewBasis
 
 public sealed partial class SqliteWorkspaceStore
 {
-    private void SaveBasis(DbConnection c,DbTransaction t,ReviewRound round,IReadOnlyList<ReviewBasis> basis)
+    private void SaveBasis(DbConnection c,DbTransaction t,ReviewRound round,IReadOnlyList<ReviewBasis> basis,bool validateOnly=false)
     {
         foreach(var pin in basis)
         {
@@ -37,6 +37,7 @@ public sealed partial class SqliteWorkspaceStore
                    (file.Mime!="application/pdf" && pin.Page!=1) || pin.Name!=file.Name)
                     throw new InvalidOperationException("Căn cứ sai hồ sơ, phiên bản, trang hoặc loại tệp.");
             }
+            if(validateOnly)continue;
             Execute(c,t,"INSERT INTO review_basis(round_id,applicant_id,revision,field_id,document_id,page_no) VALUES($s,$a,$r,$f,$d,$p)",
                 ("$s",round.Sequence),("$a",round.ApplicantId),("$r",round.Revision),("$f",pin.FieldId),("$d",pin.FileId),("$p",pin.Page));
         }

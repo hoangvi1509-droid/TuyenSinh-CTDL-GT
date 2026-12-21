@@ -5,6 +5,7 @@ namespace TuyenSinh.Web.Services;
 public sealed record CandidateView(long Version, Applicant? Applicant, int? QueuePosition, List<ReviewRound> Rounds, List<AuditEntry> Timeline)
 {
     public SubmissionReceipt? Receipt {get;init;}
+    public bool AwaitingLead {get;init;}
 }
 
 /// <summary>Candidate-facing service: never returns the shared workspace or accepts an applicant ID
@@ -23,7 +24,7 @@ public sealed class CandidateWorkspace(SqliteWorkspaceStore store, DemoAccounts 
         accounts.RequireIntake(user,store.IntakeId);
         var own=accounts.RequireCandidate(user);
         var snapshot=store.CandidateSnapshot(own);
-        return Project(snapshot.Saved,own.ApplicantId) with {Receipt=snapshot.Receipt};
+        return Project(snapshot.Saved,own.ApplicantId) with {Receipt=snapshot.Receipt,AwaitingLead=snapshot.AwaitingLead};
     }
     public StoredCandidateDraft? LoadDraft(ClaimsPrincipal user)=>store.LoadDraft(RequireCurrentAccess(user));
     public StoredCandidateDraft SaveDraft(ClaimsPrincipal user,int baseRevision,CandidateDraft draft,string? expectedTag)

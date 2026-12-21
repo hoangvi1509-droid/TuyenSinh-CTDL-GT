@@ -43,6 +43,101 @@ public class RecoveryTests
         otp=new(clock);
         Assert.IsTrue(otp.Confirm(otp.Issue("Demo@12345",a.Id,own.Phone),a.Id,own.Phone));
     }
+    private ClaimsPrincipal EnableLead()
+    {
+        var admin=accounts.SignIn("admin","QuanTri!Demo22")!;
+        store.ConfigureLead(admin,accounts,store.Board(admin,accounts).Policy,"admin");
+        return admin;
+    }
+    private (ClaimsPrincipal Admin,ProposalRow Row) ProposeOne()
+    {
+        var admin=EnableLead();
+        var sent=portal.Submit(candidate,version,a,otp);version=sent.Version;
+        var t=flow.ClaimNext(officer);
+        var proposed=flow.Complete(officer,version,t.Token,a.Id,1,new(null,null),Why);
+        Assert.IsTrue(proposed.AwaitingLead);
+        Assert.AreEqual(FileStatus.Pending,proposed.Applicant.Status);
+        return (admin,store.Board(admin,accounts).Rows.Single());
+    }
+    [TestMethod] public void ProposedResultNotVisibleOrAssignableBeforeApproval()
+    {
+        var (admin,row)=ProposeOne();
+        var own=portal.Load(candidate);
+        Assert.IsTrue(own.AwaitingLead);
+        Assert.AreEqual(0,own.Rounds.Count);
+        Assert.IsNull(own.Applicant!.Check);
+        Assert.IsNull(flow.Load(officer).NextId);
+        Assert.AreEqual(1,store.ReadPulse(admin,accounts).AwaitingLead);
+        Assert.AreEqual(0,store.ReadPulse(admin,accounts).Waiting);
+        Assert.ThrowsException<InvalidOperationException>(()=>flow.ClaimNext(officer));
+        Assert.ThrowsException<InvalidOperationException>(()=>flow.ClaimNext(admin));
+        var tab=Guid.NewGuid();store.Route(officer,accounts,tab);
+        clock.Now=clock.Now.AddSeconds(4);Assert.IsNull(store.Route(officer,accounts,tab).Ticket);
+        Assert.AreEqual(a.Id,store.OpenProposal(admin,accounts,row.Ticket).File.Id);
+    }
+    [TestMethod] public void StageRequiresIndependentAuthorizedDecision()
+    {
+        var (admin,row)=ProposeOne();
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.OpenProposal(candidate,accounts,row.Ticket));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.DecideProposal(officer,accounts,row.Ticket,true,Why));
+        Assert.ThrowsException<ArgumentException>(()=>store.DecideProposal(admin,accounts,row.Ticket,true,""));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.ConfigureLead(officer,accounts,new("admin",1),""));
+        store.DecideProposal(admin,accounts,row.Ticket,true,Why);
+        var sent=portal.Load(candidate);
+        Assert.IsFalse(sent.AwaitingLead);Assert.AreEqual(1,sent.Rounds.Count);
+        Assert.AreEqual(FileStatus.NeedsCorrection,sent.Applicant!.Status);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.DecideProposal(admin,accounts,row.Ticket,true,Why));
+    }
+    [TestMethod] public void ReturnReopensWithoutPublishingOrLosingPlace()
+    {
+        var (admin,row)=ProposeOne();
+        store.DecideProposal(admin,accounts,row.Ticket,false,Why);
+        Assert.AreEqual(0,portal.Load(candidate).Rounds.Count);
+        var t=flow.ClaimNext(officer);
+        Assert.AreEqual(Why,flow.Load(officer,t.Token).ReturnReason);
+        Assert.IsTrue(flow.Complete(officer,version,t.Token,a.Id,1,new(null,null),"").AwaitingLead);
+        var fresh=store.Board(admin,accounts).Rows.Single();
+        Assert.AreNotEqual(row.Ticket,fresh.Ticket);
+        store.DecideProposal(admin,accounts,fresh.Ticket,true,Why);
+        Assert.AreEqual(1,portal.Load(candidate).Rounds.Count);
+    }
+    [TestMethod] public void ChangedEvidenceForcesReturn()
+    {
+        var (admin,row)=ProposeOne();
+        var file=PracticeProfiles.Pictures(PracticeCase.MinhAnh).First();
+        store.AddDocument(version,a.Id,1,file.Kind,file.Name,file.Bytes);
+        Assert.IsTrue(store.OpenProposal(admin,accounts,row.Ticket).NewDocuments);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.DecideProposal(admin,accounts,row.Ticket,true,Why));
+        store.DecideProposal(admin,accounts,row.Ticket,false,Why);
+        Assert.AreEqual(0,portal.Load(candidate).Rounds.Count);
+    }
+    [TestMethod] public void NoBypassByDisablingReassigningOrArchiving()
+    {
+        var (admin,row)=ProposeOne();
+        var p=store.Board(admin,accounts).Policy;
+        Assert.ThrowsException<InvalidOperationException>(()=>store.ConfigureLead(admin,accounts,p,""));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.ConfigureLead(admin,accounts,p,"canbo"));
+        var ws=store.LoadOrCreate().Workspace;ws.Archive(a.Id);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.Save(ws,version));
+        Assert.AreEqual(row,store.Board(admin,accounts).Rows.Single());
+    }
+    [TestMethod] public void DelegatedLeaderAndStalePolicy()
+    {
+        var (admin,row)=ProposeOne();
+        var p=store.Board(admin,accounts).Policy;
+        store.ConfigureLead(admin,accounts,p,"canbo2");
+        Assert.ThrowsException<InvalidOperationException>(()=>store.ConfigureLead(admin,accounts,p,"admin"));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.DecideProposal(admin,accounts,row.Ticket,true,Why));
+        var other=accounts.SignIn("canbo2","CanBo2!Demo22")!;
+        store.DecideProposal(other,accounts,row.Ticket,true,Why);
+        Assert.AreEqual(1,portal.Load(candidate).Rounds.Count);
+    }
+    [TestMethod] public void ActiveLeasePreventsWorkflowSwitch()
+    {
+        portal.Submit(candidate,version,a,otp);
+        flow.ClaimNext(officer);
+        Assert.ThrowsException<InvalidOperationException>(()=>EnableLead());
+    }
     private const string Why="Đề nghị kiểm tra trang một của học bạ.";
     private ReviewRound FirstReview()
     {

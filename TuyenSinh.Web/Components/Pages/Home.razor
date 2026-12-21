@@ -9,7 +9,7 @@
 @implements IAsyncDisposable
 <PageTitle>Quản lý hồ sơ tuyển sinh | Bài tập lớn</PageTitle>
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V7.7 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
+<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V7.8 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
 @if (!loaded)
 {
     <main id="main-content" tabindex="-1"><section class="panel"><h1>Không mở được kho @StorageLabel</h1><p role="alert">@storageStatus</p><p>Dữ liệu cũ không bị tự động ghi đè. Kiểm tra cấu hình kết nối, thư mục lưu và quyền truy cập; tải lại trang.</p><button @onclick="Reload">Tải lại</button></section></main>
@@ -60,6 +60,8 @@ else if(tab == 2)
 <section class="panel"><h2>Hàng đợi kiểm tra · @workspace.Pending().Length hồ sơ</h2><p>Hệ thống giao hồ sơ trống đầu tiên theo FIFO. Các cán bộ có thể xử lý cùng lúc và hoàn tất theo thứ tự khác nhau.</p><div class="queue">@foreach(var q in workspace.Pending()){<span>@q</span>}</div></section>
 <section class="panel">
     <h2>Phân công thẩm định</h2>
+    @if(leader!=""){<p class="muted">Duyệt hai cấp · Trưởng ban @leader. Kết quả chỉ được công bố sau khi duyệt.</p>}
+    @if(ownsReview && returnReason.Length!=0){<p class="notice lead-return">Trưởng ban trả lại · @returnReason</p>}
     @if (ownsReview && reviewHold is ReviewHold hold)
     {
         <p role="status" class="my-assignment" data-code="@hold.ApplicantId">Bạn đang giữ <strong>@hold.ApplicantId</strong> · phiếu v@(hold.Revision) · đến @hold.Until.ToOffset(Intake.Vietnam).ToString("HH:mm:ss") (giờ Việt Nam).</p>
@@ -97,7 +99,7 @@ else if(tab == 2)
             <button @onclick="ClaimReview">Nhận hồ sơ tiếp theo</button>
         }
     </div>
-    @if(!ownsReview && !dirty && !activeHolds.Any(x=>x.Officer==actor.Identity?.Name))
+    @if(!ownsReview && !dirty && leader!=actor.Identity?.Name && !activeHolds.Any(x=>x.Officer==actor.Identity?.Name))
     {
         <AutoAssignment Store="Store" Actor="actor" Received="AcceptRoute" />
     }
@@ -111,6 +113,7 @@ else if(tab == 2)
     }
     <p class="muted">Chỉ cán bộ đang giữ hồ sơ trong tab này được ghi kết quả. Nhả hồ sơ để cán bộ khác tiếp tục; không đổi vị trí FIFO. Nếu đóng tab, quyền giữ tự hết hạn.</p>
 </section>
+@if(!dirty && !ownsReview){<LeadDesk Actor="actor" Store="Store" Changed="RefreshReview" />}
 @if (Head is Applicant current && ownsReview)
 {
     if (current.Registration is RegistrationDetails detail)
@@ -188,7 +191,7 @@ else if(tab == 2)
             <div class="actions"><button @onclick="PreviewCheck">Xem đối chiếu</button></div>
         </section>
     }
-    else {<section class="panel"><p>Hồ sơ mẫu V1.0: @current.Id · @current.Name. Chưa có học bạ chi tiết.</p><button @onclick="ReviewNext">Ghi kết quả hồ sơ mẫu V1.0</button></section>}
+    else {<section class="panel"><p>Hồ sơ mẫu V1.0: @current.Id · @current.Name. Chưa có học bạ chi tiết.</p><button @onclick="ReviewNext">@(leader.Length==0?"Ghi kết quả hồ sơ mẫu V1.0":"Trình trưởng ban duyệt")</button></section>}
 }
 else if (Head is null) {<section class="panel"><p>Không còn hồ sơ chờ.</p></section>}
 @if (lastCheck is DocumentCheck result)
@@ -228,7 +231,7 @@ else if (Head is null) {<section class="panel"><p>Không còn hồ sơ chờ.</p
             @if(ownsReview)
             {
                 <a href="#review-guide">Quay lại nhập liệu</a>
-                <button @onclick="ReviewNext">Ghi kết quả kiểm tra</button>
+                <button @onclick="ReviewNext">@(leader.Length==0?"Ghi kết quả kiểm tra":"Trình trưởng ban duyệt")</button>
             }
         </div>
         <div class="tablewrap" tabindex="0" role="region" aria-label="Kết quả đối chiếu">
@@ -377,6 +380,7 @@ private ReviewHold? reviewHold;
 private ReviewHold[] activeHolds=[];
 private string? nextAvailable;
 private bool ownsReview;
+private string leader="",returnReason="";
 private List<ReviewActivity> reviewActivity=new();
 private void RefreshReview()
 {
@@ -386,7 +390,7 @@ private void RefreshReview()
         var view=StaffFlow.Load(actor,reviewToken);
         if((!view.OwnsHold && view.Saved.Version!=storeVersion) || (ownsReview && !view.OwnsHold)) { ClearEvidence();lastCheck=null; }
         workspace=view.Saved.Workspace;storeVersion=view.Saved.Version;
-        activeHolds=view.Active;nextAvailable=view.NextId;
+        activeHolds=view.Active;nextAvailable=view.NextId;leader=view.Leader;returnReason=view.ReturnReason;
         reviewHold=view.Hold;ownsReview=view.OwnsHold;reviewActivity=view.Activity;
         if(!ownsReview)reviewToken=null;
         storageStatus=$"Đã cập nhật dữ liệu {StorageLabel}.";
@@ -508,6 +512,7 @@ private void ReviewNext()
         var result=StaffFlow.Complete(actor,storeVersion,reviewToken,head.Id,head.Revision,documents,reviewNote,practiceLoaded,pins);
         workspace=result.Saved.Workspace;storeVersion=result.Saved.Version;reviewToken=null;ownsReview=false;reviewHold=null;
         ClearEvidence();RefreshReview();
+        if(result.AwaitingLead){lastCheck=null;message="Đã trình trưởng ban duyệt. Kết quả chưa công bố.";return;}
         lastCheck=result.Applicant.Check;checkedId=result.Applicant.Id;checkedRevision=result.Applicant.Revision;
         issuesOnly=lastCheck is {Passed:false};revealReview=lastCheck is not null;
         message="Đã lưu kết quả: "+result.Applicant.Id+": "+Labels.Status(result.Applicant.Status);

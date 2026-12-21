@@ -5,7 +5,8 @@ namespace TuyenSinh.Web.Services;
 public sealed record OfficerLoad(string Code,int Completed,int Corrected,int Active);
 public sealed record QueuePulse(DateTimeOffset At,int Pending,int InProgress,int Completed,OfficerLoad[] Officers)
 {
-    public int Waiting=>Pending-InProgress;
+    public int AwaitingLead {get;init;}
+    public int Waiting=>Pending-InProgress-AwaitingLead;
     public long? MinutesLeft=>Pending==0?0:Completed==0?null:(long)Math.Ceiling(60d*Pending/Completed);
     public int? AfterThirty=>Pending==0?0:Completed==0?null:Math.Max(0,Pending-Completed/2);
 
@@ -42,7 +43,8 @@ public sealed partial class SqliteWorkspaceStore
             ("$a",now.AddHours(-1).ToUnixTimeSeconds()),("$b",now.ToUnixTimeSeconds())))
         using(var r=cmd.ExecuteReader())
             while(r.Read())log.Add(new(0,"",0,r.GetString(0),r.GetString(1),DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(2))));
+        int second=Proposals(c,t).Count;
         t.Commit();
-        return QueuePulse.Build(now,ws.Pending().Length,log,live,admin?null:code);
+        return QueuePulse.Build(now,ws.Pending().Length,log,live,admin?null:code) with {AwaitingLead=second};
     }
 }

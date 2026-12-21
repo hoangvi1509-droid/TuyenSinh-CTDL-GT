@@ -23,7 +23,7 @@
             else { <p>Đã có đủ loại tệp của bộ thực hành. Bạn có thể chuyển sang cửa sổ cán bộ.</p> }
         </div>
     }
-    @if(Applicant.Status is FileStatus.Pending or FileStatus.NeedsCorrection)
+    @if(!ReadOnly && Applicant.Status is (FileStatus.Pending or FileStatus.NeedsCorrection))
     {
         @if(batchMode)
         {
@@ -118,6 +118,7 @@
     private CandidateWorkspace Portal=>new(Store,Accounts);
     private string StorageLabel => Store.Provider == "SqlServer" ? "SQL Server" : "SQLite";
     [Parameter,EditorRequired] public Applicant Applicant {get;set;}=default!;
+    [Parameter] public bool ReadOnly {get;set;}
     [Parameter] public long Version {get;set;}
     [Parameter] public bool CandidateMode {get;set;}
     private ClaimsPrincipal actor=new(new ClaimsIdentity());

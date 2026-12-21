@@ -51,15 +51,16 @@ public sealed partial class SqliteWorkspaceStore
             ("$a",id),("$r",request.Id),("$o",request.Operation),("$d",request.Fingerprint),("$v",revision),("$u",reviewClock.GetUtcNow().ToUnixTimeSeconds()));
 
     // One consistent transaction for access, queue position, history and the latest receipt.
-    internal (StoredWorkspace Saved,SubmissionReceipt? Receipt) CandidateSnapshot(CandidateIdentity own)
+    internal (StoredWorkspace Saved,SubmissionReceipt? Receipt,bool AwaitingLead) CandidateSnapshot(CandidateIdentity own)
     {
         EnsureReady();
         using var c=Open();using var t=BeginStore(c,readOnly:true);
         RequireGrant(c,t,own);
         var saved=ReadWorkspace(c,t);
         var receipt=ReadReceipt(c,t,own,null);
+        var queued=Proposals(c,t).Any(x=>x.Code==own.ApplicantId);
         t.Commit();
-        return (saved,receipt);
+        return (saved,receipt,queued);
     }
 
     internal SubmissionReceipt? Receipt(CandidateIdentity own,SubmissionRequest? request=null)

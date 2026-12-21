@@ -1,0 +1,121 @@
+@inject DemoAccounts Accounts
+@inject IntakeAccess Access
+@if(board is not null && (admin || board.IsLead))
+{
+    <section class="panel second-check">
+        <div class="report-heading">
+            <h2>Duyệt cấp hai</h2>
+            <button class="secondary small reload-board" @onclick="Refresh">Cập nhật danh sách duyệt</button>
+        </div>
+        @if(admin)
+        {
+            <details class="policy-settings">
+                <summary>@(board.Policy.Lead==""?"Đang dùng một cấp":$"Trưởng ban · {board.Policy.Lead}")</summary>
+                <p>Chọn trưởng ban cho đợt này. Người được chọn chỉ thực hiện bước duyệt cuối và không nhận hồ sơ cấp một. Cần nhả các hồ sơ đang giữ trước khi đổi quy trình.</p>
+                <div class="actions">
+                    <label>Quy trình của đợt
+                        <select @bind="choice">
+                            <option value="">Một cấp</option>
+                            <option value="admin">Hai cấp · quản trị làm trưởng ban</option>
+                            @foreach(var grant in grants){<option value="@grant.Officer">Hai cấp · @grant.Officer</option>}
+                        </select>
+                    </label>
+                    <button class="save-policy" disabled="@(choice==board.Policy.Lead)" @onclick="SetPolicy">Lưu quy trình</button>
+                </div>
+            </details>
+        }
+        <p role="status">@message</p>
+        @if(board.IsLead)
+        {
+            <h3>@board.Rows.Count đề xuất chờ duyệt</h3>
+            @foreach(var row in board.Rows)
+            {
+                <div class="actions">
+                    <span>@row.Code · Phiếu v@(row.Revision) · cán bộ @row.Officer · @DateTimeOffset.FromUnixTimeMilliseconds(row.Created).ToOffset(Intake.Vietnam).ToString("dd/MM HH:mm")</span>
+                    <button class="small open-proposal" @onclick="()=>Open(row.Ticket)">Xem đề xuất</button>
+                </div>
+            }
+            @if(preview is { } detail)
+            {
+                <div class="proposal-detail">
+                    <h3>@detail.File.Name · @detail.File.Id</h3>
+                    <p>Đề xuất của @detail.Row.Officer · <strong>@Labels.Status(detail.Round.Outcome)</strong></p>
+                    <p>Ghi chú dự kiến gửi thí sinh · @detail.Round.Note</p>
+                    @if(detail.NewDocuments){<p class="check-fail">Có tệp mới từ khi trình. Hãy trả cán bộ để đối chiếu lại.</p>}
+                    <div class="tablewrap"><table><thead><tr><th>Mục</th><th>Phiếu</th><th>Giấy tờ</th><th>Kết quả</th><th>Căn cứ</th></tr></thead>
+                        <tbody>@foreach(var item in detail.Round.Items)
+                        {
+                            var pin=detail.Marks.FirstOrDefault(m=>m.Field==item.FieldId);
+                            <tr><td>@item.Caption</td><td>@item.Declared</td><td>@item.Evidence</td>
+                                <td class="@(item.Matches?"integrity":"check-fail")">@(item.Matches?"Khớp":"Lệch")</td>
+                                <td>@(pin is null?"—":$"Tệp #{pin.File} · trang {pin.Page}")</td></tr>
+                        }</tbody>
+                    </table></div>
+                    @if(detail.File.Registration is not null)
+                    {
+                        <DocumentArchive Store="Store" Applicant="detail.File" Version="detail.Version" ReadOnly="true" @key="detail.Row.Ticket" />
+                    }
+                    <label>Ý kiến nội bộ của trưởng ban (10–500 ký tự)
+                        <textarea class="review-note" rows="3" maxlength="500" @bind="comment" @bind:event="oninput"></textarea>
+                    </label>
+                    <div class="actions">
+                        <button class="secondary return-proposal" disabled="@(comment.Trim().Length<10)" @onclick="()=>Decide(false)">Trả cán bộ đối chiếu lại</button>
+                        <button class="approve-proposal" disabled="@(detail.NewDocuments || comment.Trim().Length<10)" @onclick="()=>Decide(true)">Duyệt và công bố kết quả đối chiếu</button>
+                    </div>
+                </div>
+            }
+        }
+    </section>
+}
+else if(board is null){<p class="notice">@message</p>}
+
+@code{
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=null!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=null!;
+    [Parameter] public EventCallback Changed {get;set;}
+    private ReviewBoard? board;
+    private LeadPreview? preview;
+    private bool admin;
+    private string choice="",message="",comment="";
+    private List<OfficerGrant> grants=[];
+    protected override void OnInitialized()=>Load();
+    private void Load()
+    {
+        board=null;preview=null;comment="";
+        try
+        {
+            admin=Accounts.IsAdmin(Actor);
+            if(admin)grants=Access.List(Actor,Store.IntakeId).Where(x=>x.Enabled).ToList();
+            board=Store.Board(Actor,Accounts);
+            choice=board.Policy.Lead;
+        }
+        catch(Exception){message="Chưa đọc được quy trình. Cập nhật phân công và kiểm tra quyền xem đợt.";}
+    }
+    private async Task Refresh(){message="";Load();await Changed.InvokeAsync();}
+    private async Task SetPolicy()
+    {
+        if(board is null)return;
+        try{Store.ConfigureLead(Actor,Accounts,board.Policy,choice);message="Đã lưu quy trình.";}
+        catch(Exception e){message=Explain(e);}
+        Load();await Changed.InvokeAsync();
+    }
+    private void Open(string ticket)
+    {
+        comment="";message="";preview=null;
+        try{preview=Store.OpenProposal(Actor,Accounts,ticket);}
+        catch(Exception e){message=Explain(e);Load();}
+    }
+    private async Task Decide(bool approve)
+    {
+        if(preview is null)return;
+        try
+        {
+            Store.DecideProposal(Actor,Accounts,preview.Row.Ticket,approve,comment);
+            message=approve?"Đã duyệt và ghi kết quả.":"Đã trả cán bộ đối chiếu lại.";
+        }
+        catch(Exception e){message=Explain(e);}
+        Load();await Changed.InvokeAsync();
+    }
+    private static string Explain(Exception e)=>e is InvalidOperationException or ArgumentException or UnauthorizedAccessException
+        ? e.Message:"Chưa xác nhận thao tác. Tải lại danh sách để kiểm tra.";
+}

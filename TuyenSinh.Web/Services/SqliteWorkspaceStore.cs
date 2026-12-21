@@ -110,6 +110,7 @@ public sealed partial class SqliteWorkspaceStore
         using(var cmd=Command(c,t,sqlServer?SqlServerSchema:Schema))cmd.ExecuteNonQuery();
         EnsureAssignments(c,t);
         EnsureWaiters(c,t);
+        EnsureApproval(c,t);
         EnsureAppeals(c,t);
         EnsureRecovery(c,t);
         EnsureDuplicateChecks(c,t);
@@ -192,7 +193,7 @@ public sealed partial class SqliteWorkspaceStore
         var previous=AdmissionWorkspace.Restore(RequireVersion(c,t,expectedVersion));
         if(workspace.All().Any(a=>previous.Find(a.Id) is null))RequireWindow(c,t);
         if(own is not null){RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);CheckDraftTag(c,t,own.ApplicantId,draftTag);EraseDraft(c,t,own.ApplicantId);}
-        if(reset){using var erase=Command(c,t,"DELETE FROM appeal_cases; DELETE FROM edit_history; DELETE FROM submission_receipts; DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM review_waiters; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
+        if(reset){using var erase=Command(c,t,"DELETE FROM appeal_cases; DELETE FROM edit_history; DELETE FROM submission_receipts; DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM review_waiters; DELETE FROM review_opinions; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
         else
         {
             ProtectAssignments(c,t,previous,workspace,checked(expectedVersion+1));

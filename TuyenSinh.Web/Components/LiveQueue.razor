@@ -12,6 +12,7 @@
         <dl class="report-numbers">
             <div><dt>Chưa có người nhận</dt><dd data-live="waiting">@p.Waiting</dd></div>
             <div><dt>Đang thẩm định</dt><dd data-live="active">@p.InProgress</dd></div>
+            @if(p.AwaitingLead>0){<div><dt>Chờ trưởng ban</dt><dd>@p.AwaitingLead</dd></div>}
             <div><dt>Lượt xong trong 60 phút</dt><dd data-live="done">@p.Completed</dd></div>
         </dl>
         @if(p.Pending==0){<p>Đã xử lý hết hàng chờ.</p>}

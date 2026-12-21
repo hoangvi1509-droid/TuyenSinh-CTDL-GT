@@ -54,6 +54,7 @@ public sealed partial class SqliteWorkspaceStore
             Execute(c,t,"DELETE FROM review_waiters WHERE handle=$h AND officer=$o",("$h",handle),("$o",officer));
             return Done("Đã dừng nhận tự động.");
         }
+        if(Policy(c,t).Lead==officer)throw new InvalidOperationException("Trưởng ban chỉ duyệt cấp hai trong đợt này.");
         var saved=ReadWorkspace(c,t);
         var active=ActiveAssignments(c,t,saved.Workspace,instant);
         if(active.Any(a=>a.Hold.Officer==officer))throw new InvalidOperationException("Bạn đang giữ một hồ sơ ở tab khác.");
@@ -86,7 +87,7 @@ public sealed partial class SqliteWorkspaceStore
         var winner=BalancedRouting.Choose(pool)!;
         if(winner.Code!=officer)return Done("Đang chờ đến lượt theo tải công việc.");
         if(now-winner.Since<2000)return Done("Đang tập hợp cán bộ sẵn sàng…");
-        var id=NextFree(saved.Workspace,active);
+        var id=NextFree(c,t,saved.Workspace,active);
         if(id is null)return Done("Chưa có hồ sơ trống. Hệ thống sẽ tự kiểm tra lại.");
         var ticket=Assign(c,t,saved,officer,session,saved.Workspace.Find(id)!,instant);
         return Done($"Đã nhận theo tải · {winner.Completed} lượt hoàn tất trong 60 phút vừa qua.",ticket);
