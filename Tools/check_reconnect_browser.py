@@ -874,7 +874,7 @@ with sync_playwright() as p:
             expect(board.locator(".document-archive input[type=file]")).to_have_count(0)
             board.locator(".proposal-detail textarea").fill("Đã kiểm tra lại bản gốc." if approved else "Xem lại bìa học bạ và ngày sinh.")
             board.locator(".approve-proposal" if approved else ".return-proposal").click()
-            expect(board.locator("p[role=status]")).to_contain_text("Đã duyệt" if approved else "Đã trả",timeout=15000)
+            expect(board.locator(".lead-status")).to_contain_text("Đã duyệt" if approved else "Đã trả",timeout=15000)
         print("V7.8: independent second reviewer, return, revise, publish once: PASS")
         b.reload()
         expect(panel.locator(".appeal-case")).to_contain_text("Đã thẩm định lại")
