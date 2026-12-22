@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <title>Phiếu đăng ký dự tuyển 2026 · Mô phỏng</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="/print-forms.css" />
+</head>
+<body>
+<nav><button type="button" onclick="window.print()">In / lưu PDF · @Forms.Length phiếu</button>
+    <span>Chọn A4 và “Lưu dưới dạng PDF”. Tắt đầu trang và chân trang của trình duyệt.</span></nav>
+@foreach(var sheet in Forms)
+{
+    var a=sheet.File;
+    var r=a.Registration!;
+    var f=r.Form2026!;
+    <article class="sheet">
+        <header>
+            <div class="photo">Ảnh mẫu<br />4 × 6 cm</div>
+            <div class="title"><strong>HỌC VIỆN KỸ THUẬT VÀ CÔNG NGHỆ AN NINH</strong>
+                <h1>PHIẾU ĐĂNG KÝ DỰ TUYỂN</h1>
+                <p>Đại học năm 2026 · @SessionName</p>
+                <p class="stamp">MÔ PHỎNG · KHÔNG DÙNG ĐỂ NỘP</p>
+                <p>Số phiếu <b>@a.Id</b> · Phiên bản @a.Revision</p>
+                <p>Ban sơ tuyển <b>@f.BoardCode</b> · @f.CandidateType</p>
+            </div>
+            <a href="@sheet.Lookup" class="lookup"><img src="@sheet.Image" alt="QR kiểm tra phiên bản phiếu" /><br />Tra cứu có xác thực</a>
+        </header>
+        <h2>A. Thông tin thí sinh</h2>
+        <div class="fields">
+            <div class="wide"><b>01. Họ và tên</b> @a.Name</div><div><b>02. Giới tính</b> @f.Sex</div>
+            <div><b>03. Ngày sinh</b> @r.BirthDate</div><div><b>04. Nơi sinh</b> @f.Birthplace</div><div><b>05. Dân tộc</b> @f.Ethnicity</div>
+            <div><b>06. Căn cước mẫu</b> @f.Identity</div><div class="wide"><b>07. Thể trạng</b> @Value(f.Height) cm · @Value(f.Weight) kg · BMI @Value(f.BMI)</div>
+            <div class="all"><b>08. Thường trú</b> @f.Residence · Mã tỉnh @f.ProvinceCode · Mã xã @f.CommuneCode</div>
+            <div class="wide"><b>09. Nhập ngũ / đóng quân</b> @Value(f.ServiceYear) @f.ServiceLocation @f.ServiceProvince @f.ServiceCommune</div>
+            <div><b>10. T11</b> @Value(f.T11Location) @f.T11Board</div>
+        </div>
+        <h2>B. Quá trình học tập và ưu tiên</h2>
+        <table>
+            <thead><tr><th>11. Lớp</th><th>Trường THPT · Mã tỉnh / trường</th><th>KV</th><th>Kỳ</th><th>Học tập</th><th>Rèn luyện</th></tr></thead>
+            <tbody>
+            @for(int i=0;i<f.Years.Length;i++)
+            {
+                var y=f.Years[i];
+                bool term=y.Period==SchoolYear.FirstSemester;
+                <tr><td>@(10+i)</td><td>@y.School · @y.ProvinceCode / @y.SchoolCode</td><td>@y.Region</td><td>@y.Period</td>
+                    <td>@Value(term?y.Term1Academic:y.Academic)</td><td>@Value(term?y.Term1Conduct:y.Conduct)</td></tr>
+            }
+            </tbody>
+        </table>
+        <table class="marks">
+            <thead><tr><th>12. Điểm</th>@foreach(var subject in Exam2026.Subjects){<th>@subject</th>}</tr></thead>
+            <tbody>
+            @for(int i=0;i<f.Years.Length;i++)
+            {
+                var y=f.Years[i];
+                var marks=y.Period==SchoolYear.FirstSemester?y.Term1Marks:y.Marks;
+                <tr><td>@(10+i) · @(y.Period==SchoolYear.FirstSemester?"HK I":y.Period==SchoolYear.FullYear?"CN":"—")</td>
+                    @foreach(var mark in marks){<td>@(y.Period==SchoolYear.Missing?"—":Value(mark))</td>}</tr>
+            }
+            </tbody>
+        </table>
+        <div class="fields">
+            <div><b>13. Năm tốt nghiệp</b> @f.GraduationYear</div><div><b>14. Số báo danh</b> @f.ExamNumber</div><div><b>15. KV ưu tiên</b> @f.PriorityRegion</div>
+            <div class="wide"><b>16. Ưu tiên khai báo</b> @r.Priority</div><div><b>17. Ngoại ngữ</b> @f.ForeignLanguage</div>
+            <div><b>18. Giải thưởng</b> @Value(f.Awards)</div><div class="wide"><b>19. Chứng chỉ</b> @f.LanguageCertificate @f.IeltsBand @f.OtherCertificate</div>
+        </div>
+        <h2>C. Nguyện vọng và liên hệ</h2>
+        <div class="fields">
+            <div class="wide"><b>20. Trường</b> @f.AcademyCode · @f.Academy</div><div><b>21. Phương thức</b> @f.Method</div>
+            <div class="wide"><b>22. Ngành</b> @f.MajorCode · @f.Major</div><div><b>23. Bài thi / tổ hợp</b> @f.ExamCode / @f.Combination</div>
+            <div class="all"><b>24. Liên hệ</b> @r.Phone · @f.ContactAddress</div>
+        </div>
+        <p class="pledge"><b>25. Cam đoan</b> · @(f.Declaration?"Thí sinh đã xác nhận nội dung khai trên phiếu mô phỏng.":"Chưa xác nhận.")</p>
+        <footer><div>Xác nhận của đơn vị sơ tuyển<br /><small>(Ký và ghi rõ họ tên)</small></div><div>Ngày …… tháng …… năm ………<br />Chữ ký thí sinh</div></footer>
+    </article>
+}
+</body>
+</html>
+@code {
+    [Parameter] public PrintedForm[] Forms {get;set;}=[];
+    [Parameter] public string SessionName {get;set;}="";
+    private static string Value(object? v)=>string.IsNullOrWhiteSpace(v?.ToString())?"—":v!.ToString()!;
+}
