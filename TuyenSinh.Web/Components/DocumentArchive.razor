@@ -151,7 +151,16 @@
         catch(JSDisconnectedException){}
         catch(JSException){}
     }
-    private void ClearChoice(){CancelScan();chosen=null;fileKey++;status="Đã bỏ tệp chưa lưu.";}
+    // Retain the InputFile listener when a user immediately picks another image.
+    private async Task ClearChoice()
+    {
+        if(busy || chosen is null)return;
+        busy=true;
+        CancelScan();
+        try{await JS.InvokeVoidAsync("tsResetUpload",archiveRoot);}
+        catch(Exception e) when(e is JSException or OperationCanceledException){fileKey++;}
+        finally{chosen=null;busy=false;status="Đã bỏ tệp chưa lưu.";}
+    }
     private void AttachPractice()
     {
         if(!CandidateMode || busy || chosen is not null)return;
