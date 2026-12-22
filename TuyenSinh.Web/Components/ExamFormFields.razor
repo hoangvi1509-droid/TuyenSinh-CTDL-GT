@@ -8,6 +8,7 @@
 <section class="panel" hidden="@(VisibleStep != 0 && VisibleStep != 3)"><h2>Quá trình học THPT</h2><p>Nhập từng năm. Điểm không khai có thể để trống. Mô phỏng xếp hạng cũ sử dụng ba điểm Toán, Vật lí, Hóa học lớp 12, không phải công thức xét tuyển.</p><div class="fields form-columns"><label>Tình trạng dữ liệu lớp 12<select @bind="Form.Years[2].Period"><option value="@SchoolYear.FullYear">Đã có cả năm</option><option value="@SchoolYear.FirstSemester">Mới có học kỳ I</option><option value="@SchoolYear.Missing">Chưa có kết quả</option></select></label><button type="button" class="secondary danger" @onclick="ClearAnnual12">Xóa dữ liệu cả năm lớp 12</button></div><p class="muted">Nếu mới có HK I, để trống điểm và xếp loại cả năm lớp 12. Hệ thống tiếp nhận nhưng sẽ yêu cầu bổ sung trước khi xác nhận hồ sơ.</p>@if(VisibleStep==3)
 {
     <GradePhoto Rows="Form.Years" Changed="MarksChanged" @key="Form" />
+    <TranscriptAutoFillPanel Rows="Form.Years" Changed="MarksChanged" @key="Form.Years" />
     <CandidateYears Rows="Form.Years" Corrections="Corrections" ScoreEdited="ScoreEdited" />
 }
 else if(VisibleStep==0)

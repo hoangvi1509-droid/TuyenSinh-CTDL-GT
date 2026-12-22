@@ -1,6 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V9.0 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V9.1 Integration (mô phỏng)
 
-**Bản diễn tập với dữ liệu giả lập.** Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
+**Bản diễn tập với dữ liệu giả lập.** [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
 | Phiên bản | Thao tác chính |
 |---|---|
@@ -20,7 +20,7 @@
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
 
-## Chạy thử nhanh V9.0
+## Chạy thử nhanh V9.1
 
 Mở `TuyenSinh.sln` bằng Visual Studio, chọn `TuyenSinh.Web` làm dự án khởi động và nhấn Ctrl+F5. Truy cập [hướng dẫn theo vai trò](http://localhost:5217/huong-dan.html) trên máy chạy ứng dụng. Để thử đồng thời hai vai trò, dùng cửa sổ thường cho thí sinh và cửa sổ riêng tư cho cán bộ. Dùng hai phiên khác nhau để tránh thay đổi tài khoản của tab đang thao tác.
 

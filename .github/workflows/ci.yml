@@ -138,6 +138,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sql-sandbox-${{ github.run_id }}-${{ github.run_attempt }}
-          path: Results/sql-sandbox/*.log
+          path: |
+            Results/sql-sandbox/*.log
+            Results/sql-sandbox/v91-*.png
           if-no-files-found: warn
           retention-days: 14

@@ -1,0 +1,41 @@
+/* Bridge between John's consolidated V5 UI and the V9 review/evidence widgets. */
+:root,html[data-theme="dark"] {
+  --seal:var(--accent); --seal-deep:var(--accent-hover); --seal-soft:var(--accent-soft);
+  --seal-text:var(--accent-text); --accent-deep:var(--accent-hover);
+  --navy:var(--ink); --navy-deep:var(--ink-1); --star:#f5b342;
+}
+.app-shell .sidebar .nav.sidebar__nav {
+  display:block; width:auto; max-width:none; min-width:0; margin:0; padding:4px 12px 16px;
+  background:transparent; border:0; overflow-x:hidden; overflow-y:auto; box-shadow:none;
+}
+.app-shell .sidebar .nav button.sidebar__link {
+  display:flex; align-items:center; justify-content:flex-start; width:100%; min-height:40px;
+  padding:6px 10px; margin:0; border:0; border-radius:8px; text-align:left;
+  color:var(--ink-muted); background:transparent; box-shadow:none; white-space:normal;
+}
+.app-shell .sidebar .nav button.sidebar__link:hover,
+.app-shell .sidebar .nav button.sidebar__link[aria-current="page"] {
+  background:rgb(255 255 255 / .08); color:#fff; box-shadow:inset 0 0 0 1px var(--ink-line);
+}
+.sidebar .theme-toggle,.candidate-bar .theme-toggle { position:static; inset:auto; z-index:auto; }
+.candidate-bar { max-width:1160px; margin:auto; padding:10px var(--gutter); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+.candidate-bar .identity { display:flex; gap:10px; align-items:center; min-width:0; }
+.candidate-bar .identity img { background:white; border-radius:50%; flex:none; padding:2px; }
+.candidate-bar .identity strong,.candidate-bar .session-tools a { color:var(--ink-text); }
+.candidate-bar .identity small { display:block; color:var(--ink-muted); font-size:12px; }
+.candidate-bar .session-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.candidate-bar .topbar__logout span { position:static; width:auto; height:auto; clip:auto; }
+.auth-shell .auth-card { max-width:600px; }
+.auth-body .theme-toggle--float { position:fixed; }
+.auth-note-v91 { color:var(--ink-muted); padding:8px 24px 16px; margin:0; text-align:center; font-size:12px; }
+.ai-preview { margin:12px 0 18px; padding:14px; border:1px solid var(--line); border-radius:10px; background:var(--subtle); }
+.ai-preview summary { cursor:pointer; font-weight:600; color:var(--ink); }
+.ai-preview .tablewrap { margin-block:12px; }
+.ai-preview .uncertain { color:var(--st-warn); font-weight:600; }
+@media(max-width:640px) {
+  .candidate-bar { gap:8px; }
+  .candidate-bar .session-tools { width:100%; font-size:12px; }
+  .candidate-bar .session-tools .tag { display:none; }
+  .candidate-bar .theme-toggle .theme-text { position:static; width:auto; height:auto; clip:auto; }
+  .candidate-bar .topbar__logout { min-height:36px; }
+}

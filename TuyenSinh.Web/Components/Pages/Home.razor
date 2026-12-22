@@ -9,16 +9,51 @@
 @implements IAsyncDisposable
 <PageTitle>Quản lý hồ sơ tuyển sinh | Bài tập lớn</PageTitle>
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-<header class="top"><div class="identity"><img class="logo" src="/Picture/Logo_Aca.png" alt="" width="44" height="44" /><div><strong>Quản lý hồ sơ tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng học tập</small></div></div><div class="session-tools"><span class="tag">V9.0 · @(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh") · @actor.Identity?.Name</span><a href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Đăng xuất</a></div></header>
+<div class="app-shell @(navOpen ? "nav-open" : "")" @onkeydown="HandleNavKey">
+<aside class="sidebar" id="app-sidebar" aria-label="Thanh điều hướng">
+<div class="sidebar__brand"><img src="/Picture/Logo_Aca.png" alt="" width="40" height="40" /><span><strong>Quản lý tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · V9.1</small></span></div>
+@if(loaded) {
+<nav class="nav sidebar__nav" aria-label="Chức năng">
+<p class="sidebar__group">Nghiệp vụ</p><ul>
+<li><button type="button" class="sidebar__link" aria-current="@(tab == 0 ? "page" : null)" @onclick="() => ChooseNav(Overview)">@Ui.Chip("dashboard", Ui.ToneOf(0), "chip--nav")<span>Tổng quan</span></button></li>
+<li><button type="button" class="sidebar__link" aria-current="@(tab == 7 ? "page" : null)" @onclick="() => ChooseNav(NewRegistration)">@Ui.Chip("file-plus", Ui.ToneOf(7), "chip--nav")<span>Nhập phiếu</span></button></li>
+<li><button type="button" class="sidebar__link" aria-current="@(tab == 1 ? "page" : null)" @onclick="() => ChooseNav(Records)">@Ui.Chip("folder", Ui.ToneOf(1), "chip--nav")<span>Hồ sơ</span></button></li>
+<li><button type="button" class="sidebar__link" aria-current="@(tab == 2 ? "page" : null)" @onclick="() => ChooseNav(Review)">@Ui.Chip("check", Ui.ToneOf(2), "chip--nav")<span>Thẩm định</span></button></li>
+<li><button type="button" class="sidebar__link" aria-current="@(tab == 8 ? "page" : null)" @onclick="() => ChooseNav(TrackReviews)">@Ui.Chip("activity", Ui.ToneOf(8), "chip--nav")<span>Bổ sung &amp; tiến độ</span></button></li>
+</ul>
+<p class="sidebar__group">Theo dõi</p><ul>
+<li><button type="button" class="sidebar__link" aria-current="@(tab == 3 ? "page" : null)" @onclick="() => ChooseNav(Ranking)">@Ui.Chip("trophy", Ui.ToneOf(3), "chip--nav")<span>Xếp hạng mẫu</span></button></li>
+<li><button type="button" class="sidebar__link" aria-current="@(tab == 4 ? "page" : null)" @onclick="() => ChooseNav(Statistics)">@Ui.Chip("chart", Ui.ToneOf(4), "chip--nav")<span>Thống kê</span></button></li>
+<li><button type="button" class="sidebar__link" aria-current="@(tab == 5 ? "page" : null)" @onclick="() => ChooseNav(Logs)">@Ui.Chip("history", Ui.ToneOf(5), "chip--nav")<span>Nhật ký</span></button></li>
+</ul>
+<p class="sidebar__group">Học tập</p><ul>
+<li><button type="button" class="sidebar__link" aria-current="@(tab == 6 ? "page" : null)" @onclick="() => ChooseNav(Lab)">@Ui.Chip("cpu", Ui.ToneOf(6), "chip--nav")<span>CTDL &amp; GT</span></button></li>
+<li><button type="button" class="sidebar__link" aria-current="@(tab == 9 ? "page" : null)" @onclick="() => ChooseNav(Experiments)">@Ui.Chip("gauge", Ui.ToneOf(9), "chip--nav")<span>Thực nghiệm</span></button></li>
+</ul>
+</nav>
+}
+<div class="sidebar__foot">
+<div class="sidebar__user"><span class="avatar" aria-hidden="true">@Ui.Initial(actor.Identity?.Name)</span><span><strong>@actor.Identity?.Name</strong><small>@(Accounts.IsAdmin(actor)?"Quản trị viên":"Cán bộ tuyển sinh")</small></span></div>
+<a class="sidebar__logout" href="/huong-dan.html" target="_blank" rel="noopener" data-enhance-nav="false">@Ui.Icon("help")<span>Hướng dẫn (tab mới)</span></a>
+<div class="sidebar__actions">@Ui.ThemeToggle()<a class="sidebar__logout" href="/logout" data-enhance-nav="false">@Ui.Icon("logout")<span>Đăng xuất</span></a></div>
+</div>
+</aside>
+<div class="sidebar-scrim" aria-hidden="true" hidden="@(!navOpen)" @onclick="CloseNav"></div>
+<div class="app-main">
+<header class="topbar">
+<button type="button" class="sidebar-toggle" aria-controls="app-sidebar" aria-expanded="@(navOpen ? "true" : "false")" aria-label="@(navOpen ? "Đóng menu chức năng" : "Mở menu chức năng")" @onclick="ToggleNav">@Ui.Icon("menu")</button>
+<div class="topbar__crumb"><span>Tuyển sinh</span><span class="topbar__sep" aria-hidden="true">/</span><strong>@(loaded ? Title : "Lỗi tải dữ liệu")</strong></div>
+@if(loaded){<div class="topbar__tools"><span class="save-chip@(dirty ? " save-chip--warn" : "")" title="@storageStatus"><span class="save-chip__dot" aria-hidden="true"></span>@(dirty ? "Chưa lưu" : "Đã lưu") <span class="save-chip__ver">@StorageLabel · v@storeVersion</span></span></div>}
+</header>
 @if (!loaded)
 {
     <main id="main-content" tabindex="-1"><section class="panel"><h1>Không mở được kho @StorageLabel</h1><p role="alert">@storageStatus</p><p>Dữ liệu cũ không bị tự động ghi đè. Kiểm tra cấu hình kết nối, thư mục lưu và quyền truy cập; tải lại trang.</p><button @onclick="Reload">Tải lại</button></section></main>
 }
 else
 {
-<div class="nav-shell"><nav aria-label="Chức năng" class="nav"><button class="@TabClass(0)" aria-current="@(tab == 0 ? "page" : null)" @onclick="Overview"><span class="nav-label">Tổng quan</span></button><button class="@TabClass(7)" aria-current="@(tab == 7 ? "page" : null)" @onclick="NewRegistration"><span class="nav-label">Nhập phiếu</span></button><button class="@TabClass(1)" aria-current="@(tab == 1 ? "page" : null)" @onclick="Records"><span class="nav-label">Hồ sơ</span></button><button class="@TabClass(2)" aria-current="@(tab == 2 ? "page" : null)" @onclick="Review"><span class="nav-label">Thẩm định</span></button><button class="@TabClass(8)" aria-current="@(tab == 8 ? "page" : null)" @onclick="TrackReviews"><span class="nav-label">Bổ sung &amp; tiến độ</span></button><button class="@TabClass(3)" aria-current="@(tab == 3 ? "page" : null)" @onclick="Ranking"><span class="nav-label">Xếp hạng mẫu</span></button><button class="@TabClass(4)" aria-current="@(tab == 4 ? "page" : null)" @onclick="Statistics"><span class="nav-label">Thống kê</span></button><button class="@TabClass(5)" aria-current="@(tab == 5 ? "page" : null)" @onclick="Logs"><span class="nav-label">Nhật ký</span></button><button class="@TabClass(6)" aria-current="@(tab == 6 ? "page" : null)" @onclick="Lab"><span class="nav-label">CTDL &amp; GT</span></button><button class="@TabClass(9)" aria-current="@(tab == 9 ? "page" : null)" @onclick="Experiments"><span class="nav-label">Thực nghiệm</span></button></nav></div>
+
 <main id="main-content" tabindex="-1">
-<div class="heading"><div><p class="eyebrow">Nghiệp vụ tuyển sinh / Mô phỏng</p><h1>@Title</h1><p>Không phải cổng tuyển sinh chính thức. Không nhập dữ liệu cá nhân thật.</p></div>@if(Accounts.IsAdmin(actor)){<button class="secondary" @onclick="Export">Xuất JSON phiên làm việc</button>}</div>
+<div class="heading">@Ui.Chip(TabIcon, Ui.ToneOf(tab), "chip--lg")<div><p class="eyebrow">Nghiệp vụ tuyển sinh / Mô phỏng</p><h1>@Title</h1><p>Không phải cổng tuyển sinh chính thức. Không nhập dữ liệu cá nhân thật.</p></div>@if(Accounts.IsAdmin(actor)){<button class="secondary" @onclick="Export">Xuất JSON phiên làm việc</button>}</div>
 @if(intake is not null)
 {
     <div class="intake-banner"><strong>@intake.Name · @intake.State(DateTimeOffset.UtcNow)</strong><span>@intake.Schedule</span></div>
@@ -27,7 +62,24 @@ else
 @if (!string.IsNullOrEmpty(message)) { <div role="status" class="notice">@message <button class="small" @onclick="ClearMessage">Đóng</button></div> }
 @if (tab == 0)
 {
-<div class="metrics" aria-label="Thống kê tình trạng hồ sơ"><article class="metric-total"><span>Tổng hồ sơ</span><strong>@workspace.All().Count</strong></article><article class="metric-pending"><span>Chờ kiểm tra</span><strong>@Count(FileStatus.Pending)</strong></article><article class="metric-verified"><span>Đã kiểm tra</span><strong>@Count(FileStatus.Verified)</strong></article><article class="metric-correction"><span>Cần bổ sung</span><strong>@Count(FileStatus.NeedsCorrection)</strong><button class="small secondary" @onclick="OpenCorrections">Xem yêu cầu</button></article><article class="metric-archived"><span>Đã lưu trữ</span><strong>@Count(FileStatus.Archived)</strong></article></div>
+<section class="dash-hero" aria-label="Lời chào">
+<div class="dash-hero__copy">
+<p class="dash-hero__date">@Ui.Icon("calendar")<span>@Ui.Today()</span></p>
+<h2>@Ui.Greeting(), <span translate="no">@actor.Identity?.Name</span></h2>
+<p>Hiện có <strong>@workspace.Pending().Length hồ sơ</strong> đang chờ kiểm tra và <strong>@Count(FileStatus.NeedsCorrection) hồ sơ</strong> cần bổ sung.</p>
+
+</div>
+@{ var preview=QueuePreview(); }
+@if(preview.Count>0){<div class="queue-viz" aria-hidden="true"><p class="queue-viz__head"><span>hàng chờ · FIFO</span><span><b>@workspace.Pending().Length</b> hồ sơ</span></p><ol>@foreach(var qid in preview){<li><span>@qid</span></li>}</ol><p class="queue-viz__foot">dequeue() → @preview[0]</p></div>}else{@Ui.HeroArt}
+</section>
+<div class="metrics" role="group" aria-label="Thống kê tình trạng hồ sơ">
+<article class="metric metric-total">@Ui.Chip("layers","white")<span class="metric__label">Tổng hồ sơ</span><strong>@workspace.All().Count</strong><small>Mọi hồ sơ đã tiếp nhận</small></article>
+<article class="metric metric-pending">@Ui.Chip("clock","blue")<span class="metric__label">Chờ kiểm tra</span><strong>@Count(FileStatus.Pending)</strong><i class="metric__bar" style="--p:@Pct(FileStatus.Pending)%" aria-hidden="true"></i><small>@Pct(FileStatus.Pending)% · xử lý theo thứ tự nộp</small></article>
+<article class="metric metric-verified">@Ui.Chip("badge-check","green")<span class="metric__label">Đã kiểm tra</span><strong>@Count(FileStatus.Verified)</strong><i class="metric__bar" style="--p:@Pct(FileStatus.Verified)%" aria-hidden="true"></i><small>@Pct(FileStatus.Verified)% · có thể chưa đủ điểm</small></article>
+<article class="metric metric-correction">@Ui.Chip("alert","red")<span class="metric__label">Cần bổ sung</span><strong>@Count(FileStatus.NeedsCorrection)</strong><i class="metric__bar" style="--p:@Pct(FileStatus.NeedsCorrection)%" aria-hidden="true"></i><button class="small secondary" @onclick="OpenCorrections">Xem yêu cầu</button></article>
+<article class="metric metric-archived">@Ui.Chip("archive","slate")<span class="metric__label">Đã lưu trữ</span><strong>@Count(FileStatus.Archived)</strong><i class="metric__bar" style="--p:@Pct(FileStatus.Archived)%" aria-hidden="true"></i><small>@Pct(FileStatus.Archived)% · không xử lý tiếp</small></article>
+</div>
+
 <section class="panel task-start" aria-labelledby="staff-start-title">
     <div><h2 id="staff-start-title">Bạn muốn làm gì hôm nay?</h2><p>Chọn công việc cần thực hiện. Các chức năng học thuật vẫn có trên thanh điều hướng.</p></div>
     <div class="task-actions"><button @onclick="NewRegistration">Nhập phiếu mới</button><button class="secondary" @onclick="Records">Tìm hồ sơ</button><button class="secondary" @onclick="TrackReviews">Theo dõi tiến độ</button></div>
@@ -366,7 +418,16 @@ else
 <ReviewFileDialog Store="Store" @ref="fileDialog" Picked="PinFile" Removed="UnpinFile" />
 </main><footer>Đề tài CTDL&amp;GT · Bản mô phỏng độc lập · Không sử dụng cho quyết định tuyển sinh thật</footer>
 }
+</div></div>
 @code {
+private bool navOpen;
+private void ToggleNav()=>navOpen=!navOpen;
+private void CloseNav()=>navOpen=false;
+private void ChooseNav(Action open){CloseNav();open();}
+private void HandleNavKey(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e){if(e.Key=="Escape")CloseNav();}
+private string TabIcon => tab switch { 0=>"dashboard",7=>"file-plus",1=>"folder",2=>"check",8=>"activity",3=>"trophy",4=>"chart",5=>"history",6=>"cpu",9=>"gauge", _=>"dashboard" };
+private int Pct(FileStatus state){int total=workspace.All().Count;return total==0?0:(int)Math.Round(100.0*Count(state)/total);}
+
     private SqliteWorkspaceStore Store=default!;
     private Intake? intake;
     private StaffReviewWorkflow StaffFlow=default!;

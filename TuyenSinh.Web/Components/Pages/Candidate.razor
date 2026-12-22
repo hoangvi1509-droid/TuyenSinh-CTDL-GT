@@ -7,7 +7,7 @@
 @implements IAsyncDisposable
 <PageTitle>Cổng thí sinh | Tuyển sinh mô phỏng</PageTitle>
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-<header class="top"><div class="identity"><span class="mark" aria-hidden="true">TS</span><div><strong>Cổng thí sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng</small></div></div><div class="session-tools"><span class="tag">Phiên hồ sơ · Thí sinh</span><a href="/huong-dan.html#thi-sinh" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a href="/logout" data-enhance-nav="false">Kết thúc phiên</a></div></header>
+<header class="topbar topbar--solo"><div class="candidate-bar"><div class="identity"><img src="/Picture/Logo_Aca.png" alt="" width="40" height="40"/><div><strong>Cổng thí sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng</small></div></div><div class="session-tools"><span class="tag">Phiên hồ sơ · Thí sinh</span>@Ui.ThemeToggle()<a href="/huong-dan.html#thi-sinh" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a class="topbar__logout" href="/logout" data-enhance-nav="false">@Ui.Icon("logout")<span>Kết thúc phiên</span></a></div></div></header>
 <main id="main-content" tabindex="-1" class="candidate-main">
     <div class="heading"><div><p class="eyebrow">Hồ sơ cá nhân / Mô phỏng</p><h1>Hồ sơ dự tuyển của tôi</h1><p>Giữ mã tra cứu bí mật để mở lại hồ sơ. Chỉ dùng dữ liệu giả lập.</p></div>@if(!formOpen){<button class="secondary" @onclick="Refresh">Cập nhật tiến độ</button>}</div>
     @if(!string.IsNullOrWhiteSpace(status)){<p class="notice" role="status">@status</p>}

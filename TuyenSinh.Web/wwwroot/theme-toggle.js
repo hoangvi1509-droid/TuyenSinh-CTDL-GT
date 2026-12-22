@@ -3,7 +3,7 @@
 (() => {
   const KEY = 'ts-theme';
   const root = document.documentElement;
-  const COLORS = { light: '#0b2350', dark: '#08162f' };
+  const COLORS = { light: '#0b1222', dark: '#080d18' };
 
   const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
   const current = () => root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
@@ -11,9 +11,12 @@
   const sync = () => {
     const dark = current() === 'dark';
     document.querySelectorAll('.theme-toggle').forEach(b => {
-      const pressed = String(dark), title = dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối';
-      if (b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed);
+      // The label names the action ("switch to …"), so the button is not a pressed/unpressed toggle:
+      // combining aria-pressed with a changing label would announce the wrong state.
+      const title = dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối';
+      if (b.hasAttribute('aria-pressed')) b.removeAttribute('aria-pressed');
       if (b.title !== title) b.title = title;
+      if (b.getAttribute('aria-label') !== title) b.setAttribute('aria-label', title);
       const label = b.querySelector('.theme-label'), text = dark ? 'Giao diện sáng' : 'Giao diện tối';
       // Only write when different, so the DOM observer below cannot loop.
       if (label && label.textContent !== text) label.textContent = text;
@@ -42,8 +45,9 @@
     if (root.getAttribute('data-theme') !== want) apply(want); else sync();
   }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
-  // The toggle button may appear after the script runs.
-  new MutationObserver(sync).observe(document.documentElement, { childList: true, subtree: true });
+  // The toggle button is a direct child of <body>; re-sync only if <body>'s children are replaced,
+  // not on every Blazor render deeper in the page.
+  new MutationObserver(sync).observe(document.body, { childList: true, subtree: true });
 
   apply(saved() === 'dark' ? 'dark' : 'light');
 })();

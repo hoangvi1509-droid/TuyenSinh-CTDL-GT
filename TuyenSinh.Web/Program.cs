@@ -58,6 +58,11 @@ builder.Services.AddRateLimiter(options=>{
     };
 });
 builder.Services.AddSingleton<LocalOcrService>();
+// Cloud OCR is disabled by default and only available for explicitly consented synthetic practice images.
+builder.Services.AddHttpClient("TranscriptPractice", c=>{ c.Timeout=TimeSpan.FromSeconds(30); c.MaxResponseContentBufferSize=1024*1024; })
+    .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler { AllowAutoRedirect=false });
+builder.Services.AddSingleton(sp=>new TranscriptAutoFill(sp.GetRequiredService<IConfiguration>(),
+    sp.GetRequiredService<LocalOcrService>(),sp.GetRequiredService<IHttpClientFactory>().CreateClient("TranscriptPractice")));
 // Separate store so an old V2.1 process cannot accidentally open the same demo file.
 var storePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TuyenSinhBTL","v22","admissions.sqlite3");
 // The acceptance runner sets a unique path in its own temporary directory. No migration or deletion of the regular store.
@@ -91,7 +96,7 @@ var accounts=app.Services.GetRequiredService<DemoAccounts>();
 if(pilot is not null)
 {
     accounts.CheckPilotAdministrator();
-    Console.WriteLine("V9.0 · Thử nội bộ HTTPS · Chỉ dùng hồ sơ mô phỏng.");
+    Console.WriteLine("V9.1 · Thử nội bộ HTTPS · Chỉ dùng hồ sơ mô phỏng.");
 }
 app.Use(async (context,next) => {
     if(pilot is not null)
