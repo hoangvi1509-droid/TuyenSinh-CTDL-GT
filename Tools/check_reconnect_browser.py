@@ -115,10 +115,10 @@ with sync_playwright() as p:
         page.locator("summary").filter(has_text="Bước 3 · Quá trình học THPT").click()
         page.get_by_role("button",name="Xem Tình trạng dữ liệu lớp 12",exact=True).click()
         expect(page.get_by_text("Phiếu đăng ký · Bước 3/5",exact=True)).to_be_visible()
+        expect(page.locator("label").filter(has_text="Tình trạng dữ liệu lớp 12").locator("select")).to_be_focused()
         page.locator("summary").filter(has_text="AI đọc học bạ từ ảnh (thử nghiệm)").click()
         expect(page.get_by_text("AI trực tuyến đang tắt.",exact=False)).to_be_visible()
         page.locator("summary").filter(has_text="AI đọc học bạ từ ảnh (thử nghiệm)").click()
-        expect(page.locator("label").filter(has_text="Tình trạng dữ liệu lớp 12").locator("select")).to_be_focused()
         for next_step in (4,5):
             page.get_by_role("button",name="Tiếp tục",exact=True).click()
             expect(page.get_by_text(f"Phiếu đăng ký · Bước {next_step}/5",exact=True)).to_be_visible()

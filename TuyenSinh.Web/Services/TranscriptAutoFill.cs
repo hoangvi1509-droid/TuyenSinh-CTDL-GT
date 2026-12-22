@@ -47,7 +47,6 @@ public sealed class TranscriptAutoFill
         try
         {
             if (useCloud)
-            
             {
                 if (!CloudAvailable) throw new InvalidOperationException("Chế độ AI thử nghiệm chưa được bật.");
                 if (file.Size is < 1 or > MaxCloudBytes) throw new InvalidOperationException("Ảnh lớn hơn 5 MB. Hãy chụp lại nhỏ hơn hoặc bỏ đánh dấu ô đồng ý để đọc trên máy.");
