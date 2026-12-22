@@ -1,0 +1,82 @@
+@inject DemoAccounts Accounts
+
+@if(Token is null || pairs.Count>0 || notice.Length>0)
+{
+    <section class="panel duplicate-panel" aria-label="Rà soát khả năng trùng hồ sơ">
+        <div class="duplicate-title">
+            <h2>@(Token is null?"Yêu cầu xác minh trùng hồ sơ":"Hồ sơ có thể trùng") · @pairs.Count</h2>
+            <button type="button" class="small secondary" @onclick="Refresh">Cập nhật danh sách trùng</button>
+        </div>
+        @if(notice.Length>0){<p role="status">@notice</p>}
+        @if(pairs.Count==0 && notice.Length==0){<p class="muted">Chưa có cặp nào cần xác minh.</p>}
+        @if(pairs.Count>0)
+        {
+            <p>Kiểm tra trên chứng từ trước khi kết luận. Thao tác tại đây không làm thay đổi trạng thái tuyển sinh.</p>
+            @foreach(var pair in pairs)
+            {
+                <details class="duplicate-pair" @key="(pair.Left.Id,pair.Right.Id,pair.EventId)">
+                    <summary>@pair.Reason <strong>@DecisionText(pair)</strong></summary>
+                    <div class="pair-grid">
+                        @foreach(var item in new[]{pair.Left,pair.Right})
+                        {
+                            <div>
+                                <span>@(Token is not null && item==pair.Left?"Phiếu đang giữ":Labels.Status(item.Status)) · v@(item.Revision)</span>
+                                <h3>@item.Name</h3>
+                                <p>@item.Id</p>
+                                <p>Ngày sinh @item.Birth</p>
+                                <p>@item.School</p>
+                            </div>
+                        }
+                    </div>
+                    @if(pair.Officer is not null){<p>Người ghi gần nhất · @pair.Officer</p>}
+                    <div class="actions">
+                        @if(Token is not null && pair.Decision!=DuplicateDecision.Check)
+                        {
+                            <button @onclick="()=>Save(pair,DuplicateDecision.Check)">Chuyển quản trị viên xác minh</button>
+                        }
+                        @if(pair.Decision!=DuplicateDecision.Distinct && (Token is null || pair.Decision!=DuplicateDecision.Check))
+                        {
+                            <button class="secondary" @onclick="()=>Save(pair,DuplicateDecision.Distinct)">Xác nhận khác người</button>
+                        }
+                        @if(Token is null)
+                        {
+                            <button @onclick="()=>Save(pair,DuplicateDecision.Resolved)">Đã xử lý yêu cầu</button>
+                        }
+                    </div>
+                </details>
+            }
+        }
+    </section>
+}
+@code {
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=default!;
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=default!;
+    [Parameter] public string? Token {get;set;}
+    private List<DuplicatePair> pairs=new();
+    private string notice="";
+    private static string DecisionText(DuplicatePair pair)=>pair.Decision switch
+    {
+        DuplicateDecision.Check=>"Chờ quản trị viên",
+        DuplicateDecision.Distinct=>"Khác người",
+        DuplicateDecision.Resolved=>"Đã xử lý",
+        _=>"Chưa kết luận"
+    };
+    protected override void OnInitialized()=>Refresh();
+    private void Refresh()
+    {
+        notice="";
+        try{pairs=new DuplicateReviews(Store,Accounts).Read(Actor,Token);}
+        catch(Exception){pairs.Clear();notice="Chưa thể đối chiếu. Kiểm tra phân công và quyền của phiên.";}
+    }
+    private void Save(DuplicatePair pair,DuplicateDecision choice)
+    {
+        try
+        {
+            new DuplicateReviews(Store,Accounts).Decide(Actor,Token,pair,choice);
+            Refresh();
+            if(notice.Length==0)notice=choice==DuplicateDecision.Check?"Đã chuyển cặp hồ sơ cho quản trị viên.":"Đã lưu kết luận cho hai phiên bản hiện tại.";
+        }
+        catch(InvalidOperationException){notice="Cặp hồ sơ hoặc quyền giữ đã thay đổi. Cập nhật lại trước khi ghi.";}
+        catch(Exception){notice="Không ghi được kết luận. Kiểm tra quyền và kết nối.";}
+    }
+}

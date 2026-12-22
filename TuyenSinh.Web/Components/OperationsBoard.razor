@@ -1,0 +1,76 @@
+@implements IDisposable
+@inject DemoAccounts Accounts
+<section class="panel ops-board" aria-labelledby="traffic-heading">
+    <div class="report-heading">
+        <h2 id="traffic-heading">Tiếp nhận và xử lý · @Name</h2>
+        <button class="secondary small" type="button" @onclick="Refresh">Cập nhật ngay</button>
+    </div>
+    @if(data is { } d)
+    {
+        var focus=d.Series[selected];
+        <p class="muted">60 phút gần nhất · Cập nhật mỗi 5 giây · <time data-tick="@d.At.ToUnixTimeSeconds()">@d.At.ToOffset(Intake.Vietnam).ToString("HH:mm:ss")</time> giờ Việt Nam</p>
+        <dl class="report-numbers">
+            <div><dt>Lượt tiếp nhận</dt><dd data-flow="in">@d.Received</dd></div>
+            <div><dt>Lượt ghi kết quả</dt><dd data-flow="out">@d.Completed</dd></div>
+            <div><dt>Đang thẩm định</dt><dd data-flow="held">@d.Held</dd></div>
+            <div><dt>Chờ duyệt cấp hai</dt><dd data-flow="lead">@d.Lead</dd></div>
+            <div><dt>Đề nghị cần xử lý</dt><dd data-flow="appeals">@d.Appeals</dd></div>
+        </dl>
+        <div class="ops-key"><span>Tiếp nhận</span><span>Ghi kết quả</span></div>
+        <div class="ops-chart" role="group" aria-label="Chọn một khoảng 5 phút, từ cũ đến mới">
+            @for(int i=0;i<d.Series.Length;i++)
+            {
+                int index=i;var row=d.Series[index];
+                string label=$"{row.Range}, tiếp nhận {row.Received}, ghi kết quả {row.Completed}";
+                <button type="button" title="@label" aria-label="@label" aria-pressed="@(selected==index?"true":"false")"
+                    @onclick="()=>selected=index">
+                    <span style="@Height(row.Received,d.Peak)"></span><span style="@Height(row.Completed,d.Peak)"></span>
+                </button>
+            }
+        </div>
+        <div class="ops-axis"><span>60 phút trước</span><span>30 phút trước</span><span>Hiện tại</span></div>
+        <p class="ops-focus"><strong>@focus.Range</strong> · Nhận @focus.Received lượt · Ghi @focus.Completed kết quả</p>
+        @if(d.Lead>0){<p>Trưởng ban xem @d.Lead đề xuất tại <strong>Thẩm định → Duyệt cấp hai</strong>.</p>}
+        @if(d.Appeals>0){<p>Kiểm tra các đề nghị chờ tiếp nhận hoặc đang xem xét tại <strong>Bổ sung &amp; tiến độ</strong>.</p>}
+        @if(d.Version!=Version)
+        {
+            <p class="notice">Kho có thay đổi. Báo cáo chi tiết bên dưới vẫn ở phiên bản @Version.
+                <button type="button" class="secondary small" @onclick="Reload">Nạp lại báo cáo chi tiết</button></p>
+        }
+        <details><summary>Cách tính số lượt</summary>
+            <p>Mỗi biên nhận nộp, nộp lại hoặc bổ sung là một lượt tiếp nhận. Mỗi kết quả cuối cùng được ghi là một lượt hoàn tất. Chuyển phúc tra có thể tạo lượt xử lý mà không tạo biên nhận mới. Ba chỉ số cuối là số hiện tại, không cộng dồn. Chọn cặp cột để xem khoảng 5 phút tương ứng.</p>
+        </details>
+    }
+    else{<p role="status">Chưa tải được dữ liệu. Kiểm tra kết nối và quyền quản trị.</p>}
+</section>
+
+@code {
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=null!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=null!;
+    [Parameter] public string Name {get;set;}="";
+    [Parameter] public long Version {get;set;}
+    [Parameter] public EventCallback Reload {get;set;}
+    private int selected=11;
+    private IntakeTraffic? data;
+    private bool disposed;
+    private readonly PeriodicTimer timer=new(TimeSpan.FromSeconds(5));
+    private static string Height(int count,int peak)=>$"height:{(count==0?0:Math.Max(3,100L*count/peak))}%";
+    protected override void OnParametersSet()=>Refresh();
+    protected override void OnAfterRender(bool first){if(first)_=Poll();}
+    private void Refresh()
+    {
+        try{data=Store.Traffic(Actor,Accounts);}
+        catch(Exception e) when(e is InvalidOperationException or UnauthorizedAccessException or System.Data.Common.DbException)
+        {data=null;}
+    }
+    private async Task Poll()
+    {
+        try
+        {
+            while(await timer.WaitForNextTickAsync())
+                await InvokeAsync(()=>{if(!disposed){Refresh();StateHasChanged();}});
+        }
+        catch(Exception e) when(disposed && e is InvalidOperationException or OperationCanceledException){}
+    }
+    public void Dispose(){disposed=true;timer.Dispose();}
+}
