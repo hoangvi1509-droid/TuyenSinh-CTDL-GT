@@ -43,7 +43,7 @@
 <header class="topbar">
 <button type="button" class="sidebar-toggle" aria-controls="app-sidebar" aria-expanded="@(navOpen ? "true" : "false")" aria-label="@(navOpen ? "Đóng menu chức năng" : "Mở menu chức năng")" @onclick="ToggleNav">@Ui.Icon("menu")</button>
 <div class="topbar__crumb"><span>Tuyển sinh</span><span class="topbar__sep" aria-hidden="true">/</span><strong>@(loaded ? Title : "Lỗi tải dữ liệu")</strong></div>
-@if(loaded){<div class="topbar__tools"><span class="save-chip@(dirty ? " save-chip--warn" : "")" title="@storageStatus"><span class="save-chip__dot" aria-hidden="true"></span>@(dirty ? "Chưa lưu" : "Đã lưu") <span class="save-chip__ver">@StorageLabel · v@storeVersion</span></span></div>}
+@if(loaded){<div class="topbar__tools"><span class="save-chip@(dirty ? " save-chip--warn" : "")" title="@storageStatus"><span class="save-chip__dot" aria-hidden="true"></span>@(dirty ? "Chưa lưu" : "Đã lưu") <span class="save-chip__ver">@StorageLabel · @($"v{storeVersion}")</span></span></div>}
 </header>
 @if (!loaded)
 {

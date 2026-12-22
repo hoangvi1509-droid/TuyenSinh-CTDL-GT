@@ -39,3 +39,40 @@
   .candidate-bar .theme-toggle .theme-text { position:static; width:auto; height:auto; clip:auto; }
   .candidate-bar .topbar__logout { min-height:36px; }
 }
+
+/* The former horizontal navigation theme used space-between and oversized headlines.
+   Restore the teammate's own page-heading and dashboard tokens in the new shell. */
+.app-shell .heading { justify-content:flex-start; gap:16px; align-items:center; }
+.app-shell .heading > div { flex:1; min-width:0; }
+.app-shell .heading .chip--lg { flex:0 0 44px; }
+.app-shell .heading h1 { font-size:clamp(24px,2vw,30px); margin:0 0 4px; line-height:1.2; }
+.app-shell .heading .eyebrow { color:var(--muted); font-size:12.5px; margin:0 0 3px; }
+html[data-theme="dark"] .app-shell .sidebar .sidebar__logout { color:var(--ink-text); }
+html[data-theme="dark"] .app-shell .sidebar .sidebar__logout:hover { color:#ff9a9f; }
+.app-shell .metrics article.metric,
+html[data-theme="dark"] .app-shell .metrics article.metric {
+    background:var(--paper); border:1px solid var(--line); color:var(--ink); box-shadow:var(--shadow-1);
+}
+.app-shell .metrics article.metric:not(.metric-total)::before,
+html[data-theme="dark"] .app-shell .metrics article.metric:not(.metric-total)::before { content:none; }
+.app-shell .metrics article.metric .metric__label,
+html[data-theme="dark"] .app-shell .metrics article.metric .metric__label { color:var(--ink-2); }
+.app-shell .metrics article.metric strong,
+html[data-theme="dark"] .app-shell .metrics article.metric strong { color:var(--ink); font-size:clamp(30px,2.6vw,38px); }
+.app-shell .metrics article.metric-correction strong,
+html[data-theme="dark"] .app-shell .metrics article.metric-correction strong { color:var(--st-fix); }
+.app-shell .metrics article.metric-total,
+html[data-theme="dark"] .app-shell .metrics article.metric-total { background:var(--ink-1); border-color:var(--ink-line); color:var(--ink-text); }
+.app-shell .metrics article.metric-total::before,
+html[data-theme="dark"] .app-shell .metrics article.metric-total::before { inset:0; width:auto; height:auto; background:linear-gradient(var(--grid-line) 1px,transparent 1px) 0 0/16px 16px,linear-gradient(90deg,var(--grid-line) 1px,transparent 1px) 0 0/16px 16px; }
+.app-shell .metrics article.metric-total .metric__label,
+html[data-theme="dark"] .app-shell .metrics article.metric-total .metric__label,
+.app-shell .metrics article.metric-total strong,
+html[data-theme="dark"] .app-shell .metrics article.metric-total strong { color:#fff; }
+.app-shell .metrics article.metric-total strong,
+html[data-theme="dark"] .app-shell .metrics article.metric-total strong { font-size:clamp(40px,3.6vw,54px); }
+.app-shell .metrics article.metric-total small,
+html[data-theme="dark"] .app-shell .metrics article.metric-total small { color:var(--ink-muted); }
+html[data-theme="dark"] .app-shell button.secondary:not(:disabled):not(.danger) { color:var(--ink); background:var(--paper); border-color:var(--line-strong); }
+html[data-theme="dark"] .app-shell button.secondary:not(:disabled):not(.danger):hover { background:var(--sunken); color:var(--ink); }
+html[data-theme="dark"] .app-shell .metrics .metric-correction button.secondary { color:var(--st-fix); background:var(--st-fix-bg); border-color:var(--line-strong); }

@@ -169,11 +169,16 @@ with sync_playwright() as p:
         expect(officer2.locator(".sidebar-toggle")).to_be_hidden()
         nav_click(officer2,"Tổng quan")
         expect(officer2.locator(".dash-hero")).to_be_visible()
+        expect(officer2.locator(".save-chip__ver")).to_have_text(re.compile(r" · v[0-9]+$"))
+        title_x=officer2.locator(".heading h1").bounding_box()["x"]
+        icon_x=officer2.locator(".heading .chip--lg").bounding_box()["x"]
+        assert 0<title_x-icon_x<120, "Page icon and title should remain grouped"
+        expect(officer2.locator(".metrics article")).to_have_count(5)
         if provider=="SQL Server":
-            officer2.screenshot(path="Results/sql-sandbox/v91-dashboard-light.png")
+            officer2.screenshot(path="Results/sql-sandbox/v91-dashboard-light.png",animations="disabled")
             officer2.locator(".sidebar .theme-toggle").click()
             expect(officer2.locator("html")).to_have_attribute("data-theme","dark")
-            officer2.screenshot(path="Results/sql-sandbox/v91-dashboard-dark.png")
+            officer2.screenshot(path="Results/sql-sandbox/v91-dashboard-dark.png",animations="disabled")
             officer2.locator(".sidebar .theme-toggle").click()
         nav_click(officer2,"Thẩm định")
         officer2.set_viewport_size({"width":390,"height":844})
