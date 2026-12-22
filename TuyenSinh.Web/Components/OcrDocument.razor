@@ -25,6 +25,10 @@
     }
     <div class="actions"><button type="button" disabled="@(busy || (file is null && Stored is null))" @onclick="Read">@(busy ? "Đang đọc…" : "Đọc OCR")</button><button type="button" class="secondary" disabled="@busy" @onclick="Clear">Xóa văn bản và gợi ý</button></div>
     <p role="status">@status</p>
+    @if(Year is not null && DeclaredYear is not null && gradeMode=="annual-table" && tsv.Length!=0 && !busy)
+    {
+        <TranscriptOverlay Map="map" Local="file" Stored="Stored" Page="pdfPage" @key="map" />
+    }
     </div>
     <div class="ocr-fields">
     <h4>02 · Gợi ý và so sánh phiếu khai</h4>
@@ -63,6 +67,7 @@
     [Parameter] public DocumentContent? Stored {get;set;}
     private IBrowserFile? file;
     private string raw="", tsv="", status="", gradeMode="annual-table";
+    private GradeMap? map;
     private int pdfPage=1;
     private bool busy, disposed;
     private readonly CancellationTokenSource lifetime=new();
@@ -70,9 +75,9 @@
     private List<Choice> suggestions=new();
     protected override void OnInitialized(){if(Year?.Period==SchoolYear.FirstSemester || DeclaredYear?.Period==SchoolYear.FirstSemester)gradeMode="report";}
     private void Choose(InputFileChangeEventArgs e) {file=e.File;pdfPage=1;Clear();status="Đã chọn tệp. Nhấn Đọc OCR để xử lý.";}
-    private void Clear(){raw="";tsv="";suggestions.Clear();status="";}
+    private void Clear(){map=null;raw="";tsv="";suggestions.Clear();status="";}
     private void RawChanged(){tsv="";Invalidate();status="Đã sửa văn bản: tọa độ OCR cũ không còn dùng được. Chọn chế độ dòng chuẩn hóa hoặc đọc OCR lại.";}
-    private void Invalidate()=>suggestions.Clear();
+    private void Invalidate(){suggestions.Clear();map=null;}
     private void PageChanged(){Clear();status="Đã đổi trang PDF. Nhấn Đọc OCR để tạo gợi ý mới.";}
     private async Task Read()
     {
@@ -91,6 +96,8 @@
     {
         suggestions.Clear();
         if(raw.Length>40000){status="Văn bản quá dài.";return;}
+        map=Year is not null && DeclaredYear is not null && gradeMode=="annual-table" ?
+            GradeMap.Compare(tsv,DeclaredYear) : null;
         var extracted=Year is not null && gradeMode=="report" ? GradeTableOcr.ExtractSemesterReport(tsv) : Year is not null && gradeMode=="annual-table" ? GradeTableOcr.ExtractAnnualTable(tsv) : OcrEvidenceParser.Extract(raw,Year is null?Mode:gradeMode);
         foreach(var s in extracted)suggestions.Add(new(s));
         status=suggestions.Count==0?"Chưa tìm được trường rõ ràng. Kiểm tra kiểu bảng, đọc lại ảnh rõ hoặc chọn chế độ dòng chuẩn hóa rồi nhập thủ công.":$"Có {suggestions.Count} gợi ý; chưa áp dụng.";
@@ -100,9 +107,15 @@
         if(Year is not null && DeclaredYear is not null)
         {
             var parts=suggestion.Key.Split('-');
-            if(parts.Length==2 && parts[0]=="full" && DeclaredYear.Period==SchoolYear.FullYear && int.TryParse(parts[1],out var index) && index>=0 && index<DeclaredYear.Marks.Length)
-                return DeclaredYear.Marks[index]?.ToString(CultureInfo.InvariantCulture);
-            return null; // Phiếu đăng ký chỉ khai điểm cả năm, không đối chiếu HK I/II với cả năm.
+            if(parts.Length!=2 || !int.TryParse(parts[1],out var index) || index<0 || index>=DeclaredYear.Marks.Length)return null;
+            decimal? value=parts[0] switch
+            {
+                "full" when DeclaredYear.Period==SchoolYear.FullYear=>DeclaredYear.Marks[index],
+                "t1" when DeclaredYear.Period is SchoolYear.FullYear or SchoolYear.FirstSemester=>DeclaredYear.Term1Marks[index],
+                "t2" when DeclaredYear.Period==SchoolYear.FullYear=>DeclaredYear.Term2Marks[index],
+                _=>null
+            };
+            return value?.ToString(CultureInfo.InvariantCulture);
         }
         if(Mode=="cover")return suggestion.Key switch {"name"=>Applicant?.Name,"birth"=>Applicant?.Registration?.BirthDate,"sex"=>Form?.Sex,"birthplace"=>Form?.Birthplace,"ethnicity"=>Form?.Ethnicity,_=>null};
         if(Mode=="ielts")return suggestion.Key switch {"birth"=>Applicant?.Registration?.BirthDate,"id"=>Form?.Identity,"band"=>Form?.IeltsBand?.ToString(CultureInfo.InvariantCulture),_=>null};
@@ -111,7 +124,7 @@
     private static bool? PreliminaryMatch(OcrSuggestion suggestion,string? declared)
     {
         if(string.IsNullOrWhiteSpace(declared))return null;
-        if((suggestion.Key=="band" || suggestion.Key.StartsWith("full-",StringComparison.Ordinal)) && decimal.TryParse(suggestion.Value,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var a) && decimal.TryParse(declared,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var b))return a==b;
+        if((suggestion.Key=="band" || suggestion.Key.StartsWith("full-",StringComparison.Ordinal) || suggestion.Key.StartsWith("t1-",StringComparison.Ordinal) || suggestion.Key.StartsWith("t2-",StringComparison.Ordinal)) && decimal.TryParse(suggestion.Value,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var a) && decimal.TryParse(declared,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var b))return a==b;
         string Normalize(string s)=>string.Join(" ",s.Normalize(System.Text.NormalizationForm.FormC).Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
         return Normalize(suggestion.Value)==Normalize(declared);
     }

@@ -108,8 +108,20 @@ public sealed class LocalOcrService(IConfiguration config)
     public Task<byte[]> PageImage(DocumentContent file,int page,CancellationToken ct)
     {
         if(file.Info.Mime!="application/pdf" && page==1)return Task.FromResult(file.Data);
-        return WithSourceAsync<byte[]>(file.Info.Name,file.Data.LongLength,_=>new MemoryStream(file.Data,false),page,ct,async(input,dir,ext,token)=>
+        return RenderPage(file.Info.Name,file.Data.LongLength,_=>new MemoryStream(file.Data,false),page,ct);
+    }
+    public Task<byte[]> LocalPageImage(IBrowserFile file,int page,CancellationToken ct)
+        =>RenderPage(file.Name,file.Size,c=>file.OpenReadStream(MaxBytes,c),page,ct);
+
+    private Task<byte[]> RenderPage(string name,long size,Func<CancellationToken,Stream> open,int page,CancellationToken ct)
+    {
+        return WithSourceAsync<byte[]>(name,size,open,page,ct,async(input,dir,ext,token)=>
         {
+            if(ext!=".pdf")
+            {
+                if(page!=1)throw new InvalidOperationException();
+                return await File.ReadAllBytesAsync(input,token);
+            }
             string n=page.ToString(System.Globalization.CultureInfo.InvariantCulture);
             string target=Path.Combine(dir,"highlight");
             await Run(config["Ocr:PdfToPpm"]??"pdftoppm",["-f",n,"-l",n,"-r","200","-scale-to","2400","-png","-singlefile",input,target],token);

@@ -537,6 +537,24 @@ with sync_playwright() as p:
                 source.get_by_role("button",name="Tệp tiếp").click()
                 expect(source.locator("document-preview p").first).to_contain_text("A_02_")
                 expect(source.locator(".stored-ocr textarea")).to_have_value("")
+                if provider=="SQL Server":
+                    sheet=officer.locator(".transcript-year").nth(2)
+                    sheet.locator(".local-ocr").first.locator("summary").click()
+                    picker=sheet.locator(".ocr-document").first
+                    img=Path(__file__).resolve().parents[1]/"Data"/"OcrDemo"/"Bang_CaNam_gia_lap.png"
+                    picker.locator('input[type=file]').set_input_files(img)
+                    picker.get_by_role("button",name="Đọc OCR",exact=True).click()
+                    overlay=picker.locator(".grade-overlay")
+                    expect(overlay.get_by_role("status")).to_contain_text("Toán · Cả năm · Phiếu 8,4 · Ảnh 7,8",timeout=65000)
+                    expect(overlay.locator("canvas")).to_have_count(2)
+                    assert overlay.locator("canvas").first.evaluate("c=>c.width>0 && c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((x,i,d)=>i%4==0&&x==186&&d[i+1]==35&&d[i+2]==52)")
+                    if overlay.locator(".grade-gap").count()>1:
+                        overlay.locator(".grade-gap").nth(1).click()
+                        expect(overlay.get_by_role("status")).to_contain_text("Ô 2")
+                    picker.locator("textarea").fill("Đã chỉnh sửa")
+                    expect(overlay).to_have_count(0)
+                    sheet.locator(".local-ocr").first.locator("summary").click()
+                    print("V8.4: numbered score boxes, exact mismatch and crop, invalidate on edit: PASS")
             else:
                 expect(source.locator(".source-missing")).to_contain_text("Chứng nhận gia đình liệt sĩ")
                 source.locator("select").first.select_option("3")
