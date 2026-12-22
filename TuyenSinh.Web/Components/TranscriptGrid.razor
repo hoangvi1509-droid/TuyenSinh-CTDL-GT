@@ -5,8 +5,8 @@
         <summary>Học bạ lớp @grade · @row.Period</summary>
         
         <label>Kỳ dữ liệu<select @bind="row.Period"><option value="@SchoolYear.FullYear">Cả năm</option><option value="@SchoolYear.FirstSemester">Học kỳ I</option><option value="@SchoolYear.Missing">Chưa có</option></select></label>
-        <OcrDocument Title="@($"OCR bảng điểm lớp {grade}")" Year="row" DeclaredYear="@(i < DeclaredRows.Length ? DeclaredRows[i] : null)" OnApplied="Refresh" @key="row" />
-        <LocalDocument Title="@($"Trang tổng hợp học tập/rèn luyện lớp {grade} (nếu có)")" />
+        <details class="local-ocr"><summary>Đọc OCR từ tệp khác trên máy</summary><OcrDocument Title="@($"OCR bảng điểm lớp {grade}")" Year="row" DeclaredYear="@(i < DeclaredRows.Length ? DeclaredRows[i] : null)" OnApplied="Refresh" @key="row" /></details>
+        <details class="local-ocr"><summary>Xem tệp phụ trên máy</summary><LocalDocument Title="@($"Trang tổng hợp học tập/rèn luyện lớp {grade} (nếu có)")" /></details>
         <div class="fields form-columns">
             <label>Trường<input @bind="row.School" /></label>
             
