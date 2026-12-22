@@ -1,4 +1,14 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V8.0 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V9.0 (mô phỏng)
+
+**Bản diễn tập với dữ liệu giả lập.** Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
+
+| Phiên bản | Thao tác chính |
+|---|---|
+| [V8.1](Docs/V8_1.md) | Nộp đồng thời và kiểm tra biên nhận |
+| [V8.2](Docs/V8_2.md) | Lập lịch sao lưu và phục hồi vào kho riêng |
+| [V8.3](Docs/V8_3.md) | Đọc điểm hai học kỳ và cả năm ở bước 3 |
+| [V8.4](Docs/V8_4.md) | Xem vị trí các ô điểm chênh lệch trên ảnh |
+| [V8.5](Docs/V8_5.md) | Mở bảng điều hành trong Thống kê |
 
 [Chạy thử HTTPS trong mạng nội bộ](Docs/V8_0.md)
 
@@ -10,7 +20,7 @@
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
 
-## Chạy thử nhanh V8.0
+## Chạy thử nhanh V9.0
 
 Mở `TuyenSinh.sln` bằng Visual Studio, chọn `TuyenSinh.Web` làm dự án khởi động và nhấn Ctrl+F5. Truy cập [hướng dẫn theo vai trò](http://localhost:5217/huong-dan.html) trên máy chạy ứng dụng. Để thử đồng thời hai vai trò, dùng cửa sổ thường cho thí sinh và cửa sổ riêng tư cho cán bộ. Dùng hai phiên khác nhau để tránh thay đổi tài khoản của tab đang thao tác.
 

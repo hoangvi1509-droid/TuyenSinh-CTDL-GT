@@ -37,3 +37,9 @@ window.tsPhotoQuality = async root => {
     } catch {return null;}
     finally{URL.revokeObjectURL(url);}
 };
+
+window.tsResetUpload = root => {
+    const picker = root.querySelector('.single-upload input[type=file]');
+    if (!picker) throw new Error('Missing upload control');
+    picker.value = '';
+};

@@ -45,6 +45,7 @@ jobs:
           node --check TuyenSinh.Web/wwwroot/appeal.js
           node --check TuyenSinh.Web/wwwroot/routing.js
           node --check TuyenSinh.Web/wwwroot/region.js
+          node --check TuyenSinh.Web/wwwroot/grade-photo.js
           python -m py_compile Tools/check_lan_pilot.py
       - name: Check PowerShell pilot launcher syntax
         shell: pwsh
@@ -93,7 +94,7 @@ jobs:
       - name: Install local OCR engines
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y tesseract-ocr tesseract-ocr-vie poppler-utils
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-vie poppler-utils libnss3-tools
       - name: Start disposable local SQL Server and verify
         env:
           TUYENSINH_OCR_ENGINE_TEST: '1'
@@ -130,6 +131,8 @@ jobs:
           wait "$webpid" || true
           webpid=""
           python -u Tools/check_lan_pilot.py 2>&1 | tee Results/sql-sandbox/https-pilot.log
+      - name: Check release evidence from this run
+        run: python Tools/check_release.py Results/sql-sandbox
       - name: Preserve SQL sandbox evidence
         if: always()
         uses: actions/upload-artifact@v4

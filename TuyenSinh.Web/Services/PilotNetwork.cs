@@ -36,6 +36,13 @@ public sealed record PilotNetwork(Uri Origin,IPAddress Bind,System.Net.IPNetwork
         return new(uri,ip,subnet);
     }
 
+    public static string ClientKey(HttpContext context,bool pilot)
+    {
+        if(!pilot)return "classroom";
+        var addr=context.Connection.RemoteIpAddress;
+        return addr is null?"unavailable":(addr.IsIPv4MappedToIPv6?addr.MapToIPv4():addr).ToString();
+    }
+
     public bool Accept(HttpContext context)
     {
         static IPAddress? V4(IPAddress? ip)=>ip?.IsIPv4MappedToIPv6==true?ip.MapToIPv4():ip;

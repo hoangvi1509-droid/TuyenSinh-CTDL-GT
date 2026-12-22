@@ -42,9 +42,20 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(options=>{
     options.RejectionStatusCode=429;
-    options.AddFixedWindowLimiter("activate-officer",o=>{o.PermitLimit=10;o.Window=TimeSpan.FromMinutes(1);o.QueueLimit=0;});
-    options.AddFixedWindowLimiter("demo-login",o=>{o.PermitLimit=12;o.Window=TimeSpan.FromMinutes(1);o.QueueLimit=0;});
-    options.AddFixedWindowLimiter("candidate-access",o=>{o.PermitLimit=12;o.Window=TimeSpan.FromMinutes(1);o.QueueLimit=0;});
+    // A busy workstation in the pilot must not exhaust the entire room's allowance.
+    // Only use the peer established by Kestrel, after the pilot network check.
+    void Limit(string name,int count)=>options.AddPolicy<string>(name,context=>
+        RateLimitPartition.GetFixedWindowLimiter(PilotNetwork.ClientKey(context,pilot is not null),
+            _=>new FixedWindowRateLimiterOptions{PermitLimit=count,Window=TimeSpan.FromMinutes(1),QueueLimit=0}));
+    Limit("activate-officer",10);
+    Limit("demo-login",12);
+    Limit("candidate-access",12);
+    options.OnRejected=async (rejection,token)=>{
+        var response=rejection.HttpContext.Response;
+        response.Headers["Retry-After"]="60";
+        response.ContentType="text/plain; charset=utf-8";
+        await response.WriteAsync("Đã tới giới hạn thao tác. Hãy đợi một phút rồi thử lại.",token);
+    };
 });
 builder.Services.AddSingleton<LocalOcrService>();
 // Separate store so an old V2.1 process cannot accidentally open the same demo file.
@@ -80,13 +91,15 @@ var accounts=app.Services.GetRequiredService<DemoAccounts>();
 if(pilot is not null)
 {
     accounts.CheckPilotAdministrator();
-    Console.WriteLine("V8.0 · Thử nội bộ HTTPS · Chỉ dùng hồ sơ mô phỏng.");
+    Console.WriteLine("V9.0 · Thử nội bộ HTTPS · Chỉ dùng hồ sơ mô phỏng.");
 }
 app.Use(async (context,next) => {
     if(pilot is not null)
     {
         if(!pilot.Accept(context)){context.Response.StatusCode=403;return;}
         context.Response.Headers["X-Frame-Options"]="DENY";
+        context.Response.Headers["Cross-Origin-Resource-Policy"]="same-origin";
+        context.Response.Headers["Permissions-Policy"]="camera=(), microphone=(), geolocation=()";
         context.Response.Headers["Content-Security-Policy"]="frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
     }
     else
@@ -97,7 +110,9 @@ app.Use(async (context,next) => {
         if(host is not ("localhost" or "127.0.0.1" or "[::1]" or "::1")){context.Response.StatusCode=403;return;}
     }
     context.Response.Headers["X-Content-Type-Options"]="nosniff";
-    context.Response.Headers["Referrer-Policy"]="no-referrer";
+    // A same-origin browser form needs its Origin on POST. Keep lookup URLs out of referrers.
+    context.Response.Headers["Referrer-Policy"]=pilot is not null && !context.Request.Path.StartsWithSegments("/print")
+        ?"same-origin":"no-referrer";
     if(!context.Request.Path.StartsWithSegments("/_framework"))context.Response.Headers["Cache-Control"]="no-store";
     await next(context);
 });

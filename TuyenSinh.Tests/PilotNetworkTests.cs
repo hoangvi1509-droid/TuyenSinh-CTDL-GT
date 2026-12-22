@@ -48,6 +48,23 @@ namespace TuyenSinh.Tests;
         foreach(string url in new[]{"http://tuyensinh.lab.test","https://192.168.35.2","https://localhost",Origin+"/folder",Origin+"?id=5","https://a:b@internal.test"})
             Assert.ThrowsException<InvalidOperationException>(()=>PilotNetwork.Parse(url,"192.168.35.10","192.168.35.0/24"));
     }
+    [TestMethod] public void WorkstationsHaveSeparateLimitsButCannotChooseTheKey()
+    {
+        var one=Example();var two=Example();
+        two.Connection.RemoteIpAddress=IPAddress.Parse("192.168.35.81");
+        Assert.AreNotEqual(PilotNetwork.ClientKey(one,true),PilotNetwork.ClientKey(two,true));
+        Assert.AreEqual(PilotNetwork.ClientKey(one,false),PilotNetwork.ClientKey(two,false));
+        one.Request.Headers["X-Forwarded-For"]="192.168.35.81";
+        one.Connection.RemoteIpAddress=IPAddress.Parse("::ffff:192.168.35.80");
+        Assert.AreEqual("192.168.35.80",PilotNetwork.ClientKey(one,true));
+    }
+    [TestMethod] public void BrowserFormRequiresExactSource()
+    {
+        var policy=Policy();var c=Example();c.Request.Method="POST";
+        c.Request.Headers.Origin="null";Assert.IsFalse(policy.Accept(c));
+        c.Request.Headers.Origin=Origin;Assert.IsTrue(policy.Accept(c));
+        c.Request.Headers.Origin=Origin+"/";Assert.IsFalse(policy.Accept(c));
+    }
     [TestMethod] public void RehearsalStaysOnLoopback()
     {
         var p=PilotNetwork.Parse("https://127.0.0.1:55217","127.0.0.1","127.0.0.1/32");
