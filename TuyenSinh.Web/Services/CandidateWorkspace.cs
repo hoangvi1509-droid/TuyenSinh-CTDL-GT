@@ -42,12 +42,19 @@ public sealed class CandidateWorkspace(SqliteWorkspaceStore store, DemoAccounts 
     {
         var saved=store.LoadOrCreate();if(saved.Version!=expected)throw new InvalidOperationException("Kho đã thay đổi. Nạp lại tiến độ trước khi nộp hoặc bổ sung.");return saved;
     }
-    public CandidateView Submit(ClaimsPrincipal user,long expected,Applicant proposed,DemoPhoneVerification otp,string? draftTag=null,Guid? requestId=null)
+    public CandidateView Submit(ClaimsPrincipal user,long expected,Applicant proposed,DemoPhoneVerification otp,string? draftTag=null,Guid? requestId=null,bool firstSubmission=false)
     {
         var own=RequireCurrentAccess(user);
         if(proposed.Id!=own.ApplicantId || proposed.Registration is not RegistrationDetails detail || detail.Phone!=own.Phone || detail.Form2026 is null)
             throw new UnauthorizedAccessException("Phiếu phải thuộc đúng phiên hồ sơ và số điện thoại mẫu đã chọn.");
         var request=SubmissionRequest.Create(requestId,"Nộp phiếu",proposed);
+        if(firstSubmission)
+        {
+            var receipt=store.SubmitFirst(own,request,proposed,otp,draftTag,()=>{
+                if(accounts.RequireCandidate(user)!=own)throw new UnauthorizedAccessException();
+            });
+            return Load(user) with {Receipt=receipt};
+        }
         return SubmitOnce(user,own,request,expected,draftTag,ws=>{
             var existing=ws.Find(own.ApplicantId);
             if(existing is not null && existing.Status!=FileStatus.NeedsCorrection)

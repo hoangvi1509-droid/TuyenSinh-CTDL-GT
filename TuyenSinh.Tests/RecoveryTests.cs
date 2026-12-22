@@ -43,6 +43,35 @@ public class RecoveryTests
         otp=new(clock);
         Assert.IsTrue(otp.Confirm(otp.Issue("Demo@12345",a.Id,own.Phone),a.Id,own.Phone));
     }
+    [TestMethod] public async Task ConcurrentFirstSubmissionsAndReplayUseOneQueue()
+    {
+        var other=store.CreateCandidateAccess("0900000001").Identity;
+        var login=accounts.OpenCandidateSession(other)!;
+        var data=Exam2026.Sample();data.Identity="CC-MAU-NEW";
+        var b=a with {Id=other.ApplicantId,Registration=a.Registration! with {Form2026=data}};
+        var otp2=new DemoPhoneVerification(clock);
+        Assert.IsTrue(otp2.Confirm(otp2.Issue("Demo@12345",b.Id,other.Phone),b.Id,other.Phone));
+        Guid key=Guid.NewGuid();
+        CandidateView First()=>portal.Submit(candidate,version,a,otp,requestId:key,firstSubmission:true);
+        var tasks=await Task.WhenAll(Task.Run(First),Task.Run(First),
+            Task.Run(()=>portal.Submit(login,version,b,otp2,firstSubmission:true)));
+        Assert.AreEqual(tasks[0].Receipt,tasks[1].Receipt);
+        Assert.AreNotEqual(tasks[0].Receipt,tasks[2].Receipt);
+        var after=store.LoadOrCreate();
+        Assert.AreEqual(version+2,after.Version);
+        CollectionAssert.AreEquivalent(new[]{a.Id,b.Id},after.Workspace.Pending());
+        Assert.ThrowsException<InvalidOperationException>(()=>portal.Submit(candidate,version,a,otp,firstSubmission:true));
+        Assert.ThrowsException<InvalidOperationException>(()=>portal.Submit(candidate,version,a with {Name="Khác"},otp,requestId:key,firstSubmission:true));
+    }
+
+    [TestMethod] public void FirstSubmissionRequiresValidOtpAndCurrentDraft()
+    {
+        Assert.ThrowsException<InvalidOperationException>(()=>portal.Submit(candidate,version,a,otp,"stale",firstSubmission:true));
+        Assert.ThrowsException<InvalidOperationException>(()=>portal.Submit(candidate,version,a,new DemoPhoneVerification(clock),firstSubmission:true));
+        Assert.AreEqual(version,store.LoadOrCreate().Version);
+        Assert.IsNotNull(portal.Submit(candidate,version,a,otp,firstSubmission:true).Receipt);
+    }
+
     private ClaimsPrincipal EnableLead()
     {
         var admin=accounts.SignIn("admin","QuanTri!Demo22")!;

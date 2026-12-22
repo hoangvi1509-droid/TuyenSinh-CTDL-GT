@@ -19,7 +19,7 @@ internal static class ParallelAdmissionChecks
         var portal=new CandidateWorkspace(store,accounts);
         long version=store.Save(new AdmissionWorkspace(),store.LoadOrCreate().Version,true);
         const int clients=12,reads=5;
-        var logins=new List<(System.Security.Claims.ClaimsPrincipal User,string Id,string Receipt)>();
+        var requests=new List<(System.Security.Claims.ClaimsPrincipal User,Applicant Form,DemoPhoneVerification Otp,Guid Key)>();
         for(int index=0;index<clients;index++)
         {
             var own=store.CreateCandidateAccess("0900000001").Identity;
@@ -30,10 +30,28 @@ internal static class ParallelAdmissionChecks
                 Registration:new("2008-01-01",y.School,own.Phone,RegistrationRules.NoPriority,f));
             var otp=new DemoPhoneVerification();
             Check(otp.Confirm(otp.Issue("Demo@12345",own.ApplicantId,own.Phone),own.ApplicantId,own.Phone));
-            var result=portal.Submit(user,version,form,otp,requestId:Guid.NewGuid());
-            logins.Add((user,own.ApplicantId,result.Receipt!.Code));
-            version=result.Version;
+            requests.Add((user,form,otp,Guid.NewGuid()));
         }
+        var signal=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writes=requests.Append(requests[0]).Select(async client=>{
+            await signal.Task;
+            long now=Stopwatch.GetTimestamp();
+            var result=portal.Submit(client.User,version,client.Form,client.Otp,requestId:client.Key,firstSubmission:true);
+            Check(result.Applicant?.Id==client.Form.Id && result.Receipt?.Revision==1);
+            return (client.User,Id:client.Form.Id,Receipt:result.Receipt!.Code,Position:result.QueuePosition!.Value,
+                Elapsed:Stopwatch.GetElapsedTime(now).TotalMilliseconds);
+        }).ToArray();
+        var wall=Stopwatch.StartNew();
+        signal.SetResult(true);
+        var results=await Task.WhenAll(writes);
+        wall.Stop();
+        Check(results[0].Receipt==results[^1].Receipt);
+        var logins=results.Take(clients).OrderBy(x=>x.Position).ToList();
+        version+=clients;
+        Check(logins.Select(x=>x.Position).SequenceEqual(Enumerable.Range(1,clients)) &&
+            logins.Select(x=>x.Receipt).SequenceEqual(logins.Select(x=>x.Receipt).OrderBy(x=>x,StringComparer.Ordinal)));
+        var elapsed=results.Select(x=>x.Elapsed).Order().ToArray();
+        Console.WriteLine(FormattableString.Invariant($"V8.1: SQL concurrent submissions={results.Length} receipts={clients} p50_ms={elapsed[elapsed.Length/2]:F1} p95_ms={elapsed[(int)Math.Ceiling(.95*elapsed.Length)-1]:F1} wall_ms={wall.ElapsedMilliseconds} one replay + FIFO: PASS"));
         Check(logins.Select(x=>x.Receipt).Distinct().Count()==clients);
         void Read(int index)
         {

@@ -193,6 +193,39 @@ public sealed partial class SqliteWorkspaceStore
         var previous=AdmissionWorkspace.Restore(RequireVersion(c,t,expectedVersion));
         if(workspace.All().Any(a=>previous.Find(a.Id) is null))RequireWindow(c,t);
         if(own is not null){RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);CheckDraftTag(c,t,own.ApplicantId,draftTag);EraseDraft(c,t,own.ApplicantId);}
+        WriteSnapshot(c,t,previous,workspace,snapshot,expectedVersion,reset,own,request);
+        t.Commit();return checked(expectedVersion+1);
+    }
+
+    // New applicants share a queue, not a draft. Read the queue after obtaining the writer lock.
+    internal SubmissionReceipt SubmitFirst(CandidateIdentity own,SubmissionRequest request,Applicant proposed,
+        DemoPhoneVerification otp,string? draftTag,Action authorize)
+    {
+        EnsureReady();
+        using var c=Open();using var t=BeginStore(c);
+        authorize();
+        RequireGrant(c,t,own);
+        if(ReadReceipt(c,t,own,request) is { } replay){t.Commit();return replay;}
+        var current=ReadWorkspace(c,t);
+        if(current.Workspace.Find(own.ApplicantId) is not null)
+            throw new InvalidOperationException("Hồ sơ đã được nộp. Cập nhật tiến độ trước khi tiếp tục.");
+        RequireWindow(c,t);
+        PurgeExpiredDrafts(c,t);
+        CheckDraftTag(c,t,own.ApplicantId,draftTag);
+        var next=AdmissionWorkspace.Restore(current.Workspace.SnapshotJson());
+        next.SubmitRegistration(proposed,otp);
+        if(!next.CheckInvariant())throw new InvalidOperationException("Hàng chờ không hợp lệ.");
+        var snapshot=next.SnapshotJson();
+        _=AdmissionWorkspace.Restore(snapshot);
+        EraseDraft(c,t,own.ApplicantId);
+        WriteSnapshot(c,t,current.Workspace,next,snapshot,current.Version,false,own,request);
+        var receipt=ReadReceipt(c,t,own,request)??throw new InvalidOperationException("Chưa thể xác nhận biên nhận.");
+        t.Commit();return receipt;
+    }
+
+    private void WriteSnapshot(DbConnection c,DbTransaction t,AdmissionWorkspace previous,AdmissionWorkspace workspace,
+        string snapshot,long expectedVersion,bool reset,CandidateIdentity? own,SubmissionRequest? request)
+    {
         if(reset){using var erase=Command(c,t,"DELETE FROM appeal_cases; DELETE FROM edit_history; DELETE FROM submission_receipts; DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM review_waiters; DELETE FROM review_opinions; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
         else
         {
@@ -204,7 +237,6 @@ public sealed partial class SqliteWorkspaceStore
         if(sqlServer)WriteRelational(c,t,workspace,reset);
         if(own is not null && request is not null)
             InsertSubmission(c,t,own.ApplicantId,request,workspace.Find(own.ApplicantId)!.Revision);
-        t.Commit();return checked(expectedVersion+1);
     }
     private static Applicant RequireApplicant(DbConnection c,DbTransaction t,long version,string id)
         => AdmissionWorkspace.Restore(RequireVersion(c,t,version)).Find(id) ?? throw new InvalidOperationException("Hồ sơ chưa được lưu.");
