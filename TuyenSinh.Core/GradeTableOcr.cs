@@ -99,6 +99,10 @@ public static class GradeTableOcr
 
     // The same column and conflict rules feed both OCR consumers.
     public static List<AnnualCell> AnnualCells(string tsv)
+        =>TranscriptCells(tsv).Where(x=>x.Column==2).ToList();
+
+    /// <summary>Located cells from the three printed columns. Never infer an annual mark.</summary>
+    public static List<AnnualCell> TranscriptCells(string tsv)
     {
         var result=new List<AnnualCell>();
         ParseAnnual(tsv,result);
@@ -136,7 +140,8 @@ public static class GradeTableOcr
             if(rows.Count==0||Math.Abs(rows[^1][0].CenterY-w.CenterY)>Math.Max(3,Math.Min(rows[^1][0].Height,w.Height)*.55))rows.Add(new());
             rows[^1].Add(w);
         }
-        var coordinates=new Word?[Exam2026.Subjects.Length];
+        var coordinates=new Word?[Exam2026.Subjects.Length,3];
+        var occurrences=new int[Exam2026.Subjects.Length];
         var values=new decimal?[Exam2026.Subjects.Length,3];var conflicts=new bool[Exam2026.Subjects.Length,3];
         foreach(var row in rows)
         {
@@ -150,18 +155,21 @@ public static class GradeTableOcr
             string subject=Fold(name.ToString()).TrimStart('0','1','2','3','4','5','6','7','8','9');int index=-1;
             for(int i=0;i<Exam2026.Subjects.Length;i++)if(subject==Fold(Exam2026.Subjects[i])||(i==7&&(subject is "ngoaingu1tienganh" or "ngoaingu1" or "tienganh"))){index=i;break;}
             if(index<0)continue;
+            occurrences[index]++;
             for(int j=0;j<3;j++)
             {
                 if(conflicts[index,j]||!SingleNumber(cells[j],out var value))continue;
-                if(j==2)coordinates[index]=cells[j][0];
+                coordinates[index,j]=cells[j][0];
                 if(values[index,j].HasValue&&values[index,j]!=value){values[index,j]=null;conflicts[index,j]=true;}else values[index,j]=value;
             }
         }
         if(selected is not null)
         {
-            for(int i=0;i<coordinates.Length;i++)
-                if(values[i,2] is decimal mark && mark==decimal.Round(mark,1) && coordinates[i] is Word w && w.Page==1)
-                    selected.Add(new AnnualCell(i,mark,w.X,w.Y,w.Width,w.Height,w.Confidence));
+            for(int column=2;column>=0;column--)
+                for(int i=0;i<occurrences.Length;i++)
+                    if(occurrences[i]==1 && values[i,column] is decimal mark && mark==decimal.Round(mark,1) &&
+                        coordinates[i,column] is Word w && w.Page==1 && w.Confidence<=100)
+                        selected.Add(new AnnualCell(i,mark,w.X,w.Y,w.Width,w.Height,w.Confidence,column));
         }
         var result=new List<OcrSuggestion>();string[] keys=["t1","t2","full"];string[] labels=["HK I","HK II","Cả năm"];
         for(int i=0;i<Exam2026.Subjects.Length;i++)for(int j=0;j<3;j++)if(values[i,j] is decimal v)result.Add(new($"{keys[j]}-{i}",Exam2026.Subjects[i]+" / "+labels[j]+" (tọa độ)",v.ToString(CultureInfo.InvariantCulture)));

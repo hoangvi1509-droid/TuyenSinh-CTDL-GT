@@ -42,4 +42,39 @@ public class GradePhotoTests
         y.Period=SchoolYear.FirstSemester;
         Assert.ThrowsException<InvalidOperationException>(()=>MarkChange.Apply(y,[new(0,7.8m,10m)]));
     }
+
+    [TestMethod] public void EachColumnKeepsItsOwnCoordinatesAndZero()
+    {
+        var cells=GradeTableOcr.TranscriptCells(Header+Row(100,"0"));
+        Assert.AreEqual(3,cells.Count);
+        Assert.AreEqual(400,cells.Single(c=>c.Column==0).X);
+        Assert.AreEqual(8.1m,cells.Single(c=>c.Column==1).Mark);
+        Assert.AreEqual(0m,cells.Single(c=>c.Column==2).Mark);
+        Assert.AreEqual(0,GradeTableOcr.TranscriptCells(Header+Row(100,"8")+Row(140,"8")).Count);
+        Assert.AreEqual(2,GradeTableOcr.TranscriptCells(Header+Row(100,"9",44)).Count);
+    }
+    [TestMethod] public void BatchProtectsOtherColumnsAndReassessment()
+    {
+        var y=new SchoolYear();y.ReassessmentMarks[0]=6m;
+        MarkChange[] edits=[new(0,null,7.2m,0),new(0,null,8.1m,1),new(0,null,7.8m)];
+        MarkChange.Apply(y,edits);
+        Assert.AreEqual(7.2m,y.Term1Marks[0]);Assert.AreEqual(8.1m,y.Term2Marks[0]);
+        Assert.AreEqual(7.8m,y.Marks[0]);Assert.AreEqual(6m,y.ReassessmentMarks[0]);
+        y.Marks[0]=9;
+        Assert.ThrowsException<InvalidOperationException>(()=>MarkChange.Apply(y,edits,true));
+        Assert.AreEqual(7.2m,y.Term1Marks[0]);
+        y.Marks[0]=7.8m;MarkChange.Apply(y,edits,true);
+        Assert.IsNull(y.Marks[0]);Assert.IsNull(y.Term2Marks[0]);Assert.IsNull(y.Term1Marks[0]);
+    }
+    [TestMethod] public void FirstSemesterNeverFillsLaterColumns()
+    {
+        var y=new SchoolYear{Period=SchoolYear.FirstSemester};
+        MarkChange a=new(0,null,0,0);
+        Assert.ThrowsException<InvalidOperationException>(()=>MarkChange.Apply(y,[a,new(0,null,9,1)]));
+        Assert.ThrowsException<InvalidOperationException>(()=>MarkChange.Apply(y,[a,a]));
+        Assert.IsNull(y.Term1Marks[0]);
+        MarkChange.Apply(y,[a]);Assert.AreEqual(0m,y.Term1Marks[0]);Assert.IsNull(y.Marks[0]);
+        y.Period=SchoolYear.Missing;
+        Assert.ThrowsException<InvalidOperationException>(()=>MarkChange.Apply(y,[a]));
+    }
 }

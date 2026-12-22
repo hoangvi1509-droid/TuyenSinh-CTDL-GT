@@ -5,7 +5,7 @@
 @implements IDisposable
 
 <details class="grade-photo" @ref="root">
-    <summary>Điền điểm cả năm từ ảnh học bạ</summary>
+    <summary>Điền điểm học kỳ và cả năm từ ảnh học bạ</summary>
     <p>Chọn lớp rồi chọn ảnh chụp thẳng, đủ tiêu đề HK I, HK II và Cả năm. Ảnh chỉ dùng để đọc điểm trên máy chủ cục bộ. Bạn vẫn cần đính kèm chứng từ sau khi nộp.</p>
     <div class="photo-tools">
         <label>Lớp trên ảnh
@@ -16,7 +16,7 @@
         <label>Ảnh học bạ · tối đa 10 MB
             <InputFile OnChange="Choose" accept="image/jpeg,image/png,image/webp" disabled="@busy" />
         </label>
-        <button class="secondary" type="button" disabled="@(busy || file is null || !FullYear)" @onclick="Read">
+        <button class="secondary" type="button" disabled="@(busy || file is null || !CanRead)" @onclick="Read">
             @(busy?"Đang đọc ảnh…":"Đọc điểm từ ảnh")
         </button>
     </div>
@@ -24,33 +24,39 @@
     {
         <ul class="photo-check">@foreach(var tip in quality){<li>@tip</li>}</ul>
     }
-    @if(!FullYear)
+    @if(!CanRead)
     {
-        <p>Chưa có kết quả cả năm lớp @(grade+10). Không dùng điểm học kỳ thay thế.</p>
+        <p>Chọn kỳ đã có kết quả ở lớp @(grade+10) trước khi đọc.</p>
     }
+    @if(Rows[grade].Period==SchoolYear.FirstSemester){<p>Chỉ gợi ý cột HK I. Điểm cả năm sẽ để trống.</p>}
     <p role="status" class="photo-status">@status</p>
-    @if(options.Count>0 && FullYear)
+    @if(options.Count>0 && CanRead)
     {
         <div class="photo-grid">
             <div>
                 <h3>Điểm lớp @(grade+10)</h3>
-                <p>Chọn từng môn đã kiểm tra. Nếu điểm trên phiếu khác ảnh, ô đã chọn sẽ được thay thế.</p>
+                <p>Kiểm tra trước khi điền. Từng ô có điểm khác phải được chọn riêng. Điểm tin cậy do OCR báo, không phải xác suất đúng.</p>
+                <div class="photo-actions">
+                    <button type="button" class="secondary small" @onclick="SelectEmpty">Chọn ô trống từ 80 điểm tin cậy</button>
+                    <button type="button" class="secondary small" @onclick="ClearSelection">Bỏ chọn</button>
+                </div>
                 @foreach(var row in options)
                 {
                     var cell=row.Cell;
                     var label=Exam2026.Subjects[cell.Subject];
-                    <div class="photo-choice" data-subject="@cell.Subject">
+                    <div class="photo-choice" data-subject="@(cell.Column==2 ? cell.Subject.ToString() : null)" data-period="@cell.Column" data-index="@cell.Subject">
                         <label><input type="checkbox" @bind="row.Checked" disabled="@(row.Before==cell.Mark)" />
-                            <span><strong>@label</strong> · @Score(cell.Mark)
+                            <span><strong>@label · @cell.Label</strong> · @Score(cell.Mark)
+                            <small>OCR @decimal.Truncate(cell.Confidence)/100</small>
                             <small>@(row.Before==cell.Mark?"Đã khớp phiếu":row.Before is decimal old?"Đang có "+Score(old):"Ô trống")</small></span>
                         </label>
-                        <button type="button" class="small secondary" aria-label="Xem ô điểm @label" disabled="@drawing" @onclick="()=>Zoom(cell)">Xem ô</button>
+                        <button type="button" class="small secondary" aria-label="Xem ô điểm @label @cell.Label" disabled="@drawing" @onclick="()=>Zoom(cell)">Xem ô</button>
                     </div>
                 }
                 <button type="button" disabled="@(Selected==0 || drawing)" @onclick="Apply">Điền @Selected ô đã chọn</button>
             </div>
             <aside class="photo-zoom">
-                <h3>@(shown is null?"Đối chiếu ảnh gốc":Exam2026.Subjects[shown.Subject]+" · cả năm lớp "+(grade+10))</h3>
+                <h3>@(shown is null?"Đối chiếu ảnh gốc":Exam2026.Subjects[shown.Subject]+" · "+shown.Label+" lớp "+(grade+10))</h3>
                 <canvas @key="canvasKey" hidden="@(!ready)" aria-label="Vùng điểm trên ảnh gốc"></canvas>
                 <p aria-live="polite">@(drawing?"Đang mở vùng ảnh…":zoomStatus)</p>
             </aside>
@@ -58,7 +64,7 @@
     }
     @if(last.Count>0)
     {
-        <button type="button" class="small secondary" @onclick="Undo" disabled="@(busy || !FullYear)">Hoàn tác lần điền lớp @(grade+10)</button>
+        <button type="button" class="small secondary" @onclick="Undo" disabled="@(busy || !CanRead)">Hoàn tác lần điền lớp @(grade+10)</button>
     }
 </details>
 
@@ -80,12 +86,23 @@
     private bool busy,drawing,ready,disposed;
     private AnnualCell? shown;
     private string status="",zoomStatus="";
-    private bool FullYear=>Rows[grade].Period==SchoolYear.FullYear;
+    private bool CanRead=>Rows[grade].Period is SchoolYear.FullYear or SchoolYear.FirstSemester;
+    private string? period;
+    protected override void OnParametersSet()
+    {
+        if(period!=Rows[grade].Period){Reset();period=Rows[grade].Period;}
+    }
+    private void SelectEmpty()
+    {
+        foreach(var row in options)row.Checked=row.Before is null && row.Cell.Confidence>=80;
+        status=$"Đã chọn {Selected} ô trống. Kiểm tra ảnh trước khi điền.";
+    }
+    private void ClearSelection(){foreach(var row in options)row.Checked=false;status="Đã bỏ chọn.";}
     private int Selected=>options.Count(x=>x.Checked);
     private static string Score(decimal n)=>n.ToString("0.0",CultureInfo.GetCultureInfo("vi-VN"));
     private void Reset()
     {
-        options.Clear();last.Clear();shown=null;ready=false;status="";canvasKey++;
+        period=Rows[grade].Period;options.Clear();last.Clear();shown=null;ready=false;status="";canvasKey++;
         zoomStatus="Chọn Xem ô để kiểm tra vùng điểm trên ảnh.";
     }
     private string[] quality=[];
@@ -106,17 +123,17 @@
     }
     private async Task Read()
     {
-        if(file is null || busy || !FullYear)return;
-        Reset();busy=true;status="Đang nhận dạng cột Cả năm…";
-        var initial=(decimal?[])Rows[grade].Marks.Clone();
+        if(file is null || busy || !CanRead)return;
+        Reset();busy=true;status="Đang đọc HK I, HK II và Cả năm…";
+        var initial=Rows[grade].Copy();int ticket=canvasKey;
         try
         {
             var data=await Ocr.ReadAsync(file,1,lifetime.Token);
-            if(disposed || !FullYear)return;
-            foreach(var cell in GradeTableOcr.AnnualCells(data.Tsv))
-                options.Add(new(cell,initial[cell.Subject]));
-            status=options.Count==0?"Chưa đọc được điểm cả năm. Chụp rõ tiêu đề ba cột hoặc nhập bằng tay.":
-                $"Đọc được {options.Count}/10 môn. Các ô còn lại giữ nguyên. Chưa thay đổi phiếu.";
+            if(disposed || !CanRead || ticket!=canvasKey || initial.Period!=Rows[grade].Period)return;
+            foreach(var cell in GradeTableOcr.TranscriptCells(data.Tsv))
+                if(cell.Available(initial))options.Add(new(cell,cell.Current(initial)));
+            status=options.Count==0?"Chưa đọc được ô điểm phù hợp. Chụp rõ tiêu đề ba cột hoặc nhập bằng tay.":
+                $"Đọc được {options.Count} ô điểm. Các ô còn lại giữ nguyên. Chưa thay đổi phiếu.";
         }
         catch(OperationCanceledException){status="Đã dừng đọc ảnh.";}
         catch(InvalidOperationException e){status=e.Message;}
@@ -142,7 +159,7 @@
     private async Task Apply()
     {
         if(Selected==0 || busy || drawing)return;
-        var changes=options.Where(x=>x.Checked).Select(x=>new MarkChange(x.Cell.Subject,x.Before,x.Cell.Mark)).ToList();
+        var changes=options.Where(x=>x.Checked).Select(x=>new MarkChange(x.Cell.Subject,x.Before,x.Cell.Mark,x.Cell.Column)).ToList();
         try{MarkChange.Apply(Rows[grade],changes);}
         catch(InvalidOperationException e){status=e.Message;return;}
         last=changes;options.Clear();ready=false;
