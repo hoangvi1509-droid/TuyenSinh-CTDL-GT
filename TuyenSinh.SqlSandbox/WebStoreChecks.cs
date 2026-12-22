@@ -206,8 +206,19 @@ internal static class WebStoreChecks
     // Exercise the same command implementation as the Visual Studio user, on a disposable database.
     private static async Task VerifyBackupRestore(string master,string sourceConnection,long version,CandidateReceipt receipt,DocumentSource doc,long uploadedId)
     {
-        string key=await WebBackup.CreateAsync(sourceConnection);
-        string restored=await WebBackup.RestoreAsync(sourceConnection,key);
+        string folder=Path.Combine(Path.GetTempPath(),"ts-schedule-"+Guid.NewGuid().ToString("N"));
+        string restored;
+        try
+        {
+            var schedule=new BackupSchedule(sourceConnection,folder);
+            var initial=await schedule.RunDue(24);
+            var restarted=new BackupSchedule(sourceConnection,folder);
+            var next=await restarted.RunDue(24);
+            Require(initial.Created && !next.Created && initial.Item==next.Item,"backup scheduled exactly once");
+            restored=await restarted.RestoreLatest();
+            Console.WriteLine("V8.2: verified scheduled backup, persistent restart, skip duplicate, restore latest to separate database: PASS");
+        }
+        finally{if(Directory.Exists(folder))Directory.Delete(folder,true);}
         Require(restored!=new SqlConnectionStringBuilder(sourceConnection).InitialCatalog,"restore isolation");
         Console.WriteLine("V6.7: backup ID, VERIFYONLY, FILELISTONLY, restore to isolated database, DBCC CHECKDB: PASS");
         var restoredStore=SqliteWorkspaceStore.ForSqlServer(Target(master,restored));

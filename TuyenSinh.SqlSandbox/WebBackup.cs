@@ -18,6 +18,8 @@ internal static class WebBackup
         try
         {
             string source=Environment.GetEnvironmentVariable("TUYENSINH_WEB_SQLSERVER")??"";
+            if(args[0] is "--backup-due" or "--backup-watch" or "--restore-latest")
+                return await new BackupSchedule(source).Run(args);
             if(args is ["--backup-web"])
             {
                 string key=await CreateAsync(source);
