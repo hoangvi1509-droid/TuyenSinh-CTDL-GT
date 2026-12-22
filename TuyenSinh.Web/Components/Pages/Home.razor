@@ -335,6 +335,10 @@ else if(tab == 4)
 {
     @if(!dirty && intake is not null)
     {
+        @if(Accounts.IsAdmin(actor))
+        {
+            <OperationsBoard Store="Store" Actor="actor" Name="@intake.Name" Version="storeVersion" Reload="Statistics" @key="Store.IntakeId" />
+        }
         <LiveQueue Store="Store" Actor="actor" />
         <IntakeDashboard Store="Store" Actor="actor" Current="intake" Version="storeVersion" Workspace="workspace" Update="Statistics" />
     }

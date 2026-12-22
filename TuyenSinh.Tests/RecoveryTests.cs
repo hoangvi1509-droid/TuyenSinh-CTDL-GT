@@ -72,6 +72,36 @@ public class RecoveryTests
         Assert.IsNotNull(portal.Submit(candidate,version,a,otp,firstSubmission:true).Receipt);
     }
 
+    [TestMethod] public void TrafficOnlyForCurrentAdminAndExactFiveMinuteIntervals()
+    {
+        var admin=accounts.SignIn("admin","QuanTri!Demo22")!;
+        var key=Guid.NewGuid();
+        portal.Submit(candidate,version,a,otp,requestId:key,firstSubmission:true);
+        portal.Submit(candidate,version,a,otp,requestId:key,firstSubmission:true);
+        var d=store.Traffic(admin,accounts);
+        Assert.AreEqual(1,d.Received);Assert.AreEqual(0,d.Completed);Assert.AreEqual(1,d.Series[11].Received);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.Traffic(officer,accounts));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.Traffic(candidate,accounts));
+        clock.Now=clock.Now.AddSeconds(299);
+        Assert.AreEqual(1,store.Traffic(admin,accounts).Series[11].Received);
+        clock.Now=clock.Now.AddSeconds(1);
+        Assert.AreEqual(1,store.Traffic(admin,accounts).Series[10].Received);
+        clock.Now=clock.Now.AddMinutes(55);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.Traffic(admin,accounts));
+        var fresh=accounts.SignIn("admin","QuanTri!Demo22")!;
+        Assert.AreEqual(0,store.Traffic(fresh,accounts).Received);
+    }
+    [TestMethod] public void PendingLeadIsNotCountedAsCompleted()
+    {
+        var (admin,row)=ProposeOne();
+        var before=store.Traffic(admin,accounts);
+        Assert.AreEqual(1,before.Lead);Assert.AreEqual(0,before.Completed);Assert.AreEqual(0,before.Held);
+        store.DecideProposal(admin,accounts,row.Ticket,true,Why);
+        var after=store.Traffic(admin,accounts);
+        Assert.AreEqual(0,after.Lead);Assert.AreEqual(1,after.Completed);Assert.AreEqual(1,after.Series[11].Completed);
+        Assert.AreEqual(12,after.Series.Length);
+    }
+
     private ClaimsPrincipal EnableLead()
     {
         var admin=accounts.SignIn("admin","QuanTri!Demo22")!;
