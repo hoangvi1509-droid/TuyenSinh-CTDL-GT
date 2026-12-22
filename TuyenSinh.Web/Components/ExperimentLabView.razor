@@ -1,15 +1,15 @@
 @inject IJSRuntime JS
 <section class="panel experiment-lab">
-    <div class="lab-intro"><div><span class="lab-badge">V3.1 · PHÒNG THỰC NGHIỆM</span><h2>So sánh hiệu năng giải thuật</h2><p>Cùng dữ liệu, cùng điều kiện đo. Không đọc hoặc sửa hồ sơ tuyển sinh.</p></div></div>
+    <div class="lab-intro"><div><span class="lab-badge">Phòng đo tốc độ</span><h2>So sánh tốc độ các thuật toán</h2><p>Mọi thuật toán chạy trên cùng dữ liệu, cùng điều kiện. Không đọc hay sửa hồ sơ tuyển sinh.</p></div></div>
     <div class="experiment-controls">
         <label>Số hồ sơ (1–20.000)<input type="number" min="1" max="20000" @bind="size" disabled="@busy" /></label>
         <label>Số truy vấn (1–500)<input type="number" min="1" max="500" @bind="queries" disabled="@busy" /></label>
         <label>Kiểu dữ liệu<select @bind="scenario" disabled="@busy"><option value="Random">Ngẫu nhiên</option><option value="Ascending">Điểm tăng dần</option><option value="Descending">Điểm giảm dần</option><option value="EqualScores">Bằng điểm, mã khác nhau</option></select></label>
         <label>Số lần đo<select @bind="repeats" disabled="@busy"><option value="3">3</option><option value="5">5</option><option value="7">7</option></select></label>
-        <label>Seed<input type="number" @bind="seed" disabled="@busy" /></label>
+        <label>Mã sinh dữ liệu (seed)<input type="number" @bind="seed" disabled="@busy" /></label>
     </div>
-    <div class="actions"><button @onclick="Run" disabled="@busy">@(busy?"Đang chạy thực nghiệm…":"Chạy thực nghiệm")</button><button class="secondary" @onclick="Export" disabled="@(busy || report is null)">Xuất CSV từng lượt</button></div>
-    <p role="status" aria-live="polite">@status</p>
+    <div class="actions"><button @onclick="Run" disabled="@busy">@(busy?"Đang đo…":"Bắt đầu đo")</button><button class="secondary" @onclick="Export" disabled="@(busy || report is null)">Tải kết quả từng lượt (CSV)</button></div>
+    <p role="status">@status</p>
     @if(report is not null)
     {
         <div class="experiment-meta"><strong>@report.Options.Size hồ sơ · @report.Options.Queries truy vấn · @report.Options.Repeats lượt · seed @report.Options.Seed</strong><p>@ScenarioName(report.Options.Scenario) · @report.Runtime · @report.MeasuredAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</p></div>

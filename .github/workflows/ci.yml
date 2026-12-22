@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   acceptance:
-    name: Build, MSTest and HTTP/SSR
+    name: Build, MSTest, SQLite HTTP and browser
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -32,9 +32,31 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install browser test dependency
+        run: |
+          python -m pip install playwright==1.57.0
+          if ! command -v google-chrome; then python -m playwright install --with-deps chromium; fi
       - name: Validate acceptance scripts
-        run: python -m py_compile Tools/acceptance_rc1.py Tools/check_http_v22.py
+        run: python -m py_compile Tools/acceptance_rc1.py Tools/check_http_v22.py Tools/check_reconnect_browser.py
+      - name: Validate interaction JavaScript syntax
+        run: |
+          node --check TuyenSinh.Web/wwwroot/reconnect-v451.js
+          node --check TuyenSinh.Web/wwwroot/checklist-v47.js
+          node --check TuyenSinh.Web/wwwroot/appeal.js
+          node --check TuyenSinh.Web/wwwroot/routing.js
+          node --check TuyenSinh.Web/wwwroot/region.js
+          node --check TuyenSinh.Web/wwwroot/grade-photo.js
+          python -m py_compile Tools/check_lan_pilot.py
+      - name: Check PowerShell pilot launcher syntax
+        shell: pwsh
+        run: |
+          $parseErrors = $null
+          $tokens = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "Tools/Start-Pilot.ps1").ProviderPath, [ref]$tokens, [ref]$parseErrors)
+          if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
       - name: Run acceptance gate
+        env:
+          TUYENSINH_BROWSER_RECONNECT: '1'
         run: python Tools/acceptance_rc1.py
       - name: Preserve evidence
         if: always()
@@ -45,5 +67,79 @@ jobs:
             Results/RC1_*/summary.txt
             Results/RC1_*/*.log
             Results/RC1_*/**/*.trx
+          if-no-files-found: warn
+          retention-days: 14
+
+  sql-server-sandbox:
+    name: SQL Server 2022 relational and browser acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test dependency
+        run: |
+          python -m pip install playwright==1.57.0
+          if ! command -v google-chrome; then python -m playwright install --with-deps chromium; fi
+      - name: Install local OCR engines
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-vie poppler-utils libnss3-tools
+      - name: Start disposable local SQL Server and verify
+        env:
+          TUYENSINH_OCR_ENGINE_TEST: '1'
+          TUYENSINH_BACKUP_ENGINE_TEST: '1'
+          TUYENSINH_SCALE_TEST: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          password="Demo!$(openssl rand -hex 20)Az9"
+          echo "::add-mask::$password"
+          docker run --rm -d --name ts-sql-v51 -p 127.0.0.1:14333:1433 \
+            -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$password" -e MSSQL_PID=Developer \
+            mcr.microsoft.com/mssql/server:2022-latest
+          webpid=""
+          trap 'if [ -n "$webpid" ]; then kill "$webpid" 2>/dev/null || true; fi; docker rm -f ts-sql-v51 >/dev/null 2>&1 || true' EXIT
+          export TUYENSINH_SQLSERVER="Server=127.0.0.1,14333;Database=master;User ID=sa;Password=$password;Encrypt=True;TrustServerCertificate=True"
+          mkdir -p Results/sql-sandbox
+          dotnet run --project TuyenSinh.SqlSandbox -c Release -- --verify | tee Results/sql-sandbox/verify.log
+          webdb=$(sed -n 's/^WEB_HTTP_DB=//p' Results/sql-sandbox/verify.log)
+          [[ "$webdb" =~ ^TuyenSinhWebDemo_[0-9a-f]{32}$ ]]
+          export TUYENSINH_STORE_PROVIDER=SqlServer
+          export TUYENSINH_WEB_SQLSERVER="Server=127.0.0.1,14333;Database=$webdb;User ID=sa;Password=$password;Encrypt=True;TrustServerCertificate=True"
+          dotnet run --project TuyenSinh.Web -c Release --no-build --no-launch-profile --urls http://127.0.0.1:5217 > Results/sql-sandbox/web.log 2>&1 &
+          webpid=$!
+          for attempt in {1..60}; do
+            if curl -fsS http://127.0.0.1:5217/ >/dev/null; then break; fi
+            if ! kill -0 "$webpid" 2>/dev/null; then cat Results/sql-sandbox/web.log; exit 1; fi
+            sleep 1
+          done
+          grep -F 'Storage provider: SqlServer' Results/sql-sandbox/web.log
+          python3 Tools/check_http_v22.py http://127.0.0.1:5217 | tee Results/sql-sandbox/http.log
+          python -u Tools/check_reconnect_browser.py http://127.0.0.1:5217 'SQL Server' 2>&1 | tee Results/sql-sandbox/browser.log
+          kill "$webpid"
+          wait "$webpid" || true
+          webpid=""
+          python -u Tools/check_lan_pilot.py 2>&1 | tee Results/sql-sandbox/https-pilot.log
+      - name: Check release evidence from this run
+        run: python Tools/check_release.py Results/sql-sandbox
+      - name: Preserve SQL sandbox evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sql-sandbox-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            Results/sql-sandbox/*.log
+            Results/sql-sandbox/v91-*.png
           if-no-files-found: warn
           retention-days: 14
