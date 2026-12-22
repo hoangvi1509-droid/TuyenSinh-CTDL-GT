@@ -1,0 +1,63 @@
+@implements IDisposable
+@inject DemoAccounts Accounts
+@inject IJSRuntime JS
+
+<div class="routing">
+    @if(waiting)
+    {
+        <button class="secondary routing-stop" @onclick="Stop">Dừng nhận tự động</button>
+    }
+    else
+    {
+        <button class="secondary routing-start" @onclick="Start">Tự nhận theo tải</button>
+    }
+    <p class="muted">Giữ tab này ở phía trước để nhận một hồ sơ. Ưu tiên cán bộ có ít lượt hoàn tất hơn trong 60 phút qua, sau đó đến người đợi lâu hơn.</p>
+    <span role="status" aria-live="polite">@message</span>
+</div>
+
+@code {
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=null!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=null!;
+    [Parameter] public EventCallback<RoutingResult> Received {get;set;}
+    private CancellationTokenSource? poll;
+    private Guid handle;
+    private bool waiting;
+    private string message="";
+    private async Task Start()
+    {
+        if(waiting)return;
+        using var run=new CancellationTokenSource();
+        poll=run;handle=Guid.NewGuid();waiting=true;
+        try
+        {
+            while(!run.IsCancellationRequested)
+            {
+                if(!await JS.InvokeAsync<bool>("routingVisible",run.Token))
+                {Stop();message="Đã dừng khi bạn chuyển sang tab khác.";return;}
+                if(run.IsCancellationRequested)return;
+                var response=Store.Route(Actor,Accounts,handle);
+                message=response.Message;
+                if(response.Ticket is not null)
+                {
+                    waiting=false;poll=null;
+                    await Received.InvokeAsync(response);
+                    return;
+                }
+                StateHasChanged();
+                await Task.Delay(3000,run.Token);
+            }
+        }
+        catch(OperationCanceledException) when(run.IsCancellationRequested){}
+        catch(InvalidOperationException e){message=e.Message;}
+        catch(Exception){message="Tạm dừng. Kiểm tra quyền, kết nối và cập nhật phân công.";}
+        finally{if(poll==run){poll=null;waiting=false;}}
+    }
+    private void Stop()
+    {
+        if(!waiting)return;
+        waiting=false;poll?.Cancel();poll=null;
+        try{message=Store.Route(Actor,Accounts,handle,true).Message;}
+        catch(Exception){message="Đã dừng. Lượt đợi còn lại tự hết hạn sau 12 giây.";}
+    }
+    public void Dispose()=>Stop();
+}
