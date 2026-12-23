@@ -10,6 +10,24 @@ public sealed class LocalOcrService(IConfiguration config)
 {
     public const long MaxBytes = 10 * 1024 * 1024;
     private readonly SemaphoreSlim gate = new(1,1);
+    private static readonly object traceLock=new();
+    // Opt-in, bounded, local trace. Only constant stages or process exit codes; never names, paths, OCR text, or form data.
+    public void Trace(string stage)
+    {
+        if(!config.GetValue<bool>("Ocr:Diagnostics"))return;
+        try
+        {
+            lock(traceLock)
+            {
+                var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TuyenSinhBTL");
+                Directory.CreateDirectory(folder);
+                var path=Path.Combine(folder,"ocr-trace.log");
+                if(File.Exists(path) && new FileInfo(path).Length>=64*1024)File.WriteAllText(path,"");
+                File.AppendAllText(path,DateTimeOffset.UtcNow.ToString("O")+" "+stage+Environment.NewLine);
+            }
+        }
+        catch(IOException){}catch(UnauthorizedAccessException){}catch(System.Security.SecurityException){}
+    }
     public async Task<LocalOcrResult> ReadAsync(IBrowserFile file, int page, CancellationToken cancellationToken)
     {
         return await ReadSourceAsync(file.Name,file.Size,ct=>file.OpenReadStream(MaxBytes,ct),page,cancellationToken);
@@ -83,15 +101,21 @@ public sealed class LocalOcrService(IConfiguration config)
         var ct = timeout.Token;
         try
         {
+            Trace("transfer-start");
             Directory.CreateDirectory(dir);
             string input = Path.Combine(dir,"input"+ext);
             await using (var source = open(ct))
             await using (var dest = File.Create(input)) await source.CopyToAsync(dest, ct);
+            Trace("transfer-complete");
             if (!ValidHeader(input, ext)) throw new InvalidOperationException("Nội dung tệp không đúng định dạng đã chọn.");
-            return await process(input,dir,ext,ct);
+            OcrRasterGuard.Check(input,ext);
+            Trace("file-preflight-ok");
+            var result=await process(input,dir,ext,ct);
+            Trace("operation-complete");
+            return result;
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { throw new InvalidOperationException("OCR quá thời gian 60 giây. Hãy thử trang nhỏ hơn."); }
-        catch (System.ComponentModel.Win32Exception) { throw new InvalidOperationException("Chưa cài Tesseract/Poppler hoặc chưa cấu hình đường dẫn. Xem Docs/OCR_V1_4.md."); }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { Trace("timeout"); throw new InvalidOperationException("OCR quá thời gian 60 giây. Hãy thử trang nhỏ hơn."); }
+        catch (System.ComponentModel.Win32Exception) { Trace("tool-start-failed"); throw new InvalidOperationException("Chưa cài Tesseract/Poppler hoặc chưa cấu hình đường dẫn. Xem Docs/OCR_V1_4.md."); }
         finally { try { if (Directory.Exists(dir)) Directory.Delete(dir,true); } catch (IOException) { } catch (UnauthorizedAccessException) { } finally { gate.Release(); } }
     }
     public Task<int?> StoredPageCount(DocumentContent file,CancellationToken ct)
@@ -156,18 +180,36 @@ public sealed class LocalOcrService(IConfiguration config)
         using var stream=File.OpenRead(path); Span<byte> b=stackalloc byte[12]; int n=stream.Read(b);
         return ext switch { ".pdf"=>n>=5&&b[..5].SequenceEqual("%PDF-"u8), ".png"=>n>=8&&b[..8].SequenceEqual(new byte[]{137,80,78,71,13,10,26,10}), ".jpg" or ".jpeg"=>n>=3&&b[0]==255&&b[1]==216&&b[2]==255, ".webp"=>n>=12&&b[..4].SequenceEqual("RIFF"u8)&&b[8..12].SequenceEqual("WEBP"u8), _=>false };
     }
-    private static async Task<string> Run(string executable,string[] args,CancellationToken ct)
+    private async Task<string> Run(string executable,string[] args,CancellationToken ct)
     {
         var info=new ProcessStartInfo(executable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=System.Text.Encoding.UTF8,StandardErrorEncoding=System.Text.Encoding.UTF8};
         foreach(var a in args) info.ArgumentList.Add(a);
+        // Do not let a single large OCR operation saturate all cores in the demo server.
+        info.Environment["OMP_THREAD_LIMIT"]="2";
+        Trace("native-tool-start");
         using var p=Process.Start(info)??throw new InvalidOperationException("Không khởi động được công cụ OCR.");
         try
         {
             var output=p.StandardOutput.ReadToEndAsync(ct); var error=p.StandardError.ReadToEndAsync(ct);
             await p.WaitForExitAsync(ct); await Task.WhenAll(output,error);
+            Trace("native-tool-exit-"+p.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture));
             if(p.ExitCode!=0) throw new InvalidOperationException("Công cụ OCR/PDF không xử lý được tệp. Kiểm tra định dạng và gói ngôn ngữ vie+eng.");
             return await output;
         }
-        finally { if(!p.HasExited){try{p.Kill(true);await p.WaitForExitAsync();}catch(InvalidOperationException){}} }
+        finally
+        {
+            if(!p.HasExited)
+            {
+                try
+                {
+                    Trace("native-tool-cancel");
+                    p.Kill(true);
+                    using var cleanup=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    await p.WaitForExitAsync(cleanup.Token);
+                }
+                catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception or OperationCanceledException)
+                { Trace("native-tool-cleanup-incomplete"); }
+            }
+        }
     }
 }

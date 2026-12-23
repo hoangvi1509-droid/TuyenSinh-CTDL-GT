@@ -600,6 +600,20 @@ with sync_playwright() as p:
                         expect(overlay.get_by_role("status")).to_contain_text("Ô 2")
                     picker.locator("textarea").fill("Đã chỉnh sửa")
                     expect(overlay).to_have_count(0)
+                    # Same synthetic image converted to JPG in Chromium; test the exact
+                    # staff file picker path and local overlay (no second upload/round-trip).
+                    jpeg=officer.evaluate("""async data=>{
+                        const i=new Image();i.src='data:image/png;base64,'+data;await i.decode();
+                        const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;
+                        c.getContext('2d').drawImage(i,0,0);return c.toDataURL('image/jpeg',1).split(',')[1];
+                    }""",base64.b64encode(img.read_bytes()).decode("ascii"))
+                    picker.locator('input[type=file]').set_input_files({"name":"annual-synthetic.jpg","mimeType":"image/jpeg","buffer":base64.b64decode(jpeg)})
+                    picker.get_by_role("button",name="Đọc OCR",exact=True).click()
+                    expect(overlay.get_by_role("status")).to_contain_text("Toán · Cả năm · Phiếu 8,4 · Ảnh 7,8",timeout=65000)
+                    expect(overlay.locator("canvas").first).to_be_visible()
+                    picker.locator("textarea").fill("Đã chỉnh sửa")
+                    expect(overlay).to_have_count(0)
+                    print("V9.1.1: JPG staff OCR and local overlay without second upload: PASS")
                     sheet.locator(".local-ocr").first.locator("summary").click()
                     print("V8.4: numbered score boxes, exact mismatch and crop, invalidate on edit: PASS")
             else:

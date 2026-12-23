@@ -1,6 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V9.1 Integration (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V9.1.1 OCR Stability (mô phỏng)
 
-**Bản diễn tập với dữ liệu giả lập.** [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
+**Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
 | Phiên bản | Thao tác chính |
 |---|---|

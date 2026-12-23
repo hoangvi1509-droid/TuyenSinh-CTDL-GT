@@ -6,7 +6,7 @@
 <section class="ocr-document">
     <h3>@Title</h3>
     <div class="ocr-workspace">
-    <div class="ocr-source">
+    <div class="ocr-source" @ref="sourceRoot">
     <h4>01 · Chứng từ gốc</h4>
     @if(Stored is null)
     {
@@ -27,7 +27,7 @@
     <p role="status">@status</p>
     @if(Year is not null && DeclaredYear is not null && gradeMode=="annual-table" && tsv.Length!=0 && !busy)
     {
-        <TranscriptOverlay Map="map" Local="file" Stored="Stored" Page="pdfPage" @key="map" />
+        <TranscriptOverlay Map="map" Local="file" Stored="Stored" SourceRoot="sourceRoot" Page="pdfPage" @key="map" />
     }
     </div>
     <div class="ocr-fields">
@@ -66,6 +66,7 @@
     [Parameter] public EventCallback OnApplied { get; set; }
     [Parameter] public DocumentContent? Stored {get;set;}
     private IBrowserFile? file;
+    private ElementReference sourceRoot;
     private string raw="", tsv="", status="", gradeMode="annual-table";
     private GradeMap? map;
     private int pdfPage=1;
@@ -83,14 +84,16 @@
     {
         if((file is null && Stored is null) || busy)return;
         busy=true;Clear();status="Đang đọc tệp mẫu…";
+        Ocr.Trace("staff-read-start");
         try {var read=Stored is DocumentContent source
             ?await Ocr.ReadStoredAsync(source,pdfPage,lifetime.Token)
-            :await Ocr.ReadAsync(file!,pdfPage,lifetime.Token);raw=read.Text;tsv=read.Tsv;Suggest();}
-        catch(OperationCanceledException){status="Đã hủy OCR.";}
-        catch(InvalidOperationException e){status=e.Message;}
-        catch(IOException){status="Không đọc được tệp mẫu.";}
-        catch(Exception){status="Không xử lý được tệp. Kiểm tra công cụ OCR và chọn lại tệp.";}
-        finally{busy=false;}
+            :await Ocr.ReadAsync(file!,pdfPage,lifetime.Token);
+            if(!disposed){raw=read.Text;tsv=read.Tsv;Ocr.Trace("staff-suggest-start");Suggest();Ocr.Trace("staff-suggest-complete");}}
+        catch(OperationCanceledException){Ocr.Trace("staff-read-cancelled");status="Đã hủy OCR.";}
+        catch(InvalidOperationException e){Ocr.Trace("staff-read-rejected");status=e.Message;}
+        catch(IOException){Ocr.Trace("staff-read-io-error");status="Không đọc được tệp mẫu.";}
+        catch(Exception){Ocr.Trace("staff-read-error");status="Không xử lý được tệp. Kiểm tra công cụ OCR và chọn lại tệp.";}
+        finally{busy=false;Ocr.Trace("staff-read-finished");}
     }
     private void Suggest()
     {

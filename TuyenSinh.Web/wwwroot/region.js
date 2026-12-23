@@ -24,16 +24,16 @@ window.tsShowRegion=async(canvas,content,box)=>{
 // Draw only on a separate canvas. Never write annotations back to the evidence.
 (() => {
     const sheets = new WeakMap();
-    window.tsMarkSheet = async (canvas, stream, w, h, boxes) => {
-        if (!boxes.length || boxes.length > 30 || boxes.some(b =>
-            ![b.x,b.y,b.width,b.height].every(Number.isInteger) || b.x < 0 || b.y < 0 ||
-            b.width < 1 || b.height < 1 || b.x+b.width > w || b.y+b.height > h)) return false;
-        const url = URL.createObjectURL(new Blob([await stream.arrayBuffer()]));
+    const validBoxes = (w,h,boxes) => boxes.length>0 && boxes.length<=30 && boxes.every(b =>
+        [b.x,b.y,b.width,b.height].every(Number.isInteger) && b.x>=0 && b.y>=0 &&
+        b.width>=1 && b.height>=1 && b.x+b.width<=w && b.y+b.height<=h);
+    const drawSheet = async (canvas, blob, w, h, boxes, stillCurrent) => {
+        const url = URL.createObjectURL(blob);
         try {
             const img = new Image();
             img.src = url;
             await img.decode();
-            if (!canvas.isConnected || img.naturalWidth !== w || img.naturalHeight !== h) return false;
+            if (!canvas.isConnected || !stillCurrent() || img.naturalWidth !== w || img.naturalHeight !== h) return false;
             const scale = Math.min(1, 2400/Math.max(w,h));
             canvas.width = Math.ceil(w*scale);
             canvas.height = Math.ceil(h*scale);
@@ -56,6 +56,16 @@ window.tsShowRegion=async(canvas,content,box)=>{
             sheets.set(canvas,{img,boxes});
             return true;
         } finally { URL.revokeObjectURL(url); }
+    };
+    window.tsMarkSheet = async (canvas, stream, w, h, boxes) => {
+        if (!validBoxes(w,h,boxes)) return false;
+        return drawSheet(canvas,new Blob([await stream.arrayBuffer()]),w,h,boxes,()=>true);
+    };
+    window.tsMarkLocalSheet = async (canvas, root, expectedName, expectedSize, w, h, boxes) => {
+        if (!validBoxes(w,h,boxes)) return false;
+        const input=root?.querySelector("input[type=file]"), file=input?.files?.[0];
+        if(!file || file.name!==expectedName || file.size!==expectedSize) return false;
+        return drawSheet(canvas,file,w,h,boxes,()=>input.isConnected && input.files[0]===file);
     };
     window.tsMarkDetail = (overview, canvas, i) => {
         const state = sheets.get(overview), b = state?.boxes[i];
