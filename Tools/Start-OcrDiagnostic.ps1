@@ -33,7 +33,7 @@ $tmp=Join-Path ([IO.Path]::GetTempPath()) ('tuyensinh-ocr-check-'+[Guid]::NewGui
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
     $prefix=Join-Path $tmp 'sample'
-    & $exe $sample $prefix -l 'vie+eng' --psm 6 txt tsv
+    & $exe $sample $prefix -l 'vie+eng' --psm 6 -c preserve_interword_spaces=1 -c tessedit_create_txt=1 -c tessedit_create_tsv=1
     if ($LASTEXITCODE -ne 0 -or !(Test-Path "$prefix.txt") -or !(Test-Path "$prefix.tsv")) {
         throw 'Tesseract khong doc duoc anh gia lap. Kiem tra cai dat truoc khi chay web.'
     }

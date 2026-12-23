@@ -14,7 +14,7 @@ public sealed class LocalOcrService(IConfiguration config)
     // Opt-in, bounded, local trace. Only constant stages or process exit codes; never names, paths, OCR text, or form data.
     public void Trace(string stage)
     {
-        if(!config.GetValue<bool>("Ocr:Diagnostics"))return;
+        if(!bool.TryParse(config["Ocr:Diagnostics"],out bool enabled) || !enabled)return;
         try
         {
             lock(traceLock)
@@ -80,7 +80,12 @@ public sealed class LocalOcrService(IConfiguration config)
                 if (!File.Exists(input)) throw new InvalidOperationException("Không đọc được trang PDF đã chọn.");
             }
             string outputBase=Path.Combine(dir,"ocr");
-            await Run(config["Ocr:Tesseract"] ?? "tesseract",[input,outputBase,"-l","vie+eng","--psm","6","-c","preserve_interword_spaces=1","txt","tsv"],ct);
+            await Run(config["Ocr:Tesseract"] ?? "tesseract",[input,outputBase,"-l","vie+eng","--psm","6","-c","preserve_interword_spaces=1","-c","tessedit_create_txt=1","-c","tessedit_create_tsv=1"],ct);
+            if(!File.Exists(outputBase+".txt") || !File.Exists(outputBase+".tsv"))
+            {
+                Trace("ocr-output-incomplete");
+                throw new InvalidOperationException("OCR chưa tạo đủ dữ liệu chữ và tọa độ. Kiểm tra phiên bản Tesseract và gói ngôn ngữ eng/vie.");
+            }
             string output=await File.ReadAllTextAsync(outputBase+".txt",ct);
             string tsv=File.Exists(outputBase+".tsv") && new FileInfo(outputBase+".tsv").Length<=2_000_000 ? await File.ReadAllTextAsync(outputBase+".tsv",ct) : "";
             if (string.IsNullOrWhiteSpace(output)) throw new InvalidOperationException("Không nhận dạng được chữ. Hãy dùng ảnh rõ và đúng chiều hoặc nhập thủ công.");
