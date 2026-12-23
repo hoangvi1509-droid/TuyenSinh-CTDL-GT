@@ -71,7 +71,8 @@ public sealed class Exam2026
     public bool Declaration {get;set;}
     public Exam2026 Copy(){var clone=(Exam2026)MemberwiseClone();clone.Years=new SchoolYear[Years.Length];for(int i=0;i<Years.Length;i++)clone.Years[i]=Years[i].Copy();return clone;}
     public static Exam2026 Sample(){var f=new Exam2026{BoardCode="MAU-24",Sex="Nữ",Height=160,Weight=50,Birthplace="Tỉnh mẫu",Ethnicity="Dữ liệu mẫu",Identity="CC-MAU-037",Residence="Địa chỉ giả lập",ProvinceCode="MAU",CommuneCode="MAU-01",ExamNumber="SBD-MAU-037",PriorityRegion="2",ContactAddress="Địa chỉ liên hệ mẫu",Declaration=true};for(int i=0;i<3;i++){f.Years[i].School="THPT mô phỏng";f.Years[i].Region="2";f.Years[i].ProvinceCode="MAU";f.Years[i].SchoolCode="THPT-MAU";f.Years[i].Academic="Tốt";f.Years[i].Conduct="Tốt";f.Years[i].Marks[0]=8+i*0.2m;f.Years[i].Marks[1]=8.5m;f.Years[i].Marks[2]=9;}return f;}
-    public bool HasRankingScores => Years.Length==3 && Years[2].Period==SchoolYear.FullYear && Years[2].Marks.Length==10 && Years[2].Marks[0].HasValue && Years[2].Marks[1].HasValue && Years[2].Marks[2].HasValue;
+    /// <summary>Đủ điểm cả năm của ba môn tổ hợp ở cả lớp 10, 11, 12 thì mới xếp hạng được.</summary>
+    public bool HasRankingScores => AdmissionScoring.HasAllScores(this);
     public void Validate(){
         if(!Declaration)throw new ArgumentException("Cần xác nhận lời cam đoan mô phỏng.");
         if(string.IsNullOrWhiteSpace(BoardCode)||string.IsNullOrWhiteSpace(Sex)||string.IsNullOrWhiteSpace(Identity)||string.IsNullOrWhiteSpace(Residence)||string.IsNullOrWhiteSpace(ContactAddress)||string.IsNullOrWhiteSpace(Major)||string.IsNullOrWhiteSpace(Combination))throw new ArgumentException("Thiếu trường bắt buộc của phiếu chi tiết.");

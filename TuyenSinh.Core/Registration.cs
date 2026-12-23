@@ -32,6 +32,17 @@ public static class RegistrationRules
         foreach (var p in Priorities) if (p == d.Priority) return;
         throw new ArgumentException("Diện ưu tiên mẫu không hợp lệ.");
     }
+    /// <summary>Kiểm tra thêm cho phiếu nộp mới: tổ hợp và khu vực ưu tiên phải thuộc danh sách tính điểm được.
+    /// Không áp dụng khi nạp kho cũ, để dữ liệu đã lưu trước đây vẫn mở được.</summary>
+    public static void ValidateNew(RegistrationDetails d)
+    {
+        Validate(d);
+        if (d.Form2026 is not Exam2026 f) return;
+        if (AdmissionScoring.Find(f.Combination) is null)
+            throw new ArgumentException("Chọn tổ hợp xét tuyển trong danh sách: " + string.Join(", ", Labels.Groups) + ".");
+        if (!AdmissionScoring.IsRegion(f.PriorityRegion))
+            throw new ArgumentException("Chọn khu vực ưu tiên: KV1, KV2-NT, KV2 hoặc KV3.");
+    }
 }
 public static class DocumentVerifier
 {
@@ -82,11 +93,18 @@ public sealed class DemoPhoneVerification
     private int attempts;
     private bool verified;
     public DemoPhoneVerification(TimeProvider? clock = null) { this.clock = clock ?? TimeProvider.System; }
+    /// <summary>Bản cũ: kiểm mật khẩu demo cố định. Giữ để tương thích kiểm thử.</summary>
     public string Issue(string password, string id, string phone)
+    {
+        if (clock.GetUtcNow() < resendAfter) throw new InvalidOperationException("Chờ 30 giây trước khi yêu cầu mã mới.");
+        if (password != "Demo@12345") throw new InvalidOperationException("Sai mật khẩu tài khoản mẫu.");
+        return Issue(id, phone);
+    }
+    /// <summary>Gửi OTP khi bên gọi đã xác thực mật khẩu của chính người đang đăng nhập (bước 1).</summary>
+    public string Issue(string id, string phone)
     {
         var now = clock.GetUtcNow();
         if (now < resendAfter) throw new InvalidOperationException("Chờ 30 giây trước khi yêu cầu mã mới.");
-        if (password != "Demo@12345") throw new InvalidOperationException("Sai mật khẩu tài khoản mẫu.");
         if (!RegistrationRules.IsDemoPhone(phone) || string.IsNullOrWhiteSpace(id)) throw new ArgumentException("Chọn số mẫu và nhập mã hồ sơ trước.");
         boundId = AdmissionWorkspace.NormalizeId(id); boundPhone = phone;
         code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", CultureInfo.InvariantCulture);

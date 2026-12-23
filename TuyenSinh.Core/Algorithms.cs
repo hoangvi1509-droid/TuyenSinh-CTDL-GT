@@ -3,9 +3,14 @@ namespace TuyenSinh.Core;
 public static class ApplicantAlgorithms
 {
     public static int CompareId(Applicant a, Applicant b) => string.CompareOrdinal(a.Id, b.Id);
-    // Kết quả âm nếu a đứng trước b: điểm giảm dần, mã tăng dần.
+    /// <summary>Kết quả âm nếu a đứng trước b. Thứ tự: có đủ điểm trước; điểm xét tuyển giảm dần;
+    /// bằng điểm thì môn đầu của tổ hợp (môn chính) cao hơn đứng trước; cuối cùng theo mã để kết quả xác định.</summary>
     public static int CompareScore(Applicant a, Applicant b)
-    { int score = b.HasRankingScores.CompareTo(a.HasRankingScores); if(score!=0)return score; score=a.HasRankingScores?b.Total.CompareTo(a.Total):0; return score != 0 ? score : CompareId(a,b); }
+    {
+        int score = b.HasRankingScores.CompareTo(a.HasRankingScores); if (score != 0) return score;
+        if (a.HasRankingScores) { score = b.Total.CompareTo(a.Total); if (score != 0) return score; score = b.Score1.CompareTo(a.Score1); if (score != 0) return score; }
+        return CompareId(a, b);
+    }
     /// <summary>Merge Sort ổn định; sao chép để không đổi danh sách tiếp nhận.</summary>
     public static Applicant[] MergeSort(IEnumerable<Applicant> source, Comparison<Applicant> compare)
         => MergeSortTraced(source, compare, null);
@@ -41,7 +46,7 @@ public static class ApplicantAlgorithms
     }
 }
 
-/// <summary>Max-Heap theo tổng điểm, mã nhỏ hơn thắng khi hòa.</summary>
+/// <summary>Max-Heap theo điểm xét tuyển; hòa điểm thì so môn chính rồi đến mã (xem CompareScore).</summary>
 public sealed class ScoreHeap
 {
     private readonly List<Applicant> a = new();

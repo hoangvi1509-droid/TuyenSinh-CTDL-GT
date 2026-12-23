@@ -50,7 +50,7 @@ public class IntegrationRc1Tests
         Assert.AreEqual(FileStatus.Verified,current.Workspace.ReviewNext(Evidence(b)).Status);
         Assert.AreEqual(FileStatus.Verified,current.Workspace.ReviewNext(Evidence(a)).Status);store.Save(current.Workspace,current.Version);
         var reopened=new SqliteWorkspaceStore(Path.Combine(dir,"test.sqlite3")).LoadOrCreate().Workspace;
-        Assert.IsTrue(reopened.CheckInvariant());Assert.AreEqual(0,reopened.Pending().Length);Assert.AreEqual(2,reopened.ReviewHistory(a.Id).Count);Assert.AreEqual(2,reopened.Rank("Nhóm A",1).Count);
+        Assert.IsTrue(reopened.CheckInvariant());Assert.AreEqual(0,reopened.Pending().Length);Assert.AreEqual(2,reopened.ReviewHistory(a.Id).Count);Assert.AreEqual(2,reopened.Rank(Labels.AllGroups,1).Count);
         Assert.IsTrue(portal.Load(two).Timeline.All(x=>x.Id==b.Id));
     }
     [TestMethod] public void SemesterOnlyAndIncorrectFamilyCannotRankEvenAfterRestart()
@@ -58,7 +58,7 @@ public class IntegrationRc1Tests
         long v=Empty();var a=Form("HS-TS01","0900000001",true);var user=accounts.SignIn("thisinh01","ThiSinh01!Demo")!;
         var submitted=portal.Submit(user,v,a,Otp(a));var saved=store.LoadOrCreate();var evidence=Evidence(a);evidence.Extended!.Relatives.Clear();
         var reviewed=saved.Workspace.ReviewNext(evidence);Assert.AreEqual(FileStatus.NeedsCorrection,reviewed.Status);Assert.IsNull(reviewed.RankingTotal);store.Save(saved.Workspace,submitted.Version);
-        var reloaded=store.LoadOrCreate().Workspace;Assert.AreEqual(0,reloaded.Rank("Nhóm A",10).Count);Assert.IsTrue(reloaded.CheckInvariant());Assert.IsTrue(reloaded.ReviewHistory(a.Id)[0].IssueCount>=2);
+        var reloaded=store.LoadOrCreate().Workspace;Assert.AreEqual(0,reloaded.Rank(Labels.AllGroups,10).Count);Assert.IsTrue(reloaded.CheckInvariant());Assert.IsTrue(reloaded.ReviewHistory(a.Id)[0].IssueCount>=2);
     }
     [TestMethod] public void DocumentRevisionAndRevokedAccountStayIsolated()
     {

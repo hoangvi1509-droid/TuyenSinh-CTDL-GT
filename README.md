@@ -1,8 +1,8 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V5.1
+# Hệ thống quản lý hồ sơ tuyển sinh — V5.3
 Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT, 10 thành viên. Sản phẩm mô phỏng độc lập, không phải cổng chính thức. Không nhập dữ liệu cá nhân thật. Mẫu phiếu, số điện thoại, điểm và diện ưu tiên đều giả lập.
 
 ## Chạy
-Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (144 phương thức kiểm thử).
+Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (153 phương thức kiểm thử).
 
 ## V5.0 — Giao diện mới, đăng ký thí sinh, tài khoản cán bộ
 - **Giao diện (V9 "Signal"):** một màu nền xanh than cho khung (thanh bên, khung tổng quan), một màu nhấn xanh tín hiệu cho nút thao tác; màu trạng thái chỉ dùng cho trạng thái hồ sơ (xanh dương chờ kiểm tra, đỏ cần bổ sung, xanh lá đã kiểm tra, xám đã lưu trữ). Biểu tượng một màu, mã hồ sơ và số liệu dùng font JetBrains Mono. Khung Tổng quan vẽ hàng chờ FIFO thật dưới dạng danh sách liên kết; trang đăng nhập và cổng thí sinh có hình cây AVL tìm khóa 60. Toàn bộ CSS ở `wwwroot/site.css`; chế độ sáng/tối chỉ đổi biến màu (`html[data-theme="dark"]`, nút chuyển trong `theme-toggle.js`). Thuật ngữ CTDL&GT hiện thành nhãn nhỏ cạnh chữ.
@@ -10,6 +10,24 @@ Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `Tu
 - **Tài khoản cán bộ:** cán bộ không tự đăng ký. Quản trị viên vào tab **Tài khoản** để tạo tài khoản cán bộ (có nút tạo mật khẩu ngẫu nhiên), xem danh sách và khóa/mở khóa tài khoản. Tài khoản bị khóa bị đăng xuất ngay; hồ sơ vẫn giữ. Bốn tài khoản mẫu bên dưới không khóa được.
 - **Lưu trữ:** bảng `accounts` trong cùng tệp SQLite, chỉ lưu muối + băm PBKDF2-SHA256 (210.000 vòng), không lưu mật khẩu. "Xóa toàn bộ dữ liệu mẫu" không xóa tài khoản. Tên đăng nhập 3–32 ký tự (chữ thường không dấu, số, `. _ -`); mật khẩu ≥ 8 ký tự, có chữ và số, không chứa tên đăng nhập. Trang đăng ký giới hạn 6 lần gửi / 10 phút, tối đa 500 tài khoản.
 - **Kiểm thử:** thêm `TuyenSinh.Tests/AccountTests.cs` (8 phương thức). `Tools/check_http_v22.py` cập nhật theo nhãn nút mới ("Tải bản sao lưu", "Xóa toàn bộ dữ liệu mẫu").
+
+## V5.3 — Giao diện chỉ phục vụ tuyển sinh
+Sản phẩm dành cho thí sinh và cán bộ tuyển sinh, nên giao diện không còn nội dung học phần CTDL&GT. Các cấu trúc dữ liệu vẫn chạy bên trong `TuyenSinh.Core` nhưng không hiện ra ngoài.
+- Bỏ tab **Học thuật toán** và **Đo tốc độ** (xóa `LearningLabView.razor`, `ExperimentLabView.razor`, `LabTreeView.razor`, CSS và hàm xuất CSV tương ứng). Đường dẫn cũ `?tab=hoc-thuat-toan`, `?tab=do-toc-do` tự về Tổng quan.
+- Bỏ khung "các bước chuyển trạng thái (đồ thị, BFS)" và bảng "Cấu trúc dữ liệu dùng trong hệ thống".
+- Bỏ mọi nhãn thuật ngữ (FIFO, Hash Table, Binary Search, Trie, Max-Heap, Cây AVL, Merge Sort…). Ô tìm kiếm còn hai cách: "Đúng mã hồ sơ" và "Họ tên hoặc tên gọi".
+- Thay hình cây AVL ở Tổng quan (khi hàng chờ trống) và ở Cổng thí sinh bằng hình hồ sơ đi qua 3 bước: nộp phiếu, kiểm tra, xét tuyển. Khối hàng chờ ghi "Hàng chờ kiểm tra / Kiểm tra tiếp theo" thay cho "FIFO / dequeue()".
+- Chân trang và trang đăng nhập không còn ghi tên môn học; nhật ký ghi "về cuối hàng chờ" thay cho "về cuối FIFO".
+- `TuyenSinh.Core/LearningLab.cs`, `ExperimentLab.cs` và test của chúng vẫn giữ lại để nhóm dùng khi vấn đáp. Hai script cũ `Tools/check_v30.py`, `Tools/check_v31.py` (không chạy trong CI) kiểm các tab đã bỏ nên không còn dùng được.
+
+## V5.2 — Sửa logic nghiệp vụ cho đúng đề tài
+- **Điểm xét tuyển theo tổ hợp** (`TuyenSinh.Core/AdmissionScoring.cs`): trước đây tổng điểm luôn là Toán + Lý + Hóa lớp 12, bỏ qua tổ hợp thí sinh khai. Nay điểm môn = trung bình điểm cả năm lớp 10, 11, 12; điểm 3 môn = tổng ba môn của tổ hợp đã chọn (A00, A01, B00, C00, D01). Thiếu điểm cả năm của một môn ở một năm thì hồ sơ không xếp hạng (không coi là 0).
+- **Cộng điểm ưu tiên**: khu vực (KV1 +0,75; KV2-NT +0,5; KV2 +0,25; KV3 0) và đối tượng (gia đình liệt sĩ/diện A +2; diện B +1). Khi điểm 3 môn ≥ 22,5 thì điểm ưu tiên giảm dần: [(30 − điểm 3 môn)/7,5] × mức ưu tiên. Điểm xét tuyển = điểm 3 môn + điểm ưu tiên.
+- **Bỏ "Nhóm A/B/C"**: nhóm xếp hạng của phiếu 2026 chính là tổ hợp. Bảng xếp hạng chọn một tổ hợp hoặc "Tất cả tổ hợp"; hiện điểm 3 môn, điểm ưu tiên, điểm xét tuyển. Bằng điểm thì môn đầu của tổ hợp cao hơn đứng trước, sau đó theo mã. Hồ sơ mẫu V1.0 cũ vẫn giữ nhóm cũ.
+- **Server tự tính điểm**: điểm, tổ hợp và trường lớp 12 luôn suy ra từ phiếu, không lấy từ trình duyệt. Tổ hợp và khu vực ưu tiên chọn từ danh sách; phiếu mới có giá trị ngoài danh sách bị từ chối. Khi nạp kho cũ, điểm và tổ hợp được tính lại, không từ chối dữ liệu đã lưu.
+- **Xác thực trước khi gửi OTP bằng mật khẩu thật**: bỏ mật khẩu cố định `Demo@12345` hiện trên trang. Cán bộ nhập mật khẩu tài khoản của chính mình; thí sinh nhập lại mật khẩu đăng nhập ở bước 5. Nhập phiếu mới với mã đã tồn tại bị báo ngay khi lấy OTP.
+- **CTDL dùng đúng vai trò**: Trie tên giữ suốt phiên và cập nhật khi thêm/sửa (có `NameTrie.Remove`), không dựng lại mỗi lần gõ; tìm không phân biệt dấu và theo cả tên gọi ("an" tìm được "Nguyễn Văn An"). Binary Search tra mã và đếm khoảng điểm dùng mảng đã sắp sẵn, chỉ sắp lại khi dữ liệu đổi (sắp một lần, tra nhiều lần).
+- **Kiểm thử**: thêm `TuyenSinh.Tests/AdmissionScoringTests.cs` (8 phương thức) và 1 phương thức trong `AccountTests.cs`; tổng 153. `Tools/acceptance_rc1.py` đạt (Build + MSTest + HTTP/SSR).
 
 ## V5.1 — Tự điền bảng điểm từ ảnh (AI)
 Trong mục **Quá trình học THPT** của phiếu (trang cán bộ "Nhập phiếu" và bước 3 của thí sinh) có khung **Tự điền từ ảnh học bạ**: chọn lớp, chọn ảnh một trang học bạ (JPG/PNG/WebP), bấm **Đọc ảnh và điền**. Giá trị chỉ được điền vào phiếu nháp; người dùng vẫn phải kiểm tra và nộp bằng OTP như cũ.

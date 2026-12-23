@@ -28,6 +28,14 @@ public class AccountTests
         Assert.ThrowsException<UnauthorizedAccessException>(()=>accounts.RequireStaff(user!));
         Assert.IsNull(accounts.SignIn("nguyenvan.a","sai-mat-khau1"));
     }
+    [TestMethod] public void VerifyPasswordChecksTheSignedInAccountOnly()
+    {
+        var staff=Staff();
+        Assert.IsTrue(accounts.VerifyPassword(staff,"CanBo!Demo22"));
+        Assert.IsFalse(accounts.VerifyPassword(staff,"Demo@12345"));
+        Assert.IsFalse(accounts.VerifyPassword(staff,"QuanTri!Demo22"));
+        Assert.IsFalse(accounts.VerifyPassword(new ClaimsPrincipal(new ClaimsIdentity()),"CanBo!Demo22"));
+    }
     [TestMethod] public void SignUpRejectsTakenNamesAndWeakInput()
     {
         Assert.ThrowsException<InvalidOperationException>(()=>accounts.RegisterCandidate("admin","Ai đó","matkhau123","matkhau123"));

@@ -26,14 +26,14 @@ public class ReviewWorkflowTests
         var w=Failed();w.SubmitRegistration(Form("HS038"),Confirmed("HS038"));w.ResubmitEvidence("HS037","Bổ sung học bạ");
         CollectionAssert.AreEqual(new[]{"HS038","HS037"},w.Pending());var a=w.Find("HS037")!;
         Assert.AreEqual(1,a.Revision);Assert.AreEqual(FileStatus.Pending,a.Status);Assert.IsNull(a.Check);Assert.IsNull(a.Evidence);
-        Assert.AreEqual(0,w.Rank("Nhóm A",10).Count);Assert.AreEqual(1,w.ReviewHistory(a.Id).Count);Assert.IsTrue(w.CheckInvariant());
+        Assert.AreEqual(0,w.Rank(Labels.AllGroups,10).Count);Assert.AreEqual(1,w.ReviewHistory(a.Id).Count);Assert.IsTrue(w.CheckInvariant());
     }
     [TestMethod] public void RecheckRequiresFullEvidenceAndPreservesOldRound()
     {
         var w=Failed();w.ResubmitEvidence("HS037","Bổ sung học bạ");Assert.ThrowsException<InvalidOperationException>(()=>w.ReviewNext());
         Assert.AreEqual(FileStatus.Verified,w.ReviewNext(Docs(),"Đã đối chiếu").Status);var rounds=w.ReviewHistory("HS037");
         Assert.AreEqual(2,rounds.Count);Assert.AreEqual(FileStatus.NeedsCorrection,rounds[0].Outcome);Assert.AreEqual(FileStatus.Verified,rounds[1].Outcome);
-        Assert.IsTrue(rounds[0].Sequence<rounds[1].Sequence);Assert.AreEqual(1,w.Rank("Nhóm A",10).Count);Assert.IsTrue(w.CheckInvariant());
+        Assert.IsTrue(rounds[0].Sequence<rounds[1].Sequence);Assert.AreEqual(1,w.Rank(Labels.AllGroups,10).Count);Assert.IsTrue(w.CheckInvariant());
     }
     [TestMethod] public void RepeatedSupplementCannotDuplicateQueue()
     {

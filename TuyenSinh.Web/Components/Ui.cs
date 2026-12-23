@@ -26,7 +26,6 @@ public static class Ui
         ["trophy"] = "<path d=\"M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z\"/><path d=\"M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3\"/>",
         ["chart"] = "<path d=\"M3 3v18h18\"/><path d=\"M8 17v-5M13 17V8M18 17v-9\"/>",
         ["history"] = "<path d=\"M3 12a9 9 0 1 0 3-6.7L3 8\"/><path d=\"M3 3v5h5M12 7v5l3 2\"/>",
-        ["cpu"] = "<rect x=\"5\" y=\"5\" width=\"14\" height=\"14\" rx=\"2\"/><rect x=\"9\" y=\"9\" width=\"6\" height=\"6\" rx=\"1\"/><path d=\"M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3\"/>",
         ["gauge"] = "<path d=\"m12 14 4-4\"/><path d=\"M3.3 19a10 10 0 1 1 17.4 0\"/>",
         ["users"] = "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8\"/>",
         ["menu"] = "<path d=\"M4 6h16M4 12h16M4 18h16\"/>",
@@ -60,7 +59,7 @@ public static class Ui
     public static string ToneOf(int tab) => tab switch
     {
         0 => "blue", 7 => "teal", 1 => "indigo", 2 => "green", 8 => "amber",
-        3 => "gold", 4 => "sky", 5 => "rose", 6 => "violet", 9 => "orange", 10 => "red", _ => "blue",
+        3 => "gold", 4 => "sky", 5 => "rose", 10 => "red", _ => "blue",
     };
 
     /// <summary>Hairline square holding a one-colour line icon. The tone argument is kept for callers but no longer colours the tile.</summary>
@@ -82,24 +81,23 @@ public static class Ui
         return days[(int)d.DayOfWeek] + ", " + d.ToString("dd/MM/yyyy");
     }
 
-    /// <summary>Decorative line drawing for console panels: an AVL tree with the search path for key 60 highlighted. Hidden from assistive technology.</summary>
+    /// <summary>Decorative line drawing for console panels: an admission dossier moving through the three steps
+    /// (submit form → check documents → ranking). Hidden from assistive technology.</summary>
     public const string HeroArtHtml =
         "<svg class=\"hero-art\" viewBox=\"0 0 360 236\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\">"
-        + "<line class=\"edge\" pathLength=\"100\" x1=\"180\" y1=\"40\" x2=\"100\" y2=\"104\"/>"
-        + "<line class=\"edge\" pathLength=\"100\" x1=\"180\" y1=\"40\" x2=\"260\" y2=\"104\"/>"
-        + "<line class=\"edge\" pathLength=\"100\" x1=\"100\" y1=\"104\" x2=\"56\" y2=\"168\"/>"
-        + "<line class=\"edge\" pathLength=\"100\" x1=\"100\" y1=\"104\" x2=\"144\" y2=\"168\"/>"
-        + "<line class=\"edge\" pathLength=\"100\" x1=\"260\" y1=\"104\" x2=\"216\" y2=\"168\"/>"
-        + "<line class=\"edge\" pathLength=\"100\" x1=\"260\" y1=\"104\" x2=\"304\" y2=\"168\"/>"
-        + "<polyline class=\"path\" points=\"180,40 260,104 216,168\"/>"
-        + "<circle class=\"node node--hit\" cx=\"180\" cy=\"40\" r=\"17\"/><text class=\"node-text node-text--hit\" x=\"180\" y=\"40\">50</text>"
-        + "<circle class=\"node\" cx=\"100\" cy=\"104\" r=\"17\"/><text class=\"node-text\" x=\"100\" y=\"104\">30</text>"
-        + "<circle class=\"node node--hit\" cx=\"260\" cy=\"104\" r=\"17\"/><text class=\"node-text node-text--hit\" x=\"260\" y=\"104\">70</text>"
-        + "<circle class=\"node\" cx=\"56\" cy=\"168\" r=\"17\"/><text class=\"node-text\" x=\"56\" y=\"168\">20</text>"
-        + "<circle class=\"node\" cx=\"144\" cy=\"168\" r=\"17\"/><text class=\"node-text\" x=\"144\" y=\"168\">40</text>"
-        + "<circle class=\"node node--hit\" cx=\"216\" cy=\"168\" r=\"17\"/><text class=\"node-text node-text--hit\" x=\"216\" y=\"168\">60</text>"
-        + "<circle class=\"node\" cx=\"304\" cy=\"168\" r=\"17\"/><text class=\"node-text\" x=\"304\" y=\"168\">80</text>"
-        + "<text class=\"caption\" x=\"0\" y=\"226\">AVL · search(60) · 3 bước · O(log n)</text>"
+        // dossier sheet with a folded corner, photo box and text lines
+        + "<path class=\"edge\" pathLength=\"100\" d=\"M40 22h112l26 26v150H40z\"/><path class=\"edge\" pathLength=\"100\" d=\"M152 22v26h26\"/>"
+        + "<rect class=\"node\" x=\"56\" y=\"40\" width=\"30\" height=\"38\" rx=\"3\"/>"
+        + "<path class=\"edge\" pathLength=\"100\" d=\"M98 48h52M98 60h40M98 72h46M56 96h106M56 110h90M56 124h100M56 138h74\"/>"
+        // seal on the sheet
+        + "<circle class=\"node node--hit\" cx=\"146\" cy=\"170\" r=\"16\"/><path class=\"edge\" pathLength=\"100\" d=\"m139 170 5 5 9-10\"/>"
+        // flow to the three steps
+        + "<polyline class=\"path\" points=\"178,110 214,110 214,56 240,56\"/><polyline class=\"path\" points=\"214,110 240,110\"/><polyline class=\"path\" points=\"214,110 214,164 240,164\"/>"
+        + "<circle class=\"node node--hit\" cx=\"258\" cy=\"56\" r=\"17\"/><text class=\"node-text node-text--hit\" x=\"258\" y=\"56\">1</text>"
+        + "<circle class=\"node node--hit\" cx=\"258\" cy=\"110\" r=\"17\"/><text class=\"node-text node-text--hit\" x=\"258\" y=\"110\">2</text>"
+        + "<circle class=\"node\" cx=\"258\" cy=\"164\" r=\"17\"/><text class=\"node-text\" x=\"258\" y=\"164\">3</text>"
+        + "<text class=\"caption\" x=\"284\" y=\"60\">Nộp phiếu</text><text class=\"caption\" x=\"284\" y=\"114\">Kiểm tra</text><text class=\"caption\" x=\"284\" y=\"168\">Xét tuyển</text>"
+        + "<text class=\"caption\" x=\"40\" y=\"226\">Hồ sơ dự tuyển · 3 bước xử lý</text>"
         + "</svg>";
 
     public static MarkupString HeroArt => new(HeroArtHtml);

@@ -8,6 +8,24 @@ public sealed class AdmissionWorkspace
     private readonly ReviewQueue queue = new(); private readonly AuditAvl audit = new();
     private long sequence;
     private readonly List<ReviewRound> rounds = new();
+    // Trie tên được giữ suốt phiên và cập nhật khi thêm/sửa hồ sơ, không dựng lại mỗi lần tìm.
+    // Mỗi tên được thêm dưới mọi hậu tố theo từ ("NGUYEN VAN AN", "VAN AN", "AN") để tìm được theo tên gọi.
+    private readonly NameTrie names = new();
+    // Bản sao đã sắp xếp dùng cho Binary Search, chỉ sắp lại khi dữ liệu đổi (sắp một lần, tra nhiều lần).
+    private Applicant[]? byId, verifiedByTotal;
+    private static List<string> NameKeys(string name)
+    {
+        var words = AdmissionScoring.SearchKey(name).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var keys = new List<string>();
+        for (int i = 0; i < words.Length; i++) keys.Add(string.Join(" ", words, i, words.Length - i));
+        return keys;
+    }
+    private void Insert(Applicant a)
+    {
+        index.Add(a.Id, list.Add(a));
+        foreach (var key in NameKeys(a.Name)) names.Add(key, a);
+        byId = null; verifiedByTotal = null;
+    }
     /// <summary>Duyệt lịch sử theo thứ tự ghi; trả bản sao để không sửa kết quả cũ.</summary>
     public List<ReviewRound> ReviewHistory(string? id = null)
     {
@@ -65,26 +83,30 @@ public sealed class AdmissionWorkspace
     public string[] Pending() => queue.Snapshot();
     public List<AuditEntry> Logs(long from=1,long to=long.MaxValue) => audit.Range(from,to);
     private AuditEntry Log(string id,string action)
-    { var entry=new AuditEntry(++sequence,DateTimeOffset.Now,id,action);audit.Add(entry);return entry; }
+    { var entry=new AuditEntry(++sequence,DateTimeOffset.Now,id,action);audit.Add(entry);verifiedByTotal=null;return entry; }
     private static Applicant Validate(Applicant a)
     {
         string id=NormalizeId(a.Id), name=a.Name.Trim();
         if(id.Length is < 1 or > 24 || name.Length is < 1 or > 100) throw new ArgumentException("Mã dài 1–24, tên mẫu dài 1–100 ký tự.");
         foreach(char c in id) if(!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c=='-' || c=='_')) throw new ArgumentException("Mã chỉ gồm chữ A–Z, số, dấu - và _.");
-        bool group=false;foreach(string g in Labels.Groups)if(g==a.Group)group=true;
-        if(!group)throw new ArgumentException("Chọn nhóm mô phỏng hợp lệ.");
-        if(a.Score1<0||a.Score1>10||a.Score2<0||a.Score2>10||a.Score3<0||a.Score3>10)throw new ArgumentException("Mỗi điểm phải từ 0 đến 10.");
         if(a.Registration is not null) RegistrationRules.Validate(a.Registration);
+        string group=a.Group;
         if(a.Registration?.Form2026 is Exam2026 f)
         {
-            if(a.Score1!=(f.Years[2].Marks[0]??0)||a.Score2!=(f.Years[2].Marks[1]??0)||a.Score3!=(f.Years[2].Marks[2]??0)||a.Registration.School!=f.Years[2].School)throw new ArgumentException("Điểm và trường lớp 12 phải đồng nhất với phiếu.");
-            a=a with {Registration=a.Registration with {Form2026=f.Copy()}};
+            // Phiếu 2026: điểm, nhóm xếp hạng và trường lớp 12 luôn suy ra từ phiếu, không tin giá trị bên gọi gửi lên.
+            var s=AdmissionScoring.SubjectScores(f);
+            if(AdmissionScoring.Find(f.Combination) is AdmissionScoring.Combination c)group=c.Code;
+            a=a with {Score1=s[0]??0,Score2=s[1]??0,Score3=s[2]??0,Registration=a.Registration with {School=f.Years[2].School,Form2026=f.Copy()}};
         }
-        return a with { Id=id, Name=name, Status=FileStatus.Pending, Evidence=null, Check=null, HasDocuments=a.Registration is null && a.HasDocuments };
+        bool known=false;foreach(string g in Labels.Groups)if(g==group)known=true;foreach(string g in Labels.LegacyGroups)if(g==group)known=true;
+        if(!known)throw new ArgumentException("Chọn tổ hợp xét tuyển hợp lệ.");
+        if(a.Score1<0||a.Score1>10||a.Score2<0||a.Score2>10||a.Score3<0||a.Score3>10)throw new ArgumentException("Mỗi điểm phải từ 0 đến 10.");
+        return a with { Id=id, Name=name, Group=group, Status=FileStatus.Pending, Evidence=null, Check=null, HasDocuments=a.Registration is null && a.HasDocuments };
     }
     public void SubmitRegistration(Applicant raw, DemoPhoneVerification verification, bool editing = false)
     {
         var d=raw.Registration ?? throw new ArgumentException("Thiếu phiếu đăng ký dự thi.");
+        RegistrationRules.ValidateNew(d);
         var a=Validate(raw);
         if(editing){var existing=Find(a.Id)??throw new InvalidOperationException("Không tìm thấy hồ sơ.");if(existing.Status==FileStatus.Archived)throw new InvalidOperationException("Hồ sơ đã lưu trữ.");}
         else if(Find(a.Id) is not null)throw new InvalidOperationException("Mã hồ sơ đã tồn tại.");
@@ -100,7 +122,7 @@ public sealed class AdmissionWorkspace
         AddInternal(raw);
     }
     private void AddInternal(Applicant raw)
-    { var a=Validate(raw) with {Revision=1};if(index.Find(a.Id)is not null)throw new InvalidOperationException("Mã hồ sơ đã tồn tại.");index.Add(a.Id,list.Add(a));queue.Enqueue(a.Id);Log(a.Id,"Tiếp nhận"); }
+    { var a=Validate(raw) with {Revision=1};if(index.Find(a.Id)is not null)throw new InvalidOperationException("Mã hồ sơ đã tồn tại.");Insert(a);queue.Enqueue(a.Id);Log(a.Id,"Tiếp nhận"); }
     public void Edit(Applicant raw)
     {
         if(raw.Registration is not null || Find(raw.Id)?.Registration is not null)throw new InvalidOperationException("Phiếu chi tiết phải xác thực lại khi sửa.");
@@ -114,8 +136,13 @@ public sealed class AdmissionWorkspace
         var previous = node.Value;
         string changed = ChangedFields(previous, a);
         node.Value=a with {Revision=checked(previous.Revision+1)};
+        if(previous.Name!=a.Name)
+        {
+            foreach(var key in NameKeys(previous.Name))names.Remove(key,previous.Id);
+            foreach(var key in NameKeys(a.Name))names.Add(key,node.Value);
+        }
         queue.Remove(a.Id);queue.Enqueue(a.Id);
-        Log(a.Id,$"Nộp lại phiếu v{node.Value.Revision}; thay đổi: {changed}; từ {Labels.Status(previous.Status)} về cuối FIFO");
+        Log(a.Id,$"Nộp lại phiếu v{node.Value.Revision}; thay đổi: {changed}; từ {Labels.Status(previous.Status)} về cuối hàng chờ");
     }
     /// <summary>Bổ sung chứng từ, không sửa phiếu; chỉ hồ sơ cần bổ sung được xếp lại FIFO.
     /// Không tự công nhận chứng từ. Lần thẩm định sau phải đối chiếu lại đầy đủ.</summary>
@@ -129,7 +156,7 @@ public sealed class AdmissionWorkspace
         if (!Workflow.CanMove(a.Status, FileStatus.Pending)) throw new InvalidOperationException("Không thể chuyển trạng thái.");
         node.Value = a with { Status=FileStatus.Pending, Evidence=null, Check=null, HasDocuments=false };
         queue.Remove(a.Id); queue.Enqueue(a.Id);
-        Log(a.Id, $"Bổ sung chứng từ (giữ phiếu v{a.Revision}); về cuối FIFO. Ghi chú: {note}");
+        Log(a.Id, $"Bổ sung chứng từ (giữ phiếu v{a.Revision}); về cuối hàng chờ. Ghi chú: {note}");
     }
     public Applicant ReviewNext(ReviewDocuments? evidence = null, string? note = null)
     {
@@ -159,17 +186,40 @@ public sealed class AdmissionWorkspace
         if(!Workflow.CanMove(node.Value.Status,FileStatus.Archived))throw new InvalidOperationException("Hồ sơ đã lưu trữ.");
         node.Value=node.Value with { Status=FileStatus.Archived };queue.Remove(node.Value.Id);Log(node.Value.Id,"Lưu trữ hồ sơ");
     }
+    /// <summary>Tìm theo tiền tố của họ tên hoặc của tên gọi, không phân biệt dấu và hoa/thường.
+    /// Trie trả về mã; trạng thái mới nhất luôn lấy lại qua bảng băm. Mã trùng (một tên khớp ở nhiều hậu tố)
+    /// được loại sau khi Merge Sort theo mã.</summary>
     public List<Applicant> SearchPrefix(string query)
-    { var trie=new NameTrie();foreach(var a in list.Items())trie.Add(a);var result=new List<Applicant>();foreach(var a in trie.Prefix(query))result.Add(CopyApplicant(a));return result; }
-    public Applicant? FindBinary(string id)=>ApplicantAlgorithms.BinarySearch(ApplicantAlgorithms.MergeSort(list.Items(),ApplicantAlgorithms.CompareId),NormalizeId(id)) is Applicant a ? CopyApplicant(a) : null;
+    {
+        string key=AdmissionScoring.SearchKey(query);
+        if(key.Length==0)return All();
+        var found=new List<Applicant>();
+        foreach(var hit in names.Prefix(key))if(index.Find(hit.Id)?.Value is Applicant current)found.Add(current);
+        var sorted=ApplicantAlgorithms.MergeSort(found,ApplicantAlgorithms.CompareId);
+        var result=new List<Applicant>();
+        for(int i=0;i<sorted.Length;i++)if(i==0||sorted[i].Id!=sorted[i-1].Id)result.Add(CopyApplicant(sorted[i]));
+        return result;
+    }
+    /// <summary>Binary Search trên mảng mã đã sắp. Mảng chỉ sắp lại khi có hồ sơ mới (mã không đổi khi sửa).</summary>
+    public Applicant? FindBinary(string id)
+    {
+        byId??=ApplicantAlgorithms.MergeSort(list.Items(),ApplicantAlgorithms.CompareId);
+        return ApplicantAlgorithms.BinarySearch(byId,NormalizeId(id)) is Applicant hit && index.Find(hit.Id)?.Value is Applicant current ? CopyApplicant(current) : null;
+    }
     public List<RankedApplicant> Rank(string group,int quota)
     {
         if(quota<0||quota>10000)throw new ArgumentException("Chỉ tiêu mô phỏng từ 0 đến 10.000.");
-        var heap=new ScoreHeap();foreach(var a in list.Items())if(a.Status==FileStatus.Verified&&a.HasRankingScores&&a.Group==group)heap.Push(a);
+        bool all=group==Labels.AllGroups;
+        var heap=new ScoreHeap();foreach(var a in list.Items())if(a.Status==FileStatus.Verified&&a.HasRankingScores&&(all||a.Group==group))heap.Push(a);
         var result=new List<RankedApplicant>();int rank=0;while(heap.Pop() is Applicant a){rank++;result.Add(new(rank,CopyApplicant(a),rank<=quota));}return result;
     }
+    /// <summary>Đếm hồ sơ đã kiểm tra có điểm xét tuyển trong [min,max]: hai lần Binary Search tìm biên trên
+    /// mảng đã sắp theo điểm. Mảng chỉ sắp lại sau khi có thao tác ghi (mỗi thao tác đều ghi nhật ký).</summary>
     public int CountRange(decimal min,decimal max)
-    { var verified=new List<Applicant>();foreach(var a in list.Items())if(a.Status==FileStatus.Verified&&a.HasRankingScores)verified.Add(a);return ApplicantAlgorithms.CountRange(ApplicantAlgorithms.MergeSort(verified,(a,b)=>a.Total.CompareTo(b.Total)),min,max); }
+    {
+        if(verifiedByTotal is null){var verified=new List<Applicant>();foreach(var a in list.Items())if(a.Status==FileStatus.Verified&&a.HasRankingScores)verified.Add(a);verifiedByTotal=ApplicantAlgorithms.MergeSort(verified,(a,b)=>a.Total.CompareTo(b.Total));}
+        return ApplicantAlgorithms.CountRange(verifiedByTotal,min,max);
+    }
     public string ExportJson()=>JsonSerializer.Serialize(new { Note="Dữ liệu mô phỏng, không phải hồ sơ tuyển sinh thật", Applicants=All(), Pending=Pending(), Audit=Logs(), ReviewRounds=ReviewHistory() },new JsonSerializerOptions{WriteIndented=true});
     public bool CheckInvariant()
     {
@@ -234,7 +284,8 @@ public sealed class AdmissionWorkspace
             if (validated.Id != a.Id || validated.Name != a.Name || a.Revision < 1 || !Enum.IsDefined(a.Status) || ws.index.Find(a.Id) is not null)
                 throw new InvalidDataException("Hồ sơ lưu không hợp lệ hoặc trùng mã.");
             if(!ws.IdentityAvailable(a))throw new InvalidDataException("Kho cũ có căn cước mẫu trùng giữa các hồ sơ; sao lưu và rà soát trước khi dùng.");
-            ws.index.Add(a.Id, ws.list.Add(a)); // giữ trạng thái, kết quả và revision đã lưu
+            // Giữ trạng thái, kết quả và revision đã lưu; điểm và tổ hợp của phiếu được tính lại theo công thức hiện hành.
+            ws.Insert(a with { Group=validated.Group, Score1=validated.Score1, Score2=validated.Score2, Score3=validated.Score3 });
         }
         foreach (string id in snapshot.Pending)
         {

@@ -209,6 +209,17 @@ public sealed class DemoAccounts
         }
     }
     public bool IsActive(ClaimsPrincipal user)=>ActiveAccount(user) is not null;
+    /// <summary>Re-checks the signed-in person's own password (step 1 of the two-step confirmation before an OTP).
+    /// Replaces the old fixed demo password, which proved nothing about who was submitting.</summary>
+    public bool VerifyPassword(ClaimsPrincipal user, string password)
+    {
+        var account=ActiveAccount(user);
+        if(account is null || password.Length is 0 or > 128)return false;
+        var actual=Derive(password,account.Salt);
+        bool valid=CryptographicOperations.FixedTimeEquals(actual,account.Hash);
+        CryptographicOperations.ZeroMemory(actual);
+        return valid;
+    }
     public void Revoke(ClaimsPrincipal user)
     {
         string? sid=user.FindFirstValue(AdmissionRoles.SessionClaim);
