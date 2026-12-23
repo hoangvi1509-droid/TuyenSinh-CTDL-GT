@@ -774,3 +774,32 @@ html[data-theme="dark"] .auth-layout .auth-card { background:var(--ink-2x); bord
 /* read-only computed value (BMI) drawn as a box the same height as the inputs beside it */
 .fields.form-columns > label:not(.check) > output { display:flex; align-items:center; min-height:40px; margin-top:6px; padding:0 12px; border:1px dashed var(--line-strong); border-radius:var(--r-ctl); background:var(--sunken); color:var(--ink); font-family:var(--font); font-size:15px; font-weight:600; }
 
+/* Overview tiles v2 — one grid for every tile, so label, number, bar and footer sit on the same lines across the row.
+   head (label + share) / number / bar / footer (caption or action), with fixed heights for head and footer. */
+.metrics { --metric-size:clamp(34px,2.9vw,44px); align-items:stretch; }
+.metrics article { display:grid; grid-template-rows:24px 1fr 6px 30px; row-gap:10px; min-height:168px; padding:18px 20px 16px; }
+.metric__head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+.metric__label { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13.5px; }
+.metric__label::before { width:8px; height:8px; border-radius:50%; }
+.metric__pct { flex:none; padding:2px 8px; border-radius:var(--r-pill); background:color-mix(in srgb,var(--c) 14%,transparent); color:var(--c); font:600 12px/1.4 var(--mono); font-variant-numeric:tabular-nums; }
+.metrics strong.metric__value { align-self:end; margin:0; font-family:var(--mono); font-size:var(--metric-size); font-weight:600; line-height:1; letter-spacing:-.03em; color:var(--ink); }
+.metrics .metric-total strong.metric__value { font-size:var(--metric-size); color:#fff; }
+.metrics .metric-correction strong.metric__value { color:var(--st-fix); }
+.metrics .metric__bar { height:6px; margin:0; background:var(--sunken); }
+.metric__stack { display:flex; gap:2px; height:6px; border-radius:var(--r-pill); overflow:hidden; background:rgb(255 255 255 / .08); }
+.metric__stack b { width:var(--p,0%); background:var(--c); }
+.metric__stack b:empty[style*="--p:0%"] { display:none; }
+.metric__stack .s-pending { --c:var(--st-pending); } .metric__stack .s-ok { --c:var(--st-ok); }
+.metric__stack .s-fix { --c:var(--st-fix); } .metric__stack .s-archive { --c:#8b95a7; }
+.metric__foot { display:flex; align-items:center; min-width:0; }
+.metric__foot small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.metrics article .metric__foot button { margin:0; min-height:28px; }
+@media (max-width:1180px) {
+  .metrics .metric-total { display:grid; grid-template-columns:none; grid-template-rows:24px 1fr 6px 30px; min-height:150px; }
+  .metrics .metric-total strong.metric__value { grid-column:auto; grid-row:auto; }
+}
+@media (max-width:640px) {
+  .metrics article { min-height:150px; padding:14px; row-gap:8px; }
+  .metrics .metric-total { grid-column:1/-1; }
+}
+
