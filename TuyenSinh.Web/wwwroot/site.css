@@ -832,3 +832,11 @@ html[data-theme="dark"] .auth-layout .auth-card { background:var(--ink-2x); bord
 @media (max-width:480px) { .auth-layout .auth-card { padding:24px 20px 20px; border-radius:20px; } }
 .auth-layout .auth-card .input-icon,.auth-layout .auth-card .input-icon input { width:100%; max-width:none; }
 .auth-layout .auth-card .fields > label:not(.check) { max-width:none; }
+
+/* Form grids (e.g. Nhập phiếu, mục 1–10): every box on a row lines up even when a label wraps onto two lines.
+   Each cell stretches to the row height and pushes its content to the bottom, so the label sits right above its box. */
+.fields.form-columns { align-items:stretch; }
+.fields.form-columns > label:not(.check) { display:grid; grid-template-rows:auto auto; align-content:end; }
+/* read-only computed value (BMI) drawn as a box the same height as the inputs beside it */
+.fields.form-columns > label:not(.check) > output { display:flex; align-items:center; min-height:40px; margin-top:6px; padding:0 12px; border:1px dashed var(--line-strong); border-radius:var(--r-ctl); background:var(--sunken); color:var(--ink); font-family:var(--font); font-size:15px; font-weight:600; }
+
