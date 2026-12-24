@@ -14,11 +14,9 @@ public static partial class AuthPages
         var t=csrf.GetAndStoreTokens(context);
         return $"<input type=\"hidden\" name=\"{WebUtility.HtmlEncode(t.FormFieldName)}\" value=\"{WebUtility.HtmlEncode(t.RequestToken)}\">";
     }
+    // All public-facing authentication pages share the teammate's presentation.
     private static IResult Page(HttpContext context,string title,string body,int status=200)
-    {
-        context.Response.Headers["Cache-Control"]="no-store";
-        return Results.Content("<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"stylesheet\" href=\"/app.css\"><link rel=\"stylesheet\" href=\"/theme-v40.css\"><link rel=\"stylesheet\" href=\"/theme-v43.css\"><link rel=\"stylesheet\" href=\"/theme-v44.css\"><link rel=\"stylesheet\" href=\"/theme-v50.css\"><link rel=\"stylesheet\" href=\"/theme-dark.css\"><link rel=\"stylesheet\" href=\"/site.css\"><link rel=\"stylesheet\" href=\"/integration-v91.css\"><script>(function(){var t=\"light\";try{if(localStorage.getItem(\"ts-theme\")===\"dark\")t=\"dark\"}catch(e){}document.documentElement.setAttribute(\"data-theme\",t)})()</script><meta name=\"theme-color\" content=\"#0b2350\"><title>"+title+" | Tuyển sinh mô phỏng</title></head><body class=\"auth-body\"><main class=\"auth-shell\"><div class=\"auth-brand\"><img src=\"/Picture/Logo_Aca.png\" alt=\"\" width=\"44\" height=\"44\"><span>HỌC VIỆN KỸ THUẬT VÀ CÔNG NGHỆ AN NINH<br><small>Mô phỏng học tập · V9.1.1</small></span></div><div class=\"auth-layout\"><aside class=\"auth-intro\"><p class=\"eyebrow\">Cổng tuyển sinh mô phỏng</p><h2>Quản lý hồ sơ dự tuyển</h2><p>Đăng ký dự tuyển, thẩm định chứng từ và quản lý tiến độ hồ sơ trong cùng một hệ thống học tập.</p><div class=\"auth-feature\"><strong>Thí sinh</strong> · Nộp phiếu và theo dõi tiến độ</div><div class=\"auth-feature\"><strong>Cán bộ</strong> · Tiếp nhận và thẩm định hồ sơ</div><div class=\"auth-feature\"><strong>Học tập</strong> · CTDL&amp;GT và thực nghiệm</div></aside><div class=\"auth-stage\"><section class=\"panel auth-card auth-card--wide\"><h1>"+title+"</h1>"+body+"</section></div></div><p class=\"auth-note-v91\">Chỉ dùng dữ liệu giả lập trên máy cục bộ. Không phải cổng tuyển sinh chính thức.</p></main><button type=\"button\" class=\"theme-toggle theme-toggle--float\" aria-pressed=\"false\" title=\"Chuyển sang giao diện tối\"><svg class=\"icon-moon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z\"/></svg><svg class=\"icon-sun\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/></svg><span class=\"theme-label\">Giao diện tối</span></button><script src=\"/theme-toggle.js\"></script></body></html>","text/html; charset=utf-8",statusCode:status);
-    }
+        => ThanhAuthPage(context,title,body,status);
     private static string IntakeSelect(IntakeDirectory directory,bool start=false)
     {
         var now=DateTimeOffset.UtcNow;
@@ -32,14 +30,14 @@ public static partial class AuthPages
         string token=Token(c,csrf);
         string error=c.Request.Query.ContainsKey("error")?"<p class=\"notice\" role=\"alert\">Không mở được hồ sơ bằng thông tin đã cung cấp. Kiểm tra mã bí mật hoặc thử lại sau.</p>":"";
         if(c.Request.Query.ContainsKey("closed"))error="<p class='notice' role='alert'>Đợt đã ngừng nhận phiếu mới. Hãy chọn đợt đang nhận hoặc tra cứu phiếu đã nộp.</p>";
-        return Page(c,"Cổng thí sinh",error+
+        return ThanhAuthPage(c,"Cổng thí sinh",error+
             "<p>Không cần tài khoản, không cần mật khẩu. Chỉ sử dụng dữ liệu mô phỏng trên máy cục bộ.</p>"+
             "<h2>Đăng ký dự tuyển</h2><form class=\"fields\" method=\"post\" action=\"/candidate/start\">"+token+IntakeSelect(directory,true)+
             "<label>Chọn số điện thoại giả lập<select name=\"phone\" required><option value=\"0900000001\">0900000001</option><option value=\"0900000002\">0900000002</option><option value=\"0900000003\">0900000003</option></select></label>"+
             "<button type=\"submit\">Bắt đầu đăng ký</button></form><hr>"+
             "<h2>Tra cứu hoặc bổ sung hồ sơ</h2><form class=\"fields\" method=\"post\" action=\"/candidate/access\">"+token+IntakeSelect(directory)+
             "<label>Mã tra cứu bí mật<input name=\"receipt\" type=\"password\" autocomplete=\"off\" minlength=\"32\" maxlength=\"32\" required></label><button type=\"submit\" class=\"secondary\">Mở hồ sơ của tôi</button></form>"+
-            "<p><a href=\"/huong-dan.html#thi-sinh\">Hướng dẫn thí sinh</a> · <a href=\"/login\">Cán bộ / Quản trị viên</a></p>");
+            "<p class=\"auth-switch\"><a href=\"/huong-dan.html#thi-sinh\">Hướng dẫn thí sinh</a> · <a href=\"/login\">Cán bộ / Quản trị viên</a></p>",candidateLanding:true);
     }
     private static async Task<bool> ValidForm(HttpContext c,IAntiforgery csrf)
     {
@@ -93,14 +91,14 @@ public static partial class AuthPages
         string error=c.Request.Query.ContainsKey("error")?"<p class=\"notice\" role=\"alert\">Không đăng nhập được. Kiểm tra tài khoản và quyền vào đợt đã chọn.</p>":"";
         if(c.Request.Query.ContainsKey("ready"))error="<p role='status'>Đã kích hoạt. Đợi mã mới trên điện thoại rồi đăng nhập đúng đợt.</p>";
         string mode=accounts.PersonalOnly?"Đã tắt tài khoản mẫu. Dùng mã xác thực trên điện thoại.":"Đang ở chế độ lớp học. Chỉ các tài khoản mẫu được bỏ trống mã.";
-        return StaffLoginPage(c,"Đăng nhập cán bộ",error+"<p>Chỉ cán bộ tuyển sinh và quản trị viên dùng tài khoản.</p>"
+        return ThanhAuthPage(c,"Đăng nhập cán bộ",error+"<p>Chỉ cán bộ tuyển sinh và quản trị viên dùng tài khoản.</p>"
             +"<form class=\"fields\" method=\"post\" action=\"/login\">"+Token(c,csrf)+IntakeSelect(directory)
             +"<label>Tài khoản<span class=\"input-icon\">"+Ui.IconSvg("user")+"<input name=\"username\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\" required maxlength=\"64\" placeholder=\"Nhập tên đăng nhập\"></span></label>"
             +"<label>Mật khẩu<span class=\"input-icon\">"+Ui.IconSvg("key")+"<input type=\"password\" name=\"password\" autocomplete=\"current-password\" required maxlength=\"128\" placeholder=\"Nhập mật khẩu\"></span></label>"
             +"<label>Mã xác thực 6 số<span class=\"input-icon\">"+Ui.IconSvg("shield")+"<input name='otp' inputmode='numeric' autocomplete='one-time-code' maxlength='6' placeholder='Nhập mã trên điện thoại'></span></label>"
             +"<small class=\"auth-mode\">"+mode+"</small><button type='submit'>Đăng nhập</button></form>"
             +"<p class=\"auth-switch\"><a href='/activate'>Kích hoạt tài khoản được mời</a></p>"
-            +"<p class=\"muted\"><a href=\"/huong-dan.html\">Lần đầu sử dụng? Xem hướng dẫn theo vai trò</a> · <a href=\"/\">Về cổng thí sinh (không cần tài khoản)</a></p>");
+            +"<p class=\"muted\"><a href=\"/huong-dan.html\">Lần đầu sử dụng? Xem hướng dẫn theo vai trò</a> · <a href=\"/\">Về cổng thí sinh (không cần tài khoản)</a></p>",staff:true);
     }
     public static async Task<IResult> SignIn(HttpContext c,IAntiforgery csrf,DemoAccounts accounts,IntakeDirectory directory)
     {

@@ -57,6 +57,11 @@ with sync_playwright() as p:
             sockets.append((ws,server))
         page.route_web_socket(re.compile(r"/_blazor(?:\?|$)"),route)
         page.goto(base+"/")
+        expect(page.locator("body.candidate-portal .auth-lockup .auth-emblem img")).to_be_visible()
+        expect(page.locator(".auth-card .auth-card__badge")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),"Mobile candidate portal overflows"
+        expect(page.locator('form[action="/candidate/start"] select[name="phone"]')).to_be_visible()
+        expect(page.locator('form[action="/candidate/access"] input[name="receipt"]')).to_have_attribute("type","password")
         page.locator(".theme-toggle").click()
         expect(page.locator("html")).to_have_attribute("data-theme","dark")
         page.get_by_role("button",name="Bắt đầu đăng ký",exact=True).click()

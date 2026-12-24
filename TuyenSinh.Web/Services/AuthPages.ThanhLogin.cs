@@ -31,12 +31,14 @@ public static partial class AuthPages
             if(File.Exists(Path.Combine(root,"Picture",name)))return "/Picture/"+name;
         return null;
     }
-    private static IResult StaffLoginPage(HttpContext context,string title,string body,int status=200)
+    private static IResult ThanhAuthPage(HttpContext context,string title,string body,int status=200,bool staff=false,bool candidateLanding=false)
     {
         context.Response.Headers["Cache-Control"]="no-store";
         string? photo=CampusPhoto(context);
+        string kind=staff?"staff-login":candidateLanding?"candidate-portal":"auth-standard";
+        string cardClass=staff?"auth-card":"auth-card auth-card--wide";
         // Sign-in card: academy intro on the left, the form on the right, centred in the window.
-        string html="<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"stylesheet\" href=\"/site.css?v=thanh-login-1\"><link rel=\"stylesheet\" href=\"/staff-login.css?v=1\"><script>(function(){var t=\"light\";try{if(localStorage.getItem(\"ts-theme\")===\"dark\")t=\"dark\"}catch(e){}document.documentElement.setAttribute(\"data-theme\",t)})()</script><meta name=\"theme-color\" content=\"#0b1222\"><title>"+title+" | Tuyển sinh mô phỏng</title></head><body class=\"auth-body staff-login\">"
+        string html="<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"stylesheet\" href=\"/site.css?v=thanh-portal-2\"><link rel=\"stylesheet\" href=\"/staff-login.css?v=2\"><script>(function(){var t=\"light\";try{if(localStorage.getItem(\"ts-theme\")===\"dark\")t=\"dark\"}catch(e){}document.documentElement.setAttribute(\"data-theme\",t)})()</script><meta name=\"theme-color\" content=\"#0b1222\"><title>"+title+" | Tuyển sinh mô phỏng</title></head><body class=\"auth-body thanh-auth "+kind+"\">"
             +"<main class=\"auth-shell\" id=\"main-content\">"
             +"<div class=\"auth-layout\"><aside class=\"auth-intro"+(photo is null?"":" auth-intro--photo")+"\""+(photo is null?"":" style=\"--campus:url('"+photo+"')\"")+">"
             +"<div class=\"auth-lockup\"><div class=\"auth-emblem\"><img src=\"/Picture/Logo_Aca.png\" alt=\"Logo Học viện Kỹ thuật và Công nghệ An ninh\" width=\"132\" height=\"132\"></div>"
@@ -44,7 +46,7 @@ public static partial class AuthPages
             +"<div class=\"auth-intro__body\"><p class=\"auth-intro__title\">Quản lý hồ sơ dự tuyển</p><p>Nộp phiếu đăng ký, kiểm tra giấy tờ và theo dõi tiến độ hồ sơ ở cùng một nơi.</p>"
             +"<ul class=\"auth-features\"><li>"+Ui.Chip("key","amber")+"<span>Nộp phiếu và xác nhận bằng mã OTP</span></li><li>"+Ui.Chip("sparkles","teal")+"<span>Đọc học bạ từ ảnh và so với phiếu đăng ký</span></li><li>"+Ui.Chip("chart","rose")+"<span>Xếp hạng theo điểm xét tuyển và thống kê hồ sơ</span></li></ul></div>"
             +CampusArt+"</aside>"
-            +"<div class=\"auth-stage\"><section class=\"auth-card\"><div class=\"auth-card__badge\" aria-hidden=\"true\">"+Ui.IconSvg("shield")+"</div><h1>"+title+"</h1>"+body+"</section></div></div>"
+            +"<div class=\"auth-stage\"><section class=\""+cardClass+"\"><div class=\"auth-card__badge\" aria-hidden=\"true\">"+Ui.IconSvg(candidateLanding?"user":"shield")+"</div><h1>"+title+"</h1>"+body+"</section></div></div>"
             +"<p class=\"auth-note\">Bản mô phỏng học tập, chỉ dùng dữ liệu giả. Không phải cổng tuyển sinh chính thức.</p></main>"
             +Ui.ThemeToggleHtml("theme-toggle--float")+"<script src=\"/theme-toggle.js\"></script></body></html>";
         return Results.Content(html,"text/html; charset=utf-8",statusCode:status);
