@@ -1,0 +1,5 @@
+.review-alerts,.routing,.second-check{min-width:0;overflow-wrap:anywhere}
+.review-alerts summary,.second-check summary{cursor:pointer;padding-block:.55rem;font-weight:600}
+.review-signal{border-inline-start:3px solid #c58a21;padding:.55rem .9rem;margin-block:.75rem;background:rgba(197,138,33,.07)}
+.review-signal p{margin:.25rem 0;line-height:1.55}
+.review-signal[data-rule=repeat]{border-inline-start-color:#487f97}

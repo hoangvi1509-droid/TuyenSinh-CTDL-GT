@@ -10,13 +10,90 @@ public sealed class LocalOcrService(IConfiguration config)
 {
     public const long MaxBytes = 10 * 1024 * 1024;
     private readonly SemaphoreSlim gate = new(1,1);
+    private static readonly object traceLock=new();
+    // Opt-in, bounded, local trace. Only constant stages or process exit codes; never names, paths, OCR text, or form data.
+    public void Trace(string stage)
+    {
+        if(!bool.TryParse(config["Ocr:Diagnostics"],out bool enabled) || !enabled)return;
+        try
+        {
+            lock(traceLock)
+            {
+                var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TuyenSinhBTL");
+                Directory.CreateDirectory(folder);
+                var path=Path.Combine(folder,"ocr-trace.log");
+                if(File.Exists(path) && new FileInfo(path).Length>=64*1024)File.WriteAllText(path,"");
+                File.AppendAllText(path,DateTimeOffset.UtcNow.ToString("O")+" "+stage+Environment.NewLine);
+            }
+        }
+        catch(IOException){}catch(UnauthorizedAccessException){}catch(System.Security.SecurityException){}
+    }
     public async Task<LocalOcrResult> ReadAsync(IBrowserFile file, int page, CancellationToken cancellationToken)
     {
         return await ReadSourceAsync(file.Name,file.Size,ct=>file.OpenReadStream(MaxBytes,ct),page,cancellationToken);
     }
     public Task<LocalOcrResult> ReadStoredAsync(DocumentContent document,int page,CancellationToken cancellationToken)
         => ReadSourceAsync(document.Info.Name,document.Data.LongLength,_=>new MemoryStream(document.Data,writable:false),page,cancellationToken);
-    private async Task<LocalOcrResult> ReadSourceAsync(string name,long size,Func<CancellationToken,Stream> open,int page,CancellationToken cancellationToken)
+    public Task<ScanPreview> PreviewAsync(IBrowserFile file,CancellationToken cancellationToken)
+        =>WithSourceAsync<ScanPreview>(file.Name,file.Size,ct=>file.OpenReadStream(MaxBytes,ct),1,cancellationToken,
+            async (input,dir,ext,ct)=>
+            {
+                int? pages=1;
+                if(ext==".pdf")
+                {
+                    pages=null;
+                    try
+                    {
+                        string meta=await Run(config["Ocr:PdfInfo"]??"pdfinfo",[input],ct);
+                        foreach(string line in meta.Split('\n'))
+                            if(line.StartsWith("Pages:",StringComparison.OrdinalIgnoreCase) &&
+                               int.TryParse(line[6..].Trim(),out var count) && count>0)pages=count;
+                    }
+                    catch(Exception error) when(error is System.ComponentModel.Win32Exception or InvalidOperationException)
+                    { /* A missing pdfinfo should not disable the first-page preview. */ }
+                }
+                var results=new List<string>();
+                for(int i=1;i<=Math.Min(pages??1,4);i++)
+                {
+                    string pageFile=input;
+                    if(ext==".pdf")
+                    {
+                        string n=i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        string target=Path.Combine(dir,"preview"+n);
+                        await Run(config["Ocr:PdfToPpm"]??"pdftoppm",["-f",n,"-l",n,"-scale-to","1650","-singlefile","-png",input,target],ct);
+                        pageFile=target+".png";
+                    }
+                    string text=await Run(config["Ocr:Tesseract"]??"tesseract",[pageFile,"stdout","-l","vie+eng","--psm","6"],ct);
+                    results.Add(text.Length<=40000?text:text[..40000]);
+                }
+                return new(pages,results.ToArray());
+            });
+
+    private Task<LocalOcrResult> ReadSourceAsync(string name,long size,Func<CancellationToken,Stream> open,int page,CancellationToken cancellationToken)
+        =>WithSourceAsync<LocalOcrResult>(name,size,open,page,cancellationToken,async (input,dir,ext,ct)=>
+        {
+            if (ext == ".pdf")
+            {
+                string prefix = Path.Combine(dir, "page");
+                await Run(config["Ocr:PdfToPpm"] ?? "pdftoppm", ["-f",page.ToString(),"-l",page.ToString(),"-r","200","-scale-to","2400","-png","-singlefile",input,prefix],ct);
+                input = prefix+".png";
+                if (!File.Exists(input)) throw new InvalidOperationException("Không đọc được trang PDF đã chọn.");
+            }
+            string outputBase=Path.Combine(dir,"ocr");
+            await Run(config["Ocr:Tesseract"] ?? "tesseract",[input,outputBase,"-l","vie+eng","--psm","6","-c","preserve_interword_spaces=1","-c","tessedit_create_txt=1","-c","tessedit_create_tsv=1"],ct);
+            if(!File.Exists(outputBase+".txt") || !File.Exists(outputBase+".tsv"))
+            {
+                Trace("ocr-output-incomplete");
+                throw new InvalidOperationException("OCR chưa tạo đủ dữ liệu chữ và tọa độ. Kiểm tra phiên bản Tesseract và gói ngôn ngữ eng/vie.");
+            }
+            string output=await File.ReadAllTextAsync(outputBase+".txt",ct);
+            string tsv=File.Exists(outputBase+".tsv") && new FileInfo(outputBase+".tsv").Length<=2_000_000 ? await File.ReadAllTextAsync(outputBase+".tsv",ct) : "";
+            if (string.IsNullOrWhiteSpace(output)) throw new InvalidOperationException("Không nhận dạng được chữ. Hãy dùng ảnh rõ và đúng chiều hoặc nhập thủ công.");
+            return new(output.Length > 40000 ? output[..40000] : output,tsv);
+        });
+
+    private async Task<T> WithSourceAsync<T>(string name,long size,Func<CancellationToken,Stream> open,int page,CancellationToken cancellationToken,
+        Func<string,string,string,CancellationToken,Task<T>> process)
     {
         if (size <= 0 || size > MaxBytes) throw new InvalidOperationException("Tệp phải có kích thước từ 1 byte đến 10 MB.");
         if (page is < 1 or > 30) throw new InvalidOperationException("Chỉ hỗ trợ chọn trang PDF từ 1 đến 30.");
@@ -29,46 +106,115 @@ public sealed class LocalOcrService(IConfiguration config)
         var ct = timeout.Token;
         try
         {
+            Trace("transfer-start");
             Directory.CreateDirectory(dir);
             string input = Path.Combine(dir,"input"+ext);
             await using (var source = open(ct))
             await using (var dest = File.Create(input)) await source.CopyToAsync(dest, ct);
+            Trace("transfer-complete");
             if (!ValidHeader(input, ext)) throw new InvalidOperationException("Nội dung tệp không đúng định dạng đã chọn.");
-            if (ext == ".pdf")
-            {
-                string prefix = Path.Combine(dir, "page");
-                await Run(config["Ocr:PdfToPpm"] ?? "pdftoppm", ["-f",page.ToString(),"-l",page.ToString(),"-r","200","-scale-to","2400","-png","-singlefile",input,prefix],ct);
-                input = prefix+".png";
-                if (!File.Exists(input)) throw new InvalidOperationException("Không đọc được trang PDF đã chọn.");
-            }
-            string outputBase=Path.Combine(dir,"ocr");
-            await Run(config["Ocr:Tesseract"] ?? "tesseract",[input,outputBase,"-l","vie+eng","--psm","6","-c","preserve_interword_spaces=1","txt","tsv"],ct);
-            string output=await File.ReadAllTextAsync(outputBase+".txt",ct);
-            string tsv=File.Exists(outputBase+".tsv") && new FileInfo(outputBase+".tsv").Length<=2_000_000 ? await File.ReadAllTextAsync(outputBase+".tsv",ct) : "";
-            if (string.IsNullOrWhiteSpace(output)) throw new InvalidOperationException("Không nhận dạng được chữ. Hãy dùng ảnh rõ và đúng chiều hoặc nhập thủ công.");
-            return new(output.Length > 40000 ? output[..40000] : output,tsv);
+            OcrRasterGuard.Check(input,ext);
+            Trace("file-preflight-ok");
+            var result=await process(input,dir,ext,ct);
+            Trace("operation-complete");
+            return result;
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { throw new InvalidOperationException("OCR quá thời gian 60 giây. Hãy thử trang nhỏ hơn."); }
-        catch (System.ComponentModel.Win32Exception) { throw new InvalidOperationException("Chưa cài Tesseract/Poppler hoặc chưa cấu hình đường dẫn. Xem Docs/OCR_V1_4.md."); }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { Trace("timeout"); throw new InvalidOperationException("OCR quá thời gian 60 giây. Hãy thử trang nhỏ hơn."); }
+        catch (System.ComponentModel.Win32Exception) { Trace("tool-start-failed"); throw new InvalidOperationException("Chưa cài Tesseract/Poppler hoặc chưa cấu hình đường dẫn. Xem Docs/OCR_V1_4.md."); }
         finally { try { if (Directory.Exists(dir)) Directory.Delete(dir,true); } catch (IOException) { } catch (UnauthorizedAccessException) { } finally { gate.Release(); } }
+    }
+    public Task<int?> StoredPageCount(DocumentContent file,CancellationToken ct)
+    {
+        if(file.Info.Mime!="application/pdf")return Task.FromResult<int?>(1);
+        return WithSourceAsync<int?>(file.Info.Name,file.Data.LongLength,_=>new MemoryStream(file.Data,false),1,ct,async(input,dir,ext,token)=>
+        {
+            var data=await Run(config["Ocr:PdfInfo"]??"pdfinfo",[input],token);
+            foreach(string line in data.Split('\n'))
+                if(line.StartsWith("Pages:",StringComparison.OrdinalIgnoreCase) && int.TryParse(line[6..].Trim(),out int pages) && pages>0)return pages;
+            return null;
+        });
+    }
+    public Task<byte[]> PageImage(DocumentContent file,int page,CancellationToken ct)
+    {
+        if(file.Info.Mime!="application/pdf" && page==1)return Task.FromResult(file.Data);
+        return RenderPage(file.Info.Name,file.Data.LongLength,_=>new MemoryStream(file.Data,false),page,ct);
+    }
+    public Task<byte[]> LocalPageImage(IBrowserFile file,int page,CancellationToken ct)
+        =>RenderPage(file.Name,file.Size,c=>file.OpenReadStream(MaxBytes,c),page,ct);
+
+    private Task<byte[]> RenderPage(string name,long size,Func<CancellationToken,Stream> open,int page,CancellationToken ct)
+    {
+        return WithSourceAsync<byte[]>(name,size,open,page,ct,async(input,dir,ext,token)=>
+        {
+            if(ext!=".pdf")
+            {
+                if(page!=1)throw new InvalidOperationException();
+                return await File.ReadAllBytesAsync(input,token);
+            }
+            string n=page.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string target=Path.Combine(dir,"highlight");
+            await Run(config["Ocr:PdfToPpm"]??"pdftoppm",["-f",n,"-l",n,"-r","200","-scale-to","2400","-png","-singlefile",input,target],token);
+            return await File.ReadAllBytesAsync(target+".png",token);
+        });
+    }
+    public async Task CheckPdfPageAsync(DocumentContent document,int page)
+    {
+        if(document.Info.Mime!="application/pdf" || page is <1 or >30 || document.Data.LongLength>MaxBytes)
+            throw new InvalidOperationException("Không thể kiểm tra trang PDF.");
+        var folder=Path.Combine(Path.GetTempPath(),"ts-page-"+Guid.NewGuid().ToString("N"));
+        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        if(!await gate.WaitAsync(0))throw new InvalidOperationException("Công cụ đang bận, vui lòng thử lại.");
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var pdf=Path.Combine(folder,"source.pdf");var output=Path.Combine(folder,"verify");
+            await File.WriteAllBytesAsync(pdf,document.Data,timeout.Token);
+            string n=page.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            await Run(config["Ocr:PdfToPpm"]??"pdftoppm",["-f",n,"-l",n,"-scale-to","96","-singlefile","-png",pdf,output],timeout.Token);
+            if(!File.Exists(output+".png"))throw new InvalidOperationException();
+        }
+        catch(Exception){throw new InvalidOperationException("Chưa xác nhận được trang. Kiểm tra số trang, tệp PDF và công cụ pdftoppm.");}
+        finally
+        {
+            gate.Release();
+            try{Directory.Delete(folder,true);}catch(IOException){}catch(UnauthorizedAccessException){}
+        }
     }
     private static bool ValidHeader(string path,string ext)
     {
         using var stream=File.OpenRead(path); Span<byte> b=stackalloc byte[12]; int n=stream.Read(b);
         return ext switch { ".pdf"=>n>=5&&b[..5].SequenceEqual("%PDF-"u8), ".png"=>n>=8&&b[..8].SequenceEqual(new byte[]{137,80,78,71,13,10,26,10}), ".jpg" or ".jpeg"=>n>=3&&b[0]==255&&b[1]==216&&b[2]==255, ".webp"=>n>=12&&b[..4].SequenceEqual("RIFF"u8)&&b[8..12].SequenceEqual("WEBP"u8), _=>false };
     }
-    private static async Task<string> Run(string executable,string[] args,CancellationToken ct)
+    private async Task<string> Run(string executable,string[] args,CancellationToken ct)
     {
         var info=new ProcessStartInfo(executable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=System.Text.Encoding.UTF8,StandardErrorEncoding=System.Text.Encoding.UTF8};
         foreach(var a in args) info.ArgumentList.Add(a);
+        // Do not let a single large OCR operation saturate all cores in the demo server.
+        info.Environment["OMP_THREAD_LIMIT"]="2";
+        Trace("native-tool-start");
         using var p=Process.Start(info)??throw new InvalidOperationException("Không khởi động được công cụ OCR.");
         try
         {
             var output=p.StandardOutput.ReadToEndAsync(ct); var error=p.StandardError.ReadToEndAsync(ct);
             await p.WaitForExitAsync(ct); await Task.WhenAll(output,error);
+            Trace("native-tool-exit-"+p.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture));
             if(p.ExitCode!=0) throw new InvalidOperationException("Công cụ OCR/PDF không xử lý được tệp. Kiểm tra định dạng và gói ngôn ngữ vie+eng.");
             return await output;
         }
-        finally { if(!p.HasExited){try{p.Kill(true);await p.WaitForExitAsync();}catch(InvalidOperationException){}} }
+        finally
+        {
+            if(!p.HasExited)
+            {
+                try
+                {
+                    Trace("native-tool-cancel");
+                    p.Kill(true);
+                    using var cleanup=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    await p.WaitForExitAsync(cleanup.Token);
+                }
+                catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception or OperationCanceledException)
+                { Trace("native-tool-cleanup-incomplete"); }
+            }
+        }
     }
 }

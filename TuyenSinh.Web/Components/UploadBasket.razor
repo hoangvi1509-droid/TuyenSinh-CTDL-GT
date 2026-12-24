@@ -1,0 +1,110 @@
+@using Microsoft.AspNetCore.Components.Forms
+@inject LocalOcrService Ocr
+@inject DemoAccounts Accounts
+@implements IDisposable
+<div class="upload-basket">
+    <h3>Thêm nhiều chứng từ</h3>
+    <p>Chọn tối đa 8 tệp, mỗi tệp tối đa 10 MB, tổng tối đa 30 MB. Máy chủ cục bộ đọc tạm nội dung để gợi ý loại. Kiểm tra từng dòng trước khi lưu.</p>
+    <div hidden="@(items.Count>0 || reading)">
+        <label class="batch-drop">Kéo tệp vào đây hoặc bấm để chọn
+            <InputFile @key="generation" OnChange="Choose" disabled="@reading" multiple accept=".png,.jpg,.jpeg,.webp,.pdf" />
+        </label>
+    </div>
+    <p class="batch-status" aria-live="polite">@status</p>
+    @foreach(var row in items)
+    {
+        <div class="batch-row" @key="row">
+            <div><strong>@row.Name</strong><small>@row.Reason</small></div>
+            @if(row.Data is not null)
+            {
+                <label>Loại chứng từ
+                    <select @bind="row.Kind" disabled="@reading">
+                        <option value="">Chọn loại</option>
+                        @foreach(var type in SqliteWorkspaceStore.Kinds){<option value="@type">@type</option>}
+                    </select>
+                </label>
+            }
+            <button class="secondary small" disabled="@reading" @onclick="()=>items.Remove(row)">Bỏ dòng</button>
+        </div>
+    }
+    <div class="actions">
+        @if(items.Count>0 && !reading)
+        {
+            <button type="button" disabled="@(Count==0 || items.Any(i=>i.Data is not null && i.Kind.Length==0))" @onclick="Save">Lưu @Count tệp đã chọn</button>
+        }
+        <button class="secondary" type="button" @onclick="Clear">@(reading?"Hủy đọc tệp":"Quay lại nộp từng tệp")</button>
+    </div>
+</div>
+@code{
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=default!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=default!;
+    [Parameter,EditorRequired] public Applicant Applicant {get;set;}=default!;
+    [Parameter] public long Version {get;set;}
+    [Parameter] public EventCallback<int> Done {get;set;}
+    private sealed class Entry(string name)
+    {
+        public string Name {get;}=name;
+        public string Kind {get;set;}="";
+        public byte[]? Data;
+        public string Reason="";
+    }
+    private readonly List<Entry> items=[];
+    private readonly CancellationTokenSource stop=new();
+    private bool reading;
+    private int generation;
+    private int Count=>items.Count(i=>i.Data is not null);
+    private string status="";
+    private async Task Choose(InputFileChangeEventArgs e)
+    {
+        if(reading || items.Count>0)return;
+        if(e.FileCount is <1 or >UploadPart.Limit){status="Chỉ chọn từ 1 đến 8 tệp.";generation++;return;}
+        var files=e.GetMultipleFiles(UploadPart.Limit);
+        if(files.Sum(f=>f.Size)>UploadPart.Total){status="Tổng vượt 30 MB. Hãy chia thành hai lượt.";generation++;return;}
+        reading=true;
+        var token=stop.Token;
+        try
+        {
+            var seen=Store.FileFingerprints(Actor,Accounts,Applicant.Id,Applicant.Revision);
+            foreach(var file in files)
+            {
+                token.ThrowIfCancellationRequested();
+                var row=new Entry(file.Name);items.Add(row);
+                status=$"Đang đọc tệp {items.Count}/{files.Count}…";StateHasChanged();
+                if(file.Size is <=0 or >SqliteWorkspaceStore.MaxDocumentBytes){row.Reason="Bỏ qua · dung lượng không hợp lệ.";continue;}
+                using var buffer=new MemoryStream();
+                await using(var src=file.OpenReadStream(SqliteWorkspaceStore.MaxDocumentBytes,token))
+                    await src.CopyToAsync(buffer,token);
+                byte[] bytes=buffer.ToArray();
+                try{SqliteWorkspaceStore.MimeFor(file.Name,bytes);}
+                catch(ArgumentException){row.Reason="Bỏ qua · sai định dạng.";continue;}
+                if(!seen.Add(UploadPart.Fingerprint(bytes))){row.Reason="Trùng nội dung · đã loại khỏi lượt lưu.";continue;}
+                row.Data=bytes;
+                try
+                {
+                    var preview=DocumentPreflight.Inspect(await Ocr.PreviewAsync(file,token));
+                    row.Kind=preview.Kind??"";
+                    row.Reason=preview.Reason+" "+string.Join(" ",preview.Notes);
+                }
+                catch(Exception) when(!token.IsCancellationRequested){row.Reason="Chưa đọc được nội dung. Chọn loại thủ công.";}
+            }
+            status=$"Có thể lưu {Count}/{items.Count} tệp sau khi kiểm tra. Chưa ghi vào hồ sơ.";
+        }
+        catch(OperationCanceledException){items.Clear();}
+        catch(Exception){items.Clear();status="Không đọc được lô tệp. Kiểm tra lại phiên và chọn lại.";}
+        finally{reading=false;generation++;}
+    }
+    private async Task Save()
+    {
+        if(reading || Count==0)return;
+        try
+        {
+            var files=items.Where(x=>x.Data is not null).Select(x=>new UploadPart(x.Name,x.Kind,x.Data!)).ToArray();
+            int saved=Store.SaveBatch(Actor,Accounts,Version,Applicant.Id,Applicant.Revision,files);
+            items.Clear();await Done.InvokeAsync(saved);
+        }
+        catch(Exception ex) when(ex is InvalidOperationException or ArgumentException){status=ex.Message;}
+        catch(Exception){status="Chưa xác nhận được lượt lưu. Tải lại danh sách để kiểm tra.";}
+    }
+    private Task Clear(){stop.Cancel();items.Clear();return Done.InvokeAsync(0);}
+    public void Dispose(){stop.Cancel();stop.Dispose();items.Clear();}
+}
