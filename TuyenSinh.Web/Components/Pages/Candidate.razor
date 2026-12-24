@@ -122,7 +122,7 @@
             }
             <section class="panel" hidden="@(step != 1)"><h2>@(view.Applicant is null?"Nhập phiếu dự tuyển":"Chỉnh sửa phiếu")</h2><div class="fields form-columns"><label>Mã phiếu<input value="@identity.ApplicantId" readonly /></label><label>Họ tên mẫu<input placeholder="VD: Nguyễn Minh Anh" autocomplete="off" @bind="name" @bind:event="oninput" maxlength="100" /></label><label>Ngày sinh (yyyy-MM-dd)<input placeholder="2008-01-01" @bind="birth" @bind:event="oninput" maxlength="32" /></label><label>Nhóm xếp hạng mô phỏng<select @bind="group">@foreach(var g in Labels.Groups){<option value="@g">@g</option>}</select></label><label>Ưu tiên khai báo<select aria-label="Ưu tiên khai báo" @bind="priority">@foreach(var p in RegistrationRules.Priorities){<option value="@p">@p</option>}</select></label><label>Điện thoại mẫu<input value="@identity.Phone" readonly /></label></div>
             @if(view.Applicant is null){<div class="actions"><button class="secondary" @onclick="FillSample">Điền mẫu</button><button class="secondary" @onclick="FillIncomplete">Mẫu thiếu điểm cả năm lớp 12</button></div>}</section>
-            <ExamFormFields Form="exam" VisibleStep="step" MarksChanged="AfterPhoto" Corrections="corrections" ScoreEdited="AfterScoreEdit" />
+            <ExamFormFields Form="exam" IdentityLocked="@(approvedIdentity is not null)" VisibleStep="step" MarksChanged="AfterPhoto" Corrections="corrections" ScoreEdited="AfterScoreEdit" />
             <section class="panel" hidden="@(step != 5)"><h2>Rà soát và xác thực trước khi nộp</h2><dl class="facts"><dt>Họ tên</dt><dd>@name</dd><dt>Ngày sinh</dt><dd>@birth</dd><dt>Ngành</dt><dd>@exam.Major</dd><dt>Trường lớp 12</dt><dd>@exam.Years[2].School</dd><dt>Điểm cả năm lớp 12</dt><dd>@exam.Years[2].Period</dd><dt>Ưu tiên</dt><dd>@priority</dd><dt>Ngoại ngữ</dt><dd>@exam.LanguageCertificate @exam.IeltsBand</dd></dl><p>Phiên hồ sơ đã được cấp bằng mã tra cứu bí mật. Xác thực nội dung phiếu bằng OTP điện thoại mô phỏng, không gửi SMS thật; không phải xác minh chủ số điện thoại thật.</p><div class="fields"><button @onclick="RequestOtp">Gửi OTP mẫu</button>
             @if(!string.IsNullOrEmpty(sms)){<div class="demo-sms"><strong>Hộp SMS giả lập</strong><p>@sms</p><small>Hiệu lực 3 phút, tối đa 5 lần sai, gửi lại sau 30 giây.</small></div>}
             <label>Mã OTP<input @bind="code" maxlength="6" inputmode="numeric" autocomplete="off" /></label><button class="secondary" @onclick="ConfirmOtp">Xác nhận OTP</button><p>@(DraftVerified()?"Đã xác thực":"Chưa xác thực hoặc hết hạn")</p><div class="actions"><button @onclick="Submit" disabled="@(!DraftVerified())">Nộp phiếu để thẩm định</button></div></div></section>
@@ -277,6 +277,7 @@
     private string StorageLabel => Store?.Provider == "SqlServer" ? "SQL Server" : "SQLite";
     private ClaimsPrincipal actor=new(new ClaimsIdentity());
     private CandidateIdentity? identity;
+    private string? approvedIdentity;
     private CandidateView? view;
     private Exam2026 exam=new();
     private DemoPhoneVerification otp=new();
@@ -351,13 +352,14 @@
         try
         {
             var before=SqliteWorkspaceStore.SerializeDraft(CurrentDraft());
-            var blank=new CandidateDraft("","","Nhóm A",RegistrationRules.NoPriority,new Exam2026(),1);
+            var blank=new CandidateDraft("","","Nhóm A",RegistrationRules.NoPriority,new Exam2026{Identity=approvedIdentity??""},1);
             if(before!=SqliteWorkspaceStore.SerializeDraft(blank) &&
                !await JS.InvokeAsync<bool>("confirm","Thay nội dung phiếu đang nhập bằng hồ sơ mẫu?"))return;
             if(!formOpen || step!=1 || view?.Applicant is not null ||
                 before!=SqliteWorkspaceStore.SerializeDraft(CurrentDraft()))return;
             var own=Accounts.RequireCandidate(actor);
             var draft=PracticeProfiles.Create(sample,own.ApplicantId);
+            if(approvedIdentity is not null)draft.Exam.Identity=approvedIdentity;
             ClearOtp();
             (name,birth,group,priority,exam)=(draft.Name,draft.Birth,draft.Group,draft.Priority,draft.Exam);
             showChecklistAll=false;
@@ -445,7 +447,7 @@
         if(UploadPending())return;
         try
         {
-            RefreshIntake();identity=Accounts.RequireCandidate(actor);view=Portal.Load(actor);ResetForm();
+            RefreshIntake();identity=Accounts.RequireCandidate(actor);approvedIdentity=Portal.ApprovedIdentity(actor);view=Portal.Load(actor);ResetForm();
             var saved=Portal.LoadDraft(actor);
             if(saved is not null)
             {
@@ -480,7 +482,7 @@
     {
         if(view?.Applicant is not null)return;
         if(!Accounts.IsActive(actor)){status="Phiên hết hạn. Mở lại hồ sơ bằng mã tra cứu bí mật.";return;}
-        ResetForm();exam=new();name=birth="";group="Nhóm A";priority=RegistrationRules.NoPriority;formOpen=true;status="";revealStep=true;PersistDraft();
+        ResetForm();exam=new(){Identity=approvedIdentity??""};name=birth="";group="Nhóm A";priority=RegistrationRules.NoPriority;formOpen=true;status="";revealStep=true;PersistDraft();
     }
     private void BeginEdit()
     {
@@ -492,7 +494,7 @@
         exam.Declaration=false;
         draftRevision=a.Revision;formOpen=true;status="";revealStep=true;PersistDraft();
     }
-    private void FillSample(){if(identity is null||view?.Applicant is not null)return;name="Thí sinh giả lập "+identity.ApplicantId;birth="2008-01-01";exam=Exam2026.Sample();exam.Identity="CC-MAU-"+identity.ApplicantId;exam.ExamNumber="SBD-MAU-"+identity.ApplicantId;priority=RegistrationRules.NoPriority;}
+    private void FillSample(){if(identity is null||view?.Applicant is not null)return;name="Thí sinh giả lập "+identity.ApplicantId;birth="2008-01-01";exam=Exam2026.Sample();exam.Identity=approvedIdentity??("CC-MAU-"+identity.ApplicantId);exam.ExamNumber="SBD-MAU-"+identity.ApplicantId;priority=RegistrationRules.NoPriority;}
     private void FillIncomplete(){FillSample();var y=exam.Years[2];y.Period=SchoolYear.FirstSemester;y.Academic=y.Conduct="";Array.Clear(y.Marks,0,y.Marks.Length);}
     private Applicant RegistrationDraft()
     {

@@ -28,11 +28,12 @@ public static partial class AuthPages
         if(c.User.Identity?.IsAuthenticated==true)
             return Results.Redirect(c.User.IsInRole(AdmissionRoles.Candidate)?"/candidate/ho-so":"/staff");
         string token=Token(c,csrf);
-        string error=c.Request.Query.ContainsKey("error")?"<p class=\"notice\" role=\"alert\">Không mở được hồ sơ bằng thông tin đã cung cấp. Kiểm tra mã bí mật hoặc thử lại sau.</p>":"";
+        string error=c.Request.Query.ContainsKey("error")?"<p class=\"notice\" role=\"alert\">Không mở được hồ sơ. Kiểm tra mã kích hoạt, số điện thoại, OTP hoặc mã tra cứu rồi thử lại.</p>":"";
         if(c.Request.Query.ContainsKey("closed"))error="<p class='notice' role='alert'>Đợt đã ngừng nhận phiếu mới. Hãy chọn đợt đang nhận hoặc tra cứu phiếu đã nộp.</p>";
         return ThanhAuthPage(c,"Cổng thí sinh",error+
-            "<p>Không cần tài khoản, không cần mật khẩu. Chỉ sử dụng dữ liệu mô phỏng trên máy cục bộ.</p>"+
-            "<h2>Đăng ký dự tuyển</h2><form class=\"fields\" method=\"post\" action=\"/candidate/start\">"+token+IntakeSelect(directory,true)+
+            "<p>Không cần tài khoản, không cần mật khẩu. Chỉ kích hoạt bằng mã riêng do cán bộ cấp theo danh sách đã duyệt.</p>"+
+            "<h2>Kích hoạt hồ sơ dự tuyển</h2><form class=\"fields\" method=\"post\" action=\"/candidate/start\">"+token+IntakeSelect(directory,true)+
+            "<label>Mã kích hoạt được cấp<input name=\"invite\" type=\"password\" autocomplete=\"off\" minlength=\"32\" maxlength=\"32\" required placeholder=\"Nhập mã 32 ký tự\"></label>"+
             "<label>Chọn số điện thoại giả lập<select name=\"phone\" required><option value=\"0900000001\">0900000001</option><option value=\"0900000002\">0900000002</option><option value=\"0900000003\">0900000003</option></select></label>"+
             "<button type=\"submit\">Bắt đầu đăng ký</button></form><hr>"+
             "<h2>Tra cứu hoặc bổ sung hồ sơ</h2><form class=\"fields\" method=\"post\" action=\"/candidate/access\">"+token+IntakeSelect(directory)+
@@ -46,7 +47,7 @@ public static partial class AuthPages
     }
     private static Task SetCandidateSession(HttpContext c,ClaimsPrincipal principal)
         => c.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,principal,new AuthenticationProperties{IsPersistent=false,AllowRefresh=false,ExpiresUtc=DateTimeOffset.UtcNow+DemoAccounts.SessionDuration});
-    public static async Task<IResult> StartCandidate(HttpContext c,IAntiforgery csrf,DemoAccounts accounts,IntakeDirectory directory)
+    public static async Task<IResult> StartCandidate(HttpContext c,IAntiforgery csrf,IntakeDirectory directory,CandidateStartOtp otp)
     {
         if(c.User.Identity?.IsAuthenticated==true)return Results.StatusCode(403);
         if(!await ValidForm(c,csrf))return Results.BadRequest("Phiên biểu mẫu không hợp lệ.");
@@ -54,7 +55,33 @@ public static partial class AuthPages
         {
             var f=await c.Request.ReadFormAsync();
             var store=directory.Resolve(f["intake"].ToString());
-            var ticket=store.CreateCandidateAccess(f["phone"].ToString());
+            string phone=f["phone"].ToString();
+            string digest=store.ValidateCandidateInvitation(f["invite"].ToString(),phone);
+            var challenge=otp.Issue(store.IntakeId,digest,phone);
+            return Page(c,"Xác minh mã kích hoạt","<p>Mã hợp lệ. Xác nhận bước OTP trước khi tạo hồ sơ.</p>"+
+                "<p class='notice'>OTP mô phỏng, không gửi SMS thật: <strong id='activation-demo-otp'>"+challenge.Code+"</strong></p>"+
+                "<form class='fields' method='post' action='/candidate/confirm-start'>"+Token(c,csrf)+
+                "<input type='hidden' name='ticket' value='"+challenge.Ticket+"'>"+
+                "<label>Mã OTP kích hoạt<input name='otp' required inputmode='numeric' autocomplete='one-time-code' minlength='6' maxlength='6'></label>"+
+                "<button type='submit'>Xác nhận kích hoạt</button></form><p><a href='/'>Quay lại cổng thí sinh</a></p>");
+        }
+        catch(ArgumentException){return Results.Redirect("/?error=1");}
+        catch(IntakeClosedException){return Results.Redirect("/?closed=1");}
+        catch(InvalidOperationException){return Results.Redirect("/?error=1");}
+        catch(Microsoft.Data.Sqlite.SqliteException){return Results.Redirect("/?error=1");}
+        catch(Microsoft.Data.SqlClient.SqlException){return Results.Redirect("/?error=1");}
+    }
+    public static async Task<IResult> ConfirmCandidate(HttpContext c,IAntiforgery csrf,DemoAccounts accounts,IntakeDirectory directory,CandidateStartOtp otp)
+    {
+        if(c.User.Identity?.IsAuthenticated==true)return Results.StatusCode(403);
+        if(!await ValidForm(c,csrf))return Results.BadRequest("Phiên biểu mẫu không hợp lệ.");
+        try
+        {
+            var f=await c.Request.ReadFormAsync();
+            var verified=otp.Confirm(f["ticket"].ToString(),f["otp"].ToString().Trim());
+            if(verified is null)return Results.Redirect("/?error=1");
+            var store=directory.Resolve(verified.IntakeId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            var ticket=store.RedeemCandidateInvitation(verified.Digest,verified.Phone);
             var principal=accounts.OpenCandidateSession(ticket.Identity,store.IntakeId);
             if(principal is not null)await SetCandidateSession(c,principal);
             string next=principal is null?"<p>Hiện chưa mở được phiên. Giữ mã bí mật và tra cứu lại từ trang chủ.</p><a class=\"guide-link\" href=\"/\">Về trang chủ</a>":"<a class=\"guide-link\" href=\"/candidate/ho-so\">Tiếp tục nhập phiếu</a>";
@@ -66,6 +93,7 @@ public static partial class AuthPages
         catch(IntakeClosedException){return Results.Redirect("/?closed=1");}
         catch(InvalidOperationException){return Results.Redirect("/?error=1");}
         catch(Microsoft.Data.Sqlite.SqliteException){return Results.Redirect("/?error=1");}
+        catch(Microsoft.Data.SqlClient.SqlException){return Results.Redirect("/?error=1");}
     }
     public static async Task<IResult> AccessCandidate(HttpContext c,IAntiforgery csrf,DemoAccounts accounts,IntakeDirectory directory)
     {

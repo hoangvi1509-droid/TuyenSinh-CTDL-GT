@@ -54,16 +54,35 @@ assert call(anon,'/login',{'username':'admin','password':'QuanTri!Demo22'})[0]==
 d=token(anon,'/login');d.update(username='thisinh01',password='ThiSinh01!Demo')
 redirect(call(anon,'/login',d),'/login')
 assert call(anon,'/staff')[0] in (302,303,307,308)
-def start(phone):
-    o=client();d=token(o,'/');d['phone']=phone
+issuer=login("admin","QuanTri!Demo22","/staff")
+def issue(identity,phone):
+    d=token(issuer,"/admin/candidate-roster")
+    d.update(intake="0",rows="CCCD_MAU,DIEN_THOAI_MAU\n"+identity+","+phone)
+    status,_,body=call(issuer,"/admin/candidate-roster",d)
+    assert status==200,body
+    return re.search(r"class='issued-code'>([A-F0-9]{32})<",body).group(1)
+invite1=issue("CC-MAU-HTTP-1","0900000001")
+invite2=issue("CC-MAU-HTTP-2","0900000002")
+bad=client();d=token(bad,"/");d.update(phone="0900000001",invite="0"*32)
+redirect(call(bad,"/candidate/start",d),"/")
+def start(phone,invite):
+    o=client();d=token(o,'/');d.update(phone=phone,invite=invite)
     code,headers,body=call(o,'/candidate/start',d)
+    assert code==200 and 'no-store' in headers.get('Cache-Control',''),code
+    otp=re.search(r"id='activation-demo-otp'>([0-9]{6})<",body).group(1)
+    ticket=re.search(r"name='ticket' value='([A-F0-9]{32})'",body).group(1)
+    parser=Tokens();parser.feed(body);d=parser.data;d.update(ticket=ticket,otp=otp)
+    code,headers,body=call(o,"/candidate/confirm-start",d)
     assert code==200 and 'no-store' in headers.get('Cache-Control',''),code
     own=re.search(r'id="applicant-id">([A-Z0-9-]+)<',body).group(1)
     receipt=re.search(r'id="receipt-code" readonly value="([A-F0-9]{32})"',body).group(1)
     assert own.startswith('WEB-')
     return o,own,receipt
-one,id1,r1=start('0900000001')
-two,id2,r2=start('0900000002')
+one,id1,r1=start('0900000001',invite1)
+two,id2,r2=start('0900000002',invite2)
+bad=client();d=token(bad,'/');d.update(phone='0900000001',invite=invite1)
+redirect(call(bad,'/candidate/start',d),'/')
+redirect(call(bad,'/admin/candidate-roster'),'/login')
 assert id1!=id2 and r1!=r2
 for o,own,other,receipt in [(one,id1,id2,r1),(two,id2,id1,r2)]:
     status,_,body=call(o,'/candidate/ho-so')
@@ -91,6 +110,7 @@ for username,password,is_admin in [('canbo','CanBo!Demo22',False),('admin','Quan
     assert 'id="components-reconnect-modal"' in body and 'reconnect-v451.js' in body
     assert ('Bắt đầu phiên trống' in body)==is_admin;assert ('Xuất JSON phiên làm việc' in body)==is_admin
     redirect(call(o,'/candidate/ho-so'),'/denied')
+    if not is_admin: redirect(call(o,'/admin/candidate-roster'),'/denied')
     assert call(o,'/candidate/access',{'receipt':r1})[0]==403
     d=token(o,'/logout');redirect(call(o,'/logout',d),'/login')
 print('HTTP/SSR: public entry, accountless receipts, CSRF, two isolated candidate sessions, reopen, staff/admin routes, logout, guide: PASS')

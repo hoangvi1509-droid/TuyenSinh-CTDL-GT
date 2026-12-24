@@ -89,6 +89,7 @@ public sealed partial class SqliteWorkspaceStore
         using var count=Command(c,t,"SELECT COUNT(*) FROM admission_intakes WHERE id=0");
         if(Convert.ToInt32(count.ExecuteScalar())==0)
             Execute(c,t,"INSERT INTO admission_intakes(id,title,opens,closes,enabled,revision) VALUES(0,$title,0,4102444800,1,1)",("$title","Đợt mặc định"));
+        EnsureCandidateRoster(c,t,server);
         EnsureGovernance(c,t,server);
     }
     private static Intake ReadIntake(DbDataReader r)=>new(r.GetInt32(0),r.GetString(1),

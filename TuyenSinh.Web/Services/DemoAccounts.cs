@@ -73,7 +73,7 @@ public sealed partial class DemoAccounts
         {
             var now=clock.GetUtcNow();
             sessions.RemoveAll(s=>s.Until<=now);
-            if(sessions.Count>=64)return null;
+            if(sessions.Count>=64 || (role==AdmissionRoles.Candidate && sessions.Count(s=>s.Role==AdmissionRoles.Candidate)>=48))return null;
             string sid=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             sessions.Add(new(sid,name,role,own,now+SessionDuration,intake,grantVersion));
             return new(new ClaimsIdentity(new[] {new Claim(ClaimTypes.NameIdentifier,name),new Claim(ClaimTypes.Name,name),new Claim(ClaimTypes.Role,role),new Claim(AdmissionRoles.SessionClaim,sid)},"DemoCookie"));
