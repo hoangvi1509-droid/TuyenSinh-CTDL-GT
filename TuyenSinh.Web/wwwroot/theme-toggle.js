@@ -1,11 +1,20 @@
-/* Light/dark theme toggle. Presentation only: stores the choice in localStorage
-   ("ts-theme"), never touches records, forms or API calls. */
+/* Light/dark theme. Follows the device setting (prefers-color-scheme), live.
+   The toggle button is a manual override, kept in localStorage ("ts-theme-override") only while it
+   differs from the device; when the device switches mode, the override is dropped and the page follows again.
+   Presentation only: never touches records, forms or API calls. */
 (() => {
-  const KEY = 'ts-theme';
+  const KEY = 'ts-theme-override';
+  const device = matchMedia('(prefers-color-scheme: dark)');
   const root = document.documentElement;
-  const COLORS = { light: '#0b1222', dark: '#080d18' };
+  const COLORS = { light: '#0a2f86', dark: '#081a47' };
 
-  const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+  const deviceTheme = () => device.matches ? 'dark' : 'light';
+  let override = null;
+  const setOverride = (theme) => {
+    override = !theme || theme === deviceTheme() ? null : theme;
+    try { if (override) localStorage.setItem(KEY, override); else localStorage.removeItem(KEY); } catch { /* private mode: lasts this page only */ }
+  };
+  const wanted = () => override || deviceTheme();
   const current = () => root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
 
   const sync = () => {
@@ -34,13 +43,16 @@
     const btn = e.target.closest && e.target.closest('.theme-toggle');
     if (!btn) return;
     const next = current() === 'dark' ? 'light' : 'dark';
-    try { localStorage.setItem(KEY, next); } catch { /* private mode: theme lasts this page only */ }
+    setOverride(next);
     apply(next);
   });
 
-  // Blazor enhanced navigation may rewrite <html> attributes; restore the saved choice.
+  // The device switched between light and dark: follow it, dropping any manual choice.
+  device.addEventListener('change', () => { setOverride(null); apply(deviceTheme()); });
+
+  // Blazor enhanced navigation may rewrite <html> attributes; restore the wanted theme.
   new MutationObserver(() => {
-    const want = saved() === 'dark' ? 'dark' : 'light';
+    const want = wanted();
     if (root.getAttribute('data-theme') !== want) apply(want); else sync();
   }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
@@ -48,5 +60,10 @@
   // not on every Blazor render deeper in the page.
   new MutationObserver(sync).observe(document.body, { childList: true });
 
-  apply(saved() === 'dark' ? 'dark' : 'light');
+  try {
+    localStorage.removeItem('ts-theme'); // key of the old, permanent choice
+    const kept = localStorage.getItem(KEY);
+    if (kept === 'dark' || kept === 'light') setOverride(kept);
+  } catch { /* storage blocked: device setting only */ }
+  apply(wanted());
 })();

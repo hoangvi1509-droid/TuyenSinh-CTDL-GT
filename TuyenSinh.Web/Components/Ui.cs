@@ -84,20 +84,26 @@ public static class Ui
     /// <summary>Decorative line drawing for console panels: an admission dossier moving through the three steps
     /// (submit form → check documents → ranking). Hidden from assistive technology.</summary>
     public const string HeroArtHtml =
-        "<svg class=\"hero-art\" viewBox=\"0 0 360 236\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\">"
-        // dossier sheet with a folded corner, photo box and text lines
-        + "<path class=\"edge\" pathLength=\"100\" d=\"M40 22h112l26 26v150H40z\"/><path class=\"edge\" pathLength=\"100\" d=\"M152 22v26h26\"/>"
-        + "<rect class=\"node\" x=\"56\" y=\"40\" width=\"30\" height=\"38\" rx=\"3\"/>"
-        + "<path class=\"edge\" pathLength=\"100\" d=\"M98 48h52M98 60h40M98 72h46M56 96h106M56 110h90M56 124h100M56 138h74\"/>"
-        // seal on the sheet
-        + "<circle class=\"node node--hit\" cx=\"146\" cy=\"170\" r=\"16\"/><path class=\"edge\" pathLength=\"100\" d=\"m139 170 5 5 9-10\"/>"
-        // flow to the three steps
-        + "<polyline class=\"path\" points=\"178,110 214,110 214,56 240,56\"/><polyline class=\"path\" points=\"214,110 240,110\"/><polyline class=\"path\" points=\"214,110 214,164 240,164\"/>"
-        + "<circle class=\"node node--hit\" cx=\"258\" cy=\"56\" r=\"17\"/><text class=\"node-text node-text--hit\" x=\"258\" y=\"56\">1</text>"
-        + "<circle class=\"node node--hit\" cx=\"258\" cy=\"110\" r=\"17\"/><text class=\"node-text node-text--hit\" x=\"258\" y=\"110\">2</text>"
-        + "<circle class=\"node\" cx=\"258\" cy=\"164\" r=\"17\"/><text class=\"node-text\" x=\"258\" y=\"164\">3</text>"
-        + "<text class=\"caption\" x=\"284\" y=\"60\">Nộp phiếu</text><text class=\"caption\" x=\"284\" y=\"114\">Kiểm tra</text><text class=\"caption\" x=\"284\" y=\"168\">Xét tuyển</text>"
-        + "<text class=\"caption\" x=\"40\" y=\"226\">Hồ sơ dự tuyển · 3 bước xử lý</text>"
+        "<svg class=\"hero-art hero-art--v2\" viewBox=\"0 0 380 244\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\">"
+        + "<defs><radialGradient id=\"ha-halo\" cx=\"50%\" cy=\"50%\" r=\"50%\"><stop offset=\"0\" stop-color=\"#7fd8ff\" stop-opacity=\".35\"/><stop offset=\"1\" stop-color=\"#7fd8ff\" stop-opacity=\"0\"/></radialGradient>"
+        + "<linearGradient id=\"ha-sheet\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".22\"/><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\".08\"/></linearGradient></defs>"
+        // soft light behind the dossier
+        + "<ellipse cx=\"112\" cy=\"112\" rx=\"112\" ry=\"104\" fill=\"url(#ha-halo)\"/>"
+        // dossier sheet: filled glass card with folded corner, photo, text lines
+        + "<path class=\"sheet\" d=\"M40 18h114l28 28v158a6 6 0 0 1-6 6H46a6 6 0 0 1-6-6V24a6 6 0 0 1 6-6z\"/><path class=\"fold\" d=\"M154 18v22a6 6 0 0 0 6 6h22\"/>"
+        + "<rect class=\"photo\" x=\"56\" y=\"38\" width=\"32\" height=\"40\" rx=\"5\"/><circle class=\"photo-head\" cx=\"72\" cy=\"53\" r=\"7\"/><path class=\"photo-head\" d=\"M61 74a11 9 0 0 1 22 0\"/>"
+        + "<path class=\"line line--strong\" d=\"M100 46h50M100 59h38\"/><path class=\"line\" d=\"M100 72h44M56 98h110M56 113h92M56 128h102M56 143h76\"/>"
+        // approval seal
+        + "<circle class=\"seal\" cx=\"150\" cy=\"176\" r=\"18\"/><path class=\"seal-tick\" d=\"m142 176 6 6 10-11\"/>"
+        // connectors: a faint rail with moving dashes on top
+        + "<path class=\"rail\" d=\"M182 112h36M218 58v108M218 58h26M218 112h26M218 166h26\"/>"
+        + "<path class=\"path\" d=\"M182 112h36M218 112V58h26M218 112h26M218 112v54h26\"/>"
+        // three steps: two done, one waiting
+        + "<circle class=\"step step--done\" cx=\"264\" cy=\"58\" r=\"20\"/><text class=\"step-num\" x=\"264\" y=\"58\">1</text>"
+        + "<circle class=\"step step--done\" cx=\"264\" cy=\"112\" r=\"20\"/><text class=\"step-num\" x=\"264\" y=\"112\">2</text>"
+        + "<circle class=\"step step--next\" cx=\"264\" cy=\"166\" r=\"20\"/><text class=\"step-num step-num--next\" x=\"264\" y=\"166\">3</text>"
+        + "<text class=\"step-label\" x=\"294\" y=\"58\">Nộp phiếu</text><text class=\"step-label\" x=\"294\" y=\"112\">Kiểm tra</text><text class=\"step-label\" x=\"294\" y=\"166\">Xét tuyển</text>"
+        + "<text class=\"caption\" x=\"40\" y=\"236\">Hồ sơ dự tuyển · 3 bước xử lý</text>"
         + "</svg>";
 
     public static MarkupString HeroArt => new(HeroArtHtml);

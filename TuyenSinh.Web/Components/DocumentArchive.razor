@@ -61,19 +61,46 @@
     protected override async Task OnParametersSetAsync()
     {
         actor=(await AuthState.GetAuthenticationStateAsync()).User;
-        if(loadedId==Applicant.Id && loadedVersion==Version)return;
-        loadedId=Applicant.Id;loadedVersion=Version;chosen=null;selected=null;saved=null;Refresh();
+        if(loadedId==Applicant.Id && loadedVersion==Version) return;
+        loadedId=Applicant.Id;
+        loadedVersion=Version;
+        chosen=null;
+        selected=null;
+        saved=null;
+        Refresh();
     }
     private void Refresh(){listAvailable=false;try{Accounts.RequireDocument(actor,Applicant.Id);rows=Store.Documents(Version,Applicant.Id);listAvailable=true;status=$"{rows.Count} giấy tờ đã tải lên.";}catch(Exception e){rows.Clear();status=e.Message;}}
     private void Choose(InputFileChangeEventArgs e){chosen=e.File;status="Đã chọn tệp. Bấm Tải giấy tờ lên để lưu.";}
     private async Task Upload()
     {
-        if(chosen is null||busy)return;
-        var f=chosen;string id=Applicant.Id;int revision=Applicant.Revision;long version=Version;string category=kind;
+        if(chosen is null||busy) return;
+        var f=chosen;
+        string id=Applicant.Id;
+        int revision=Applicant.Revision;
+        long version=Version;
+        string category=kind;
         busy=true;
-        try{if(f.Size<=0||f.Size>SqliteWorkspaceStore.MaxDocumentBytes)throw new ArgumentException("Tệp tối đa 10 MB.");using var ms=new MemoryStream();await using var stream=f.OpenReadStream(SqliteWorkspaceStore.MaxDocumentBytes,lifetime.Token);await stream.CopyToAsync(ms,lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();Accounts.RequireDocument(actor,id);Store.AddDocument(version,id,revision,category,f.Name,ms.ToArray());chosen=null;Refresh();status="Đã tải giấy tờ lên. Cán bộ sẽ kiểm tra sau.";}
-        catch(Exception e){status=e is OperationCanceledException?"Đã hủy tải tệp.":e.Message;}
-        finally{busy=false;}
+        try
+        {
+            if(f.Size<=0||f.Size>SqliteWorkspaceStore.MaxDocumentBytes)throw new ArgumentException("Tệp tối đa 10 MB.");
+            using var ms=new MemoryStream();
+            await using var stream=f.OpenReadStream(SqliteWorkspaceStore.MaxDocumentBytes,lifetime.Token);
+            await stream.CopyToAsync(ms,lifetime.Token);
+            lifetime.Token.ThrowIfCancellationRequested();
+            Accounts.RequireDocument(actor,id);
+            Store.AddDocument(version,id,revision,category,f.Name,ms.ToArray());
+            chosen=null;
+            Refresh();
+            status="Đã tải giấy tờ lên. Cán bộ sẽ kiểm tra sau.";
+        }
+        catch(Exception e)
+        {
+            status=e is OperationCanceledException?"Đã hủy tải tệp.":e.Message;
+        }
+        finally
+        {
+            busy=false;
+        }
     }
     private async Task Download(StoredDocument doc)
     {
