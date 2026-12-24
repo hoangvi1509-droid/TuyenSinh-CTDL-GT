@@ -18,3 +18,5 @@ CC-MAU-02,0900000002
 - Mã ngẫu nhiên 128 bit, chỉ lưu SHA-256; cập nhật dùng mã và cấp hồ sơ trong cùng transaction. OTP mô phỏng một lần, thời hạn 3 phút, tối đa 5 lần thử. Giới hạn tốc độ HTTP.
 - SQL Server/SQLite tự tạo bảng candidate_roster trong kho demo. Không đổi chức năng OCR. Reset kho demo xóa cả danh sách và quyền tra cứu của đợt hiện tại.
 - Không tự xác minh danh tính từ mã CCCD, ảnh, hoặc OTP giả lập. Bản triển khai thật cần quy trình duyệt danh sách đầu nguồn, dịch vụ OTP thật, xác minh danh tính chính thức được phép, bảo vệ dữ liệu cá nhân, kiểm thử bảo mật và khả năng chống quá tải; không triển khai công khai bản demo.
+
+- Công cụ chuyển fixture SQLite → SQL Server chỉ phục vụ nghiệm thu, từ chối nguồn có danh sách cấp mã để không làm mất liên kết căn cước. Không chuyển kho V9.2 đang dùng bằng công cụ fixture; sao lưu đầy đủ cơ sở dữ liệu trước khi nâng cấp.

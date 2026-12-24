@@ -1,4 +1,4 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V9.1.1 OCR Stability (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V9.2 — Đăng ký theo danh sách đã duyệt (mô phỏng)
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
@@ -20,10 +20,11 @@
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
 
-## Chạy thử nhanh V9.1
+## Chạy thử nhanh V9.2
 
 Mở `TuyenSinh.sln` bằng Visual Studio, chọn `TuyenSinh.Web` làm dự án khởi động và nhấn Ctrl+F5. Truy cập [hướng dẫn theo vai trò](http://localhost:5217/huong-dan.html) trên máy chạy ứng dụng. Để thử đồng thời hai vai trò, dùng cửa sổ thường cho thí sinh và cửa sổ riêng tư cho cán bộ. Dùng hai phiên khác nhau để tránh thay đổi tài khoản của tab đang thao tác.
 
+0. Quản trị viên nhập danh sách mẫu, cấp mã riêng cho từng thí sinh theo [hướng dẫn V9.2](Docs/V9_2_CONTROLLED_ADMISSION.md). Sau khi xác nhận mã và OTP mô phỏng, thí sinh lưu mã tra cứu.
 1. Thí sinh chọn bộ A để xem trường hợp khớp hoặc bộ B để thử bốn mục cần xem lại. Nộp phiếu mẫu rồi đính kèm ảnh mẫu tương ứng.
 2. Cán bộ chọn đúng đợt và nhận hồ sơ theo hàng chờ. Mở thẩm định tập trung, đọc chứng từ và kiểm tra gợi ý trước khi ghi kết quả.
 3. Thí sinh cập nhật tiến độ. Sửa và xác thực lại nếu khai sai. Nếu nhận thấy cán bộ đọc nhầm, gửi đề nghị xem lại cho đúng lần thẩm định.
