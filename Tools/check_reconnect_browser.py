@@ -21,6 +21,35 @@ assert url.scheme=="http" and url.hostname=="127.0.0.1" and url.port and not url
 with sync_playwright() as p:
     browser=p.chromium.launch(channel="chrome" if shutil.which("google-chrome") else None)
     try:
+        # Thanh's actual sign-in shell, retaining V9 form and accountless candidate entry.
+        login=browser.new_page(viewport={"width":1440,"height":900})
+        login.goto(base+"/login")
+        expect(login.locator("body.staff-login .auth-lockup .auth-emblem img")).to_be_visible()
+        expect(login.locator(".auth-card .auth-card__badge")).to_be_visible()
+        expect(login.locator(".auth-campus")).to_be_visible()
+        form=login.locator('form[action="/login"]')
+        expect(form.locator('select[name="intake"]')).to_be_visible()
+        expect(form.locator('input[name="username"]')).to_be_visible()
+        expect(form.locator('input[name="password"]')).to_have_attribute("type","password")
+        expect(form.locator('input[name="otp"]')).to_be_visible()
+        expect(form.locator('input[type="hidden"][name="__RequestVerificationToken"]')).to_have_count(1)
+        expect(login.get_by_role("link",name="Về cổng thí sinh (không cần tài khoản)")).to_have_attribute("href","/")
+        assert login.locator(".auth-card").bounding_box()["x"] > login.locator(".auth-intro").bounding_box()["x"]
+        assert login.evaluate("document.documentElement.scrollWidth <= innerWidth"),"Desktop login overflows"
+        if provider=="SQL Server":
+            login.screenshot(path="Results/sql-sandbox/v911-thanh-login-light.png",animations="disabled",full_page=True)
+        login.locator(".theme-toggle").click()
+        expect(login.locator("html")).to_have_attribute("data-theme","dark")
+        if provider=="SQL Server":
+            login.screenshot(path="Results/sql-sandbox/v911-thanh-login-dark.png",animations="disabled",full_page=True)
+        login.set_viewport_size({"width":390,"height":844})
+        expect(login.locator(".auth-campus")).to_be_hidden()
+        assert login.evaluate("document.documentElement.scrollWidth <= innerWidth"),"Mobile login overflows"
+        expect(form.get_by_role("button",name="Đăng nhập",exact=True)).to_be_visible()
+        if provider=="SQL Server":
+            login.screenshot(path="Results/sql-sandbox/v911-thanh-login-mobile.png",animations="disabled",full_page=True)
+        login.close()
+        print("V9.1.1: Thanh login layout, desktop/mobile, theme and preserved V9 intake/TOTP/CSRF controls: PASS")
         page=browser.new_page(viewport={"width":390,"height":844})
         sockets=[]
         def route(ws):

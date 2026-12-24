@@ -1,0 +1,23 @@
+/* Thanh login presentation. Additional controls required by V9 (intake + TOTP)
+   fit without modifying the application's other pages or authentication. */
+.staff-login .auth-layout .auth-card { padding:clamp(22px,3.2vh,36px) clamp(22px,3vw,46px); }
+.staff-login .auth-card__badge { width:44px; height:44px; margin-bottom:10px; }
+.staff-login .auth-layout .auth-card h1 { font-size:clamp(24px,2.1vw,34px); }
+.staff-login .auth-card > p:not(.auth-switch):not(.muted) { margin-bottom:12px; }
+.staff-login .auth-layout .auth-card form { gap:10px; }
+.staff-login .auth-layout .auth-card label { font-size:14px; }
+.staff-login .auth-card select,.staff-login .auth-layout .auth-card input:not([type=checkbox]):not([type=radio]) { width:100%; max-width:none; min-height:44px; font-size:15px; }
+.staff-login .auth-card select { border-radius:12px; }
+.staff-login .auth-layout .auth-card form button { min-height:46px; margin-top:0; font-size:16px; }
+.staff-login .auth-card .auth-mode { color:var(--muted); line-height:1.4; }
+.staff-login .auth-card > .auth-switch { margin-top:14px; padding-top:12px; }
+.staff-login .auth-card .muted { margin:6px 0 0; }
+.staff-login .auth-stage { padding-top:clamp(16px,2.6vh,32px); padding-bottom:72px; }
+@media (max-width:900px) {
+  .staff-login .auth-stage { padding:16px 16px 28px; }
+  .staff-login .auth-intro { padding-top:30px; }
+  .staff-login .auth-note { padding-bottom:66px; }
+}
+@media (max-width:480px) {
+  .staff-login .auth-layout .auth-card { padding:22px 18px; }
+}
