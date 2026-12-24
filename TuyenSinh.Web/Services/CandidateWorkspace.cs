@@ -26,6 +26,7 @@ public sealed class CandidateWorkspace(SqliteWorkspaceStore store, DemoAccounts 
         var snapshot=store.CandidateSnapshot(own);
         return Project(snapshot.Saved,own.ApplicantId) with {Receipt=snapshot.Receipt,AwaitingLead=snapshot.AwaitingLead};
     }
+    public string? ApprovedIdentity(ClaimsPrincipal user)=>store.ApprovedIdentity(RequireCurrentAccess(user));
     public StoredCandidateDraft? LoadDraft(ClaimsPrincipal user)=>store.LoadDraft(RequireCurrentAccess(user));
     public StoredCandidateDraft SaveDraft(ClaimsPrincipal user,int baseRevision,CandidateDraft draft,string? expectedTag)
         =>store.SaveDraft(RequireCurrentAccess(user),baseRevision,draft,expectedTag);

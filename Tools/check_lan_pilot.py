@@ -136,6 +136,11 @@ with tempfile.TemporaryDirectory() as folder:
         assert head.get("Cross-Origin-Resource-Policy")=="same-origin" and head.get("Referrer-Policy")=="same-origin"
         assert any(c.name=="TuyenSinhBTL.V22.Session" and c.secure for c in jar)
         print("V8.0: trusted loopback HTTPS, allowed host/origin, personal admin TOTP, Secure cookie, disabled shared login: PASS")
+        status,_,body=request("/admin/candidate-roster");assert status==200
+        parser=Tokens();parser.feed(body)
+        status,_,body=request("/admin/candidate-roster",{"__RequestVerificationToken":parser.value,"intake":"0","rows":"CCCD_MAU,DIEN_THOAI_MAU\nCC-MAU-PILOT-CI,0900000001"},{"Origin":origin})
+        assert status==200
+        activation_code=re.search(r"class='issued-code'>([A-F0-9]{32})<",body).group(1)
         with sync_playwright() as p:
             browser=p.chromium.launch(channel="chrome" if shutil.which("google-chrome") else None,
                 env={**os.environ,"HOME":str(home),"XDG_DATA_HOME":str(home/".local/share"),"XDG_CONFIG_HOME":str(home/".config")})
@@ -143,9 +148,12 @@ with tempfile.TemporaryDirectory() as folder:
             guest.goto(origin+"/staff")
             expect(guest.locator("form[action='/login']")).to_be_visible()
             guest.goto(origin+"/")
+            guest.locator("input[name=invite]").fill(activation_code)
             with guest.expect_response(lambda r:r.url==origin+"/candidate/start" and r.request.method=="POST") as sent:
                 guest.get_by_role("button",name="Bắt đầu đăng ký",exact=True).click()
             assert sent.value.status==200, "Candidate form rejected in Chrome"
+            guest.locator("input[name=otp]").fill(guest.locator("#activation-demo-otp").inner_text())
+            guest.get_by_role("button",name="Xác nhận kích hoạt",exact=True).click()
             with guest.expect_websocket(predicate=lambda ws:"/_blazor" in ws.url,timeout=20000):
                 guest.get_by_role("link",name="Tiếp tục nhập phiếu").click()
             guest.wait_for_timeout(1200)

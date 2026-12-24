@@ -50,6 +50,8 @@ builder.Services.AddRateLimiter(options=>{
     Limit("activate-officer",10);
     Limit("demo-login",12);
     Limit("candidate-access",12);
+    Limit("candidate-start",10);
+    Limit("candidate-activate",12);
     options.OnRejected=async (rejection,token)=>{
         var response=rejection.HttpContext.Response;
         response.Headers["Retry-After"]="60";
@@ -58,6 +60,7 @@ builder.Services.AddRateLimiter(options=>{
     };
 });
 builder.Services.AddSingleton<LocalOcrService>();
+builder.Services.AddSingleton(new CandidateStartOtp(TimeProvider.System));
 // Cloud OCR is disabled by default and only available for explicitly consented synthetic practice images.
 builder.Services.AddHttpClient("TranscriptPractice", c=>{ c.Timeout=TimeSpan.FromSeconds(30); c.MaxResponseContentBufferSize=1024*1024; })
     .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler { AllowAutoRedirect=false });
@@ -126,7 +129,11 @@ app.MapGet("/print/sheet",ApplicationPrinting.Sheet).RequireAuthorization();
 app.MapGet("/print/lookup",ApplicationPrinting.Lookup).AllowAnonymous();
 app.MapGet("/", AuthPages.CandidateLanding).AllowAnonymous();
 app.MapGet("/candidate", AuthPages.CandidateLanding).AllowAnonymous();
-app.MapPost("/candidate/start", AuthPages.StartCandidate).AllowAnonymous().RequireRateLimiting("candidate-access");
+app.MapPost("/candidate/start", AuthPages.StartCandidate).AllowAnonymous().RequireRateLimiting("candidate-start");
+app.MapPost("/candidate/confirm-start", AuthPages.ConfirmCandidate).AllowAnonymous().RequireRateLimiting("candidate-activate");
+app.MapGet("/admin/candidate-roster",AuthPages.RosterPage).RequireAuthorization(policy=>policy.RequireRole(AdmissionRoles.Admin));
+app.MapPost("/admin/candidate-roster",AuthPages.IssueRoster).RequireAuthorization(policy=>policy.RequireRole(AdmissionRoles.Admin));
+app.MapGet("/admin/candidate-roster/template",AuthPages.RosterTemplate).RequireAuthorization(policy=>policy.RequireRole(AdmissionRoles.Admin));
 app.MapPost("/candidate/access", AuthPages.AccessCandidate).AllowAnonymous().RequireRateLimiting("candidate-access");
 app.MapGet("/activate", AuthPages.Activation).AllowAnonymous();
 app.MapPost("/activate", AuthPages.Enroll).AllowAnonymous().RequireRateLimiting("activate-officer");

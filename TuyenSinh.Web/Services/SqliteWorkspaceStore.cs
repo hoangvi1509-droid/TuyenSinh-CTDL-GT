@@ -145,6 +145,11 @@ public sealed partial class SqliteWorkspaceStore
         _=LoadOrCreate();
         using var c=Open();using var t=BeginStore(c);
         RequireWindow(c,t);
+        var ticket=CreateAccess(c,t,phone);
+        t.Commit();return ticket;
+    }
+    private CandidateReceipt CreateAccess(DbConnection c,DbTransaction t,string phone)
+    {
         using(var limit=Command(c,t,"SELECT "+(sqlServer?"COUNT_BIG(*)":"count(*)")+" FROM candidate_access"))
             if((long)limit.ExecuteScalar()!>=500)throw new InvalidOperationException("Kho thử nghiệm đã đạt giới hạn.");
         string id="WEB-"+Convert.ToHexString(RandomNumberGenerator.GetBytes(10));
@@ -152,7 +157,6 @@ public sealed partial class SqliteWorkspaceStore
         if(snapshot.Find(id) is not null)throw new InvalidOperationException("Không tạo được mã mới. Thử lại.");
         string code=Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
         using(var cmd=Command(c,t,"INSERT INTO candidate_access(applicant_id,phone,receipt_hash,created_utc) VALUES($i,$p,$h,$u)",("$i",id),("$p",phone),("$h",HashReceipt(code)),("$u",DateTimeOffset.UtcNow.ToString("O"))))cmd.ExecuteNonQuery();
-        t.Commit();
         return new(new(id,phone),code);
     }
     public CandidateIdentity? ResolveCandidateAccess(string rawCode)
@@ -192,7 +196,7 @@ public sealed partial class SqliteWorkspaceStore
         using var c=Open();using var t=BeginStore(c);
         var previous=AdmissionWorkspace.Restore(RequireVersion(c,t,expectedVersion));
         if(workspace.All().Any(a=>previous.Find(a.Id) is null))RequireWindow(c,t);
-        if(own is not null){RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);CheckDraftTag(c,t,own.ApplicantId,draftTag);EraseDraft(c,t,own.ApplicantId);}
+        if(own is not null){RequireGrant(c,t,own);RequireApprovedIdentity(c,t,own,workspace.Find(own.ApplicantId)?.Registration?.Form2026?.Identity);PurgeExpiredDrafts(c,t);CheckDraftTag(c,t,own.ApplicantId,draftTag);EraseDraft(c,t,own.ApplicantId);}
         WriteSnapshot(c,t,previous,workspace,snapshot,expectedVersion,reset,own,request);
         t.Commit();return checked(expectedVersion+1);
     }
@@ -205,6 +209,7 @@ public sealed partial class SqliteWorkspaceStore
         using var c=Open();using var t=BeginStore(c);
         authorize();
         RequireGrant(c,t,own);
+        RequireApprovedIdentity(c,t,own,proposed.Registration?.Form2026?.Identity);
         if(ReadReceipt(c,t,own,request) is { } replay){t.Commit();return replay;}
         var current=ReadWorkspace(c,t);
         if(current.Workspace.Find(own.ApplicantId) is not null)
@@ -226,7 +231,7 @@ public sealed partial class SqliteWorkspaceStore
     private void WriteSnapshot(DbConnection c,DbTransaction t,AdmissionWorkspace previous,AdmissionWorkspace workspace,
         string snapshot,long expectedVersion,bool reset,CandidateIdentity? own,SubmissionRequest? request)
     {
-        if(reset){using var erase=Command(c,t,"DELETE FROM appeal_cases; DELETE FROM edit_history; DELETE FROM submission_receipts; DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM review_waiters; DELETE FROM review_opinions; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
+        if(reset){Execute(c,t,"DELETE FROM candidate_roster WHERE intake_id=$i",("$i",IntakeId));using var erase=Command(c,t,"DELETE FROM appeal_cases; DELETE FROM edit_history; DELETE FROM submission_receipts; DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM review_waiters; DELETE FROM review_opinions; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
         else
         {
             ProtectAssignments(c,t,previous,workspace,checked(expectedVersion+1));

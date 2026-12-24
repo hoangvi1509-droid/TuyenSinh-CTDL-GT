@@ -47,6 +47,8 @@ public sealed partial class SqliteWorkspaceStore
         AssertFixture(FixtureRows(source,sourceTx,"PRAGMA integrity_check").Single()[0] as string=="ok" &&
             FixtureRows(source,sourceTx,"PRAGMA foreign_key_check").Count==0,"integrity/FK");
         AssertFixture(Convert.ToInt64(FixtureRows(source,sourceTx,"SELECT count(*) FROM review_hold").Single()[0])==0,"nguồn còn lease");
+        if(FixtureRows(source,sourceTx,"SELECT name FROM sqlite_master WHERE type='table' AND name='candidate_roster'").Count>0)
+            AssertFixture(Convert.ToInt64(FixtureRows(source,sourceTx,"SELECT count(*) FROM candidate_roster").Single()[0])==0,"không chuyển danh sách cấp mã bằng công cụ tạo fixture; giữ kho nguồn");
         if(FixtureRows(source,sourceTx,"SELECT name FROM sqlite_master WHERE type='table' AND name='officer_logins'").Count>0)
             AssertFixture(Convert.ToInt64(FixtureRows(source,sourceTx,"SELECT count(*) FROM officer_logins").Single()[0])==0,"không chuyển tài khoản cá nhân bằng công cụ tạo mẫu");
         if(FixtureRows(source,sourceTx,"SELECT name FROM sqlite_master WHERE type='table' AND name='review_assignments'").Count>0)

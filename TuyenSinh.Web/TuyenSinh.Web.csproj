@@ -12,6 +12,7 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.22" />
     <ProjectReference Include="../TuyenSinh.Core/TuyenSinh.Core.csproj" />
     <InternalsVisibleTo Include="TuyenSinh.SqlSandbox" />
+    <InternalsVisibleTo Include="TuyenSinh.Tests" />
     <EmbeddedResource Include="Practice/*.png" LogicalName="Practice.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

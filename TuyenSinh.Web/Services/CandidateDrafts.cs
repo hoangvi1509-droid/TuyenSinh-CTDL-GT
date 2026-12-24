@@ -87,7 +87,7 @@ public sealed partial class SqliteWorkspaceStore
         if(Encoding.UTF8.GetByteCount(payload)>DraftLimit)throw new ArgumentException("Phiếu nháp vượt 64 KB.");
         EnsureReady();
         using var c=Open();using var t=BeginStore(c);
-        RequireGrant(c,t,own);PurgeExpiredDrafts(c,t);
+        RequireGrant(c,t,own);RequireApprovedIdentity(c,t,own,draft.Exam.Identity);PurgeExpiredDrafts(c,t);
         if(EditableRevision(c,t,own.ApplicantId)!=baseRevision)
             throw new InvalidOperationException("Trạng thái hồ sơ đã thay đổi. Tải lại trang trước khi sửa tiếp.");
         CheckDraftTag(c,t,own.ApplicantId,expectedTag);

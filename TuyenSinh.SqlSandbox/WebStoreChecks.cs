@@ -33,6 +33,13 @@ internal static class WebStoreChecks
         var empty=store.Save(new AdmissionWorkspace(),old.Version,true);
         var reopened=SqliteWorkspaceStore.ForSqlServer(target);
         Require(reopened.LoadOrCreate().Version==empty && reopened.LoadOrCreate().Workspace.All().Count==0,"reopen persisted snapshot");
+        var roster=store.IssueCandidateInvites([new("CC-MAU-SQL-V92","0900000001")],"admin")[0];
+        Reject<InvalidOperationException>(()=>store.ValidateCandidateInvitation(roster.Code,"0900000002"));
+        var digest=store.ValidateCandidateInvitation(roster.Code,roster.Phone);
+        var allowed=store.RedeemCandidateInvitation(digest,roster.Phone);
+        Require(reopened.ApprovedIdentity(allowed.Identity)==roster.IdentityCode,"V9.2 approved identity persisted");
+        Reject<InvalidOperationException>(()=>reopened.RedeemCandidateInvitation(digest,roster.Phone));
+        Require(reopened.CandidateRoster().Single().Activated,"V9.2 consumed exactly once");
         var accounts=new DemoAccounts();var portal=new CandidateWorkspace(store,accounts);
         var receipt=store.CreateCandidateAccess("0900000001");var r2=reopened.CreateCandidateAccess("0900000002");
         Require(reopened.ResolveCandidateAccess(receipt.AccessCode)==receipt.Identity && reopened.ResolveCandidateAccess(receipt.Identity.ApplicantId) is null,"persistent receipt");
