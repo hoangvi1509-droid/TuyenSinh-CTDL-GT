@@ -855,3 +855,19 @@ html[data-theme="dark"] .auth-layout--photo::after { filter:brightness(.5); }
 .hero-art--v2 .caption { fill:rgb(255 255 255 / .82); font:600 12px var(--font); letter-spacing:.01em; }
 .hero-art--v2 .sheet,.hero-art--v2 .fold,.hero-art--v2 .line,.hero-art--v2 .rail { animation:none; stroke-dasharray:none; }
 @media (prefers-reduced-motion:reduce) { .hero-art--v2 .path { animation:none; } }
+
+/* Show/hide password: eye button inside the password box (sign-in and sign-up) */
+.pw-field { position:relative; display:block; margin-top:6px; }
+.auth-card .pw-field > input { margin-top:0; padding-right:52px; }
+.auth-card .register-form .pw-field > input { width:100%; }
+.pw-toggle,.auth-layout .auth-card form .pw-field > button.pw-toggle { position:absolute; margin:0; padding:0; border:0; border-radius:10px; width:40px; max-width:40px; justify-self:auto; align-self:auto; font:inherit; box-shadow:none; background:transparent; color:var(--placeholder); min-height:0; height:40px; top:50%; right:6px; transform:translateY(-50%); display:grid; place-items:center; width:40px; height:40px; min-height:0; margin:0; padding:0; border:0; border-radius:10px; background:transparent; color:var(--placeholder); box-shadow:none; cursor:pointer; transition:color .15s var(--ease),background-color .15s var(--ease); }
+.pw-toggle[hidden],.auth-layout .auth-card form .pw-field > button.pw-toggle[hidden] { display:none; }
+.pw-toggle svg { width:20px; height:20px; }
+.pw-toggle:hover,.auth-layout .auth-card form .pw-field > button.pw-toggle:hover { color:var(--accent-text); background:var(--accent-soft); }
+.pw-toggle:focus-visible { outline:2px solid var(--accent); outline-offset:1px; color:var(--accent-text); }
+.pw-toggle .pw-eye-off,.pw-toggle[aria-pressed="true"] .pw-eye { display:none; }
+.pw-toggle[aria-pressed="true"] .pw-eye-off { display:block; }
+.pw-toggle[aria-pressed="true"],.auth-layout .auth-card form .pw-field > button.pw-toggle[aria-pressed="true"] { color:var(--accent-text); }
+/* the browser's own reveal button (Edge) would sit next to ours */
+.pw-field input::-ms-reveal,.pw-field input::-ms-clear { display:none; }
+

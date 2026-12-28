@@ -10,6 +10,38 @@ public sealed class LocalOcrService(IConfiguration config)
 {
     public const long MaxBytes = 10 * 1024 * 1024;
     private readonly SemaphoreSlim gate = new(1,1);
+    private const string Missing = "Chưa tìm thấy Tesseract trên máy. Cài Tesseract 5 vào thư mục mặc định (C:\\Program Files\\Tesseract-OCR) hoặc đặt biến môi trường Ocr__Tesseract, rồi thử lại. Xem Docs/OCR_V1_4.md.";
+    /// <summary>False khi không tìm thấy tesseract; giao diện báo trước khi người dùng chọn ảnh. Kiểm tra lại mỗi lần gọi nên cài xong không cần khởi động lại.</summary>
+    public bool Available => FindTesseract() is not null;
+    /// <summary>Thứ tự: cấu hình Ocr:Tesseract, PATH, rồi các thư mục cài mặc định trên Windows (bộ cài không tự thêm PATH).</summary>
+    private string? FindTesseract()
+    {
+        string exe = OperatingSystem.IsWindows() ? "tesseract.exe" : "tesseract";
+        if (config["Ocr:Tesseract"] is { Length: > 0 } configured)
+        {
+            if (File.Exists(configured)) return configured;
+            return Path.GetFileName(configured) == configured ? InPath(OperatingSystem.IsWindows() && !Path.HasExtension(configured) ? configured + ".exe" : configured) : null;
+        }
+        if (InPath(exe) is { } found) return found;
+        if (!OperatingSystem.IsWindows()) return null;
+        foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs") })
+        {
+            string path = Path.Combine(root, "Tesseract-OCR", exe);
+            if (File.Exists(path)) return path;
+        }
+        return null;
+    }
+    private static string? InPath(string exe)
+    {
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string path = Path.Combine(dir.Trim('"'), exe);
+            if (File.Exists(path)) return path;
+        }
+        return null;
+    }
+    /// <summary>Gói ngôn ngữ vie+eng đi kèm dự án (tessdata/), vì bộ cài Windows mặc định không có tiếng Việt.</summary>
+    private string TessData => config["Ocr:TessData"] is { Length: > 0 } d ? d : Path.Combine(AppContext.BaseDirectory, "tessdata");
     public async Task<LocalOcrResult> ReadAsync(IBrowserFile file, int page, CancellationToken cancellationToken)
     {
         return await ReadSourceAsync(file.Name,file.Size,ct=>file.OpenReadStream(MaxBytes,ct),page,cancellationToken);
@@ -42,14 +74,15 @@ public sealed class LocalOcrService(IConfiguration config)
                 if (!File.Exists(input)) throw new InvalidOperationException("Không đọc được trang PDF đã chọn.");
             }
             string outputBase=Path.Combine(dir,"ocr");
-            await Run(config["Ocr:Tesseract"] ?? "tesseract",[input,outputBase,"-l","vie+eng","--psm","6","-c","preserve_interword_spaces=1","txt","tsv"],ct);
+            // psm 4 giữ được bảng có đường kẻ ô như học bạ thật; psm 6 đọc cả đường kẻ thành chữ. Dùng -c thay cho tệp cấu hình "txt tsv" vì tessdata đi kèm không có thư mục configs.
+            await Run(FindTesseract() ?? throw new InvalidOperationException(Missing),[input,outputBase,"--tessdata-dir",TessData,"-l","vie+eng","--psm","4","-c","preserve_interword_spaces=1","-c","tessedit_create_txt=1","-c","tessedit_create_tsv=1"],ct);
             string output=await File.ReadAllTextAsync(outputBase+".txt",ct);
             string tsv=File.Exists(outputBase+".tsv") && new FileInfo(outputBase+".tsv").Length<=2_000_000 ? await File.ReadAllTextAsync(outputBase+".tsv",ct) : "";
             if (string.IsNullOrWhiteSpace(output)) throw new InvalidOperationException("Không nhận dạng được chữ. Hãy dùng ảnh rõ và đúng chiều hoặc nhập thủ công.");
             return new(output.Length > 40000 ? output[..40000] : output,tsv);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { throw new InvalidOperationException("OCR quá thời gian 60 giây. Hãy thử trang nhỏ hơn."); }
-        catch (System.ComponentModel.Win32Exception) { throw new InvalidOperationException("Chưa cài Tesseract/Poppler hoặc chưa cấu hình đường dẫn. Xem Docs/OCR_V1_4.md."); }
+        catch (System.ComponentModel.Win32Exception) { throw new InvalidOperationException("Không chạy được Tesseract, hoặc chưa cài Poppler (chỉ cần khi đọc PDF). Xem Docs/OCR_V1_4.md."); }
         finally { try { if (Directory.Exists(dir)) Directory.Delete(dir,true); } catch (IOException) { } catch (UnauthorizedAccessException) { } finally { gate.Release(); } }
     }
     private static bool ValidHeader(string path,string ext)

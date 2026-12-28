@@ -1,8 +1,8 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V5.3
+# Hệ thống quản lý hồ sơ tuyển sinh — V5.4
 Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT, 10 thành viên. Sản phẩm mô phỏng độc lập, không phải cổng chính thức. Không nhập dữ liệu cá nhân thật. Mẫu phiếu, số điện thoại, điểm và diện ưu tiên đều giả lập.
 
 ## Chạy
-Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (153 phương thức kiểm thử).
+Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (156 phương thức kiểm thử).
 
 ## V5.0 — Giao diện mới, đăng ký thí sinh, tài khoản cán bộ
 - **Giao diện (V9 "Signal"):** màu lấy theo logo Học viện: xanh cobalt cho khung (thanh bên, khung tổng quan), xanh dương tươi cho nút thao tác, điểm nhấn aqua và cam hổ phách; màu trạng thái chỉ dùng cho trạng thái hồ sơ (xanh dương chờ kiểm tra, đỏ cần bổ sung, xanh lá đã kiểm tra, xám đã lưu trữ). Biểu tượng một màu, mã hồ sơ và số liệu dùng font JetBrains Mono. Khung Tổng quan vẽ hàng chờ FIFO thật dưới dạng danh sách liên kết; trang đăng nhập và cổng thí sinh có hình cây AVL tìm khóa 60. Toàn bộ CSS ở `wwwroot/site.css`; chế độ sáng/tối chỉ đổi biến màu (`html[data-theme="dark"]`, tự theo chế độ sáng/tối của thiết bị, nút chuyển trong `theme-toggle.js` để tạm đổi tay). Thuật ngữ CTDL&GT hiện thành nhãn nhỏ cạnh chữ.
@@ -29,6 +29,27 @@ Sản phẩm dành cho thí sinh và cán bộ tuyển sinh, nên giao diện kh
 - **CTDL dùng đúng vai trò**: Trie tên giữ suốt phiên và cập nhật khi thêm/sửa (có `NameTrie.Remove`), không dựng lại mỗi lần gõ; tìm không phân biệt dấu và theo cả tên gọi ("an" tìm được "Nguyễn Văn An"). Binary Search tra mã và đếm khoảng điểm dùng mảng đã sắp sẵn, chỉ sắp lại khi dữ liệu đổi (sắp một lần, tra nhiều lần).
 - **Kiểm thử**: thêm `TuyenSinh.Tests/AdmissionScoringTests.cs` (8 phương thức) và 1 phương thức trong `AccountTests.cs`; tổng 153. `Tools/acceptance_rc1.py` đạt (Build + MSTest + HTTP/SSR).
 
+## V5.4 — AI chạy ngay trên máy (Ollama)
+Khung **Tự điền từ ảnh học bạ** đọc được ảnh bằng một mô hình AI chạy trên chính máy tính, không cần Internet, không cần API key và ảnh không rời khỏi máy.
+- **Cài đặt**: tải Ollama tại https://ollama.com/download, cài xong mở cửa sổ lệnh và chạy `ollama pull qwen2.5vl:7b` (khoảng 6 GB, nên có từ 16 GB RAM). Máy 8 GB RAM dùng `qwen2.5vl:3b` và khai báo `Ai:LocalModel` như dưới.
+- **Tự nhận**: khi Ollama đang chạy và đã có mô hình, khung tự điền ghi “Ảnh được đọc bằng AI chạy ngay trên máy này”. Không cần sửa code.
+- **Thứ tự dùng**: AI Claude (nếu có API key và người dùng đánh dấu đồng ý) → AI trên máy (Ollama) → Tesseract. AI trên máy lỗi (chưa tải mô hình, thiếu RAM, Ollama tắt) thì Tesseract đọc thay và hiện lý do.
+- **Cấu hình** (user-secrets hoặc biến môi trường, ví dụ `Ai__LocalModel`): `Ai:LocalModel` tên mô hình (mặc định `qwen2.5vl:7b`, đặt `off` để tắt), `Ai:OllamaUrl` (mặc định `http://localhost:11434`).
+- **Cách gọi**: `POST /api/chat` của Ollama với ảnh base64, `format` là cùng JSON schema đã dùng cho Claude, `temperature` 0. Kết quả qua cùng bộ kiểm tra (thang 0–10, xếp loại, lớp, trang học kỳ), ô dưới ngưỡng tin cậy tô đỏ.
+- **Lưu ý**: mô hình nhỏ tự chấm độ tin cậy kém chính xác hơn Claude, nên luôn có thêm lời nhắc so từng ô với ảnh. Máy không có GPU có thể mất 1–3 phút cho mỗi ảnh; lần đọc đầu chậm hơn vì phải nạp mô hình vào RAM.
+- **Kiểm thử**: thêm 3 phương thức trong `AutoFillTests.cs` (máy chủ Ollama giả): đọc đúng, chỉ gọi localhost, có schema; nhận/không nhận mô hình, tắt bằng `off`; lỗi thiếu mô hình và thiếu RAM thành câu dễ hiểu.
+
+## V5.3 — Đọc ảnh học bạ bằng Tesseract và AI Claude
+Khung **Tự điền từ ảnh học bạ** trong mục Nhập phiếu chạy được với Tesseract trên máy, không cần API key và không gửi ảnh ra ngoài.
+- **Cài đặt**: chỉ cần cài Tesseract 5. Ứng dụng tìm theo thứ tự `Ocr__Tesseract`, PATH, rồi `C:\Program Files\Tesseract-OCR`. Gói ngôn ngữ `vie` và `eng` (tessdata_fast, giấy phép Apache 2.0) đi kèm trong `TuyenSinh.Web/tessdata`, không cần tải thêm.
+- **Bảng có đường kẻ ô**: chuyển từ `--psm 6` sang `--psm 4`; nhận tiêu đề một dòng (`HK I`, `HKII`, `Học kỳ I`, `Cả năm`, `CN`), ảnh nghiêng nhẹ, tên môn sai một ký tự (Vật lý, Địa lý).
+- **Tô đỏ chặt hơn**: hai ô có cùng điểm thì lấy độ tin cậy thấp nhất, trước đây lấy cao nhất nên có thể che mất ô đáng ngờ.
+- **Giới hạn**: chỉ điền điểm cả năm; ảnh mờ, chữ viết tay hoặc ảnh quá nhỏ có thể thiếu môn. Luôn so lại với ảnh gốc.
+- **Thử nhanh**: chọn `Data/OcrDemo/Bang_KeO_gia_lap.png`, lớp 12. Sinh học trong ảnh là 7,4 nhưng máy đọc thành 1,4 và tô đỏ để người dùng sửa.
+- **AI Claude**: dùng SDK chính thức `Anthropic` 13.25.0 thay cho lời gọi HTTP viết tay (bản cũ gửi `temperature`, API hiện từ chối). Kết quả theo JSON schema; AI đọc thêm tên trường, khu vực, mã tỉnh, mã trường, xếp loại. Cần API key (xem V5.1) và người dùng phải đánh dấu đồng ý cho từng phiên.
+- **AI lỗi thì có Tesseract**: hết tiền, sai key, mất mạng hoặc trả lời dở dang thì tự chuyển sang Tesseract và hiện lý do.
+- **Kiểm thử**: `TuyenSinh.Tests/LocalTesseractTests.cs` (7 phương thức). Phương thức chạy Tesseract thật tự bỏ qua khi máy không cài.
+
 ## V5.1 — Tự điền bảng điểm từ ảnh (AI)
 Trong mục **Quá trình học THPT** của phiếu (trang cán bộ "Nhập phiếu" và bước 3 của thí sinh) có khung **Tự điền từ ảnh học bạ**: chọn lớp, chọn ảnh một trang học bạ (JPG/PNG/WebP), bấm **Đọc ảnh và điền**. Giá trị chỉ được điền vào phiếu nháp; người dùng vẫn phải kiểm tra và nộp bằng OTP như cũ.
 - **Hai chế độ đọc** (`TuyenSinh.Web/Services/TranscriptAutoFill.cs`):
@@ -36,7 +57,7 @@ Trong mục **Quá trình học THPT** của phiếu (trang cán bộ "Nhập ph
   - *Tesseract trên máy*: khi không có key hoặc không đồng ý. Dùng `GradeTableOcr.ExtractAnnualTable` và độ tin cậy từng chữ của Tesseract; chỉ điền điểm các môn.
 - **Ô tô đỏ** = máy chưa chắc chắn: độ tin cậy dưới 85% (đổi bằng `Ai:ConfidenceThreshold`), xếp loại lạ, điểm có hơn 1 chữ số thập phân (làm tròn lên), ảnh có vẻ là lớp khác lớp đã chọn hoặc là phiếu học kỳ. Di chuột vào ô để xem lý do. Ô sửa xong tự hết đỏ; nút **Đã kiểm tra, bỏ tô màu** xác nhận phần còn lại. Điểm ngoài 0–10 hoặc không phải số bị bỏ qua, không điền.
 - **Cấu hình API key** (không lưu trong mã nguồn): trên Windows mở cmd và chạy `setx ANTHROPIC_API_KEY "sk-ant-..."`, rồi mở lại Visual Studio/terminal. Tùy chọn: `Ai__Model` (mặc định `claude-sonnet-5-5`), `Ai__ConfidenceThreshold` (mặc định `0.85`). Mỗi lần đọc bằng AI tính phí theo tài khoản Anthropic; giới hạn 20 ảnh mỗi lần làm việc và 2 lượt đọc cùng lúc.
-- **Kiểm thử:** `TuyenSinh.Tests/AutoFillTests.cs` (6 phương thức, dùng máy chủ AI giả, không cần mạng).
+- **Kiểm thử:** `TuyenSinh.Tests/AutoFillTests.cs` (8 phương thức, dùng máy chủ AI giả, không cần mạng).
 
 ## V4.3 — Thiết kế lại giao diện
 Bản chỉ thay đổi UI trên V4.2 RC1; giữ nguyên Core, API, phân quyền, SQLite, OTP, OCR, các kiểm thử C#. Xem `Docs/UI_V4_3.md` và `Results/V4_3_browser.txt`. Chưa nghiệm thu .NET; dùng `NGHIEM_THU_RC1.cmd` để chạy gate tích hợp.

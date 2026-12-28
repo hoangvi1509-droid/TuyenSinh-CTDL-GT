@@ -39,12 +39,17 @@ public static class AuthPages
             if(File.Exists(Path.Combine(root,"Picture",name)))return "/Picture/"+name;
         return null;
     }
+    /// <summary>Eye button inside a password box. Hidden until /password-toggle.js runs, so it never shows as a dead button.</summary>
+    private const string PasswordToggle="<button type=\"button\" class=\"pw-toggle\" aria-label=\"Hiện mật khẩu\" aria-pressed=\"false\" title=\"Hiện mật khẩu\" hidden>"
+        +"<svg class=\"pw-eye\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>"
+        +"<svg class=\"pw-eye-off\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6\"/><path d=\"M9.9 9.9a3 3 0 0 0 4.2 4.2\"/><path d=\"m3 3 18 18\"/></svg>"
+        +"</button>";
     private static IResult Page(HttpContext context,string title,string body,int status=200,bool wide=false)
     {
         context.Response.Headers["Cache-Control"]="no-store";
         string? photo=CampusPhoto(context);
         // Sign-in card: academy intro on the left, the form on the right, centred in the window.
-        string html="<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap\"><link rel=\"stylesheet\" href=\"/site.css?v=24\"><script>(function(){var t=matchMedia(\"(prefers-color-scheme: dark)\").matches?\"dark\":\"light\";try{var o=localStorage.getItem(\"ts-theme-override\");if(o===\"dark\"||o===\"light\")t=o}catch(e){}document.documentElement.setAttribute(\"data-theme\",t)})()</script><meta name=\"theme-color\" content=\"#0a2f86\"><title>"+title+" | Tuyển sinh mô phỏng</title></head><body class=\"auth-body\">"
+        string html="<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap\"><link rel=\"stylesheet\" href=\"/site.css?v=25\"><script>(function(){var t=matchMedia(\"(prefers-color-scheme: dark)\").matches?\"dark\":\"light\";try{var o=localStorage.getItem(\"ts-theme-override\");if(o===\"dark\"||o===\"light\")t=o}catch(e){}document.documentElement.setAttribute(\"data-theme\",t)})()</script><meta name=\"theme-color\" content=\"#0a2f86\"><title>"+title+" | Tuyển sinh mô phỏng</title></head><body class=\"auth-body\">"
             +"<main class=\"auth-shell\" id=\"main-content\">"
             +"<div class=\"auth-layout"+(photo is null?"":" auth-layout--photo")+"\""+(photo is null?"":" style=\"--campus:url('"+photo+"')\"")+"><aside class=\"auth-intro\">"
             +"<div class=\"auth-lockup\"><div class=\"auth-emblem\"><img src=\"/Picture/Logo_Aca.png\" alt=\"Logo Học viện Kỹ thuật và Công nghệ An ninh\" width=\"132\" height=\"132\"></div>"
@@ -54,14 +59,14 @@ public static class AuthPages
             +(photo is null?CampusArt:"")+"</aside>"
             +"<div class=\"auth-stage\"><section class=\"auth-card"+(wide?" auth-card--wide":"")+"\"><div class=\"auth-card__badge\" aria-hidden=\"true\">"+Ui.IconSvg("shield")+"</div><h1>"+title+"</h1>"+body+"</section></div></div>"
             +"<p class=\"auth-note\">Bản mô phỏng học tập, chỉ dùng dữ liệu giả. Không phải cổng tuyển sinh chính thức.</p></main>"
-            +Ui.ThemeToggleHtml("theme-toggle--float")+"<script src=\"/theme-toggle.js\"></script></body></html>";
+            +Ui.ThemeToggleHtml("theme-toggle--float")+"<script src=\"/theme-toggle.js\"></script><script src=\"/password-toggle.js?v=1\"></script></body></html>";
         return Results.Content(html,"text/html; charset=utf-8",statusCode:status);
     }
     public static IResult Login(HttpContext c,IAntiforgery csrf)
     {
         if(c.User.Identity?.IsAuthenticated==true)return Results.Redirect(c.User.IsInRole(AdmissionRoles.Candidate)?"/candidate":"/");
         string error=c.Request.Query.ContainsKey("error")?"<p class=\"portal-alert\" role=\"alert\">Không đăng nhập được. Kiểm tra lại tên đăng nhập và mật khẩu, hoặc thử lại sau ít phút.</p>":"";
-        return Page(c,"Đăng nhập",error+"<p>Dành cho thí sinh và cán bộ tuyển sinh.</p><form class=\"fields\" method=\"post\" action=\"/login\">"+Token(c,csrf)+"<label>Tên đăng nhập<span class=\"input-icon\">"+Ui.IconSvg("user")+"<input name=\"username\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\" required maxlength=\"64\" placeholder=\"Nhập tên đăng nhập\"></span></label><label>Mật khẩu<span class=\"input-icon\">"+Ui.IconSvg("key")+"<input type=\"password\" name=\"password\" autocomplete=\"current-password\" required maxlength=\"128\" placeholder=\"Nhập mật khẩu\"></span></label><button type=\"submit\">Đăng nhập</button></form><p class=\"auth-switch\">Chưa có tài khoản? <a href=\"/register\">Đăng ký tài khoản thí sinh</a></p><p class=\"muted\">Tài khoản cán bộ do quản trị viên cấp. Tài khoản mẫu có trong tệp README.</p>");
+        return Page(c,"Đăng nhập",error+"<p>Dành cho thí sinh và cán bộ tuyển sinh.</p><form class=\"fields\" method=\"post\" action=\"/login\">"+Token(c,csrf)+"<label>Tên đăng nhập<span class=\"input-icon\">"+Ui.IconSvg("user")+"<input name=\"username\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\" required maxlength=\"64\" placeholder=\"Nhập tên đăng nhập\"></span></label><label>Mật khẩu<span class=\"input-icon pw-field\">"+Ui.IconSvg("key")+"<input type=\"password\" name=\"password\" autocomplete=\"current-password\" required maxlength=\"128\" placeholder=\"Nhập mật khẩu\">"+PasswordToggle+"</span></label><button type=\"submit\">Đăng nhập</button></form><p class=\"auth-switch\">Chưa có tài khoản? <a href=\"/register\">Đăng ký tài khoản thí sinh</a></p><p class=\"muted\">Tài khoản cán bộ do quản trị viên cấp. Tài khoản mẫu có trong tệp README.</p>");
     }
     public static async Task<IResult> SignIn(HttpContext c,IAntiforgery csrf,DemoAccounts accounts)
     {
@@ -87,8 +92,8 @@ public static class AuthPages
             +"<form class=\"fields register-form\" method=\"post\" action=\"/register\">"+Token(c,csrf)
             +"<label>Họ tên<input name=\"display_name\" autocomplete=\"name\" required minlength=\"2\" maxlength=\"100\" value=\""+WebUtility.HtmlEncode(displayName)+"\"></label>"
             +"<label>Tên đăng nhập<input name=\"username\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\" required minlength=\"3\" maxlength=\"32\" pattern=\"[a-zA-Z0-9][a-zA-Z0-9._\\-]{2,31}\" aria-describedby=\"username-hint\" value=\""+WebUtility.HtmlEncode(username)+"\"><small id=\"username-hint\" class=\"field-hint\">3–32 ký tự: chữ không dấu, số, dấu . _ -</small></label>"
-            +"<label>Mật khẩu<input type=\"password\" name=\"password\" autocomplete=\"new-password\" required minlength=\"8\" maxlength=\"128\" aria-describedby=\"password-hint\"><small id=\"password-hint\" class=\"field-hint\">Ít nhất 8 ký tự, có cả chữ và số.</small></label>"
-            +"<label>Nhập lại mật khẩu<input type=\"password\" name=\"confirm\" autocomplete=\"new-password\" required minlength=\"8\" maxlength=\"128\"></label>"
+            +"<label>Mật khẩu<span class=\"pw-field\"><input type=\"password\" name=\"password\" autocomplete=\"new-password\" required minlength=\"8\" maxlength=\"128\" aria-describedby=\"password-hint\">"+PasswordToggle+"</span><small id=\"password-hint\" class=\"field-hint\">Ít nhất 8 ký tự, có cả chữ và số.</small></label>"
+            +"<label>Nhập lại mật khẩu<span class=\"pw-field\"><input type=\"password\" name=\"confirm\" autocomplete=\"new-password\" required minlength=\"8\" maxlength=\"128\">"+PasswordToggle+"</span></label>"
             +"<label class=\"check\"><input type=\"checkbox\" name=\"agree\" value=\"yes\" required> Tôi hiểu đây là bản mô phỏng học tập và chỉ nhập thông tin giả.</label>"
             +"<button type=\"submit\">Tạo tài khoản</button></form>"
             +"<p class=\"auth-switch\">Đã có tài khoản? <a href=\"/login\">Đăng nhập</a></p><p class=\"muted\">Tài khoản cán bộ do quản trị viên cấp.</p>",status,wide:true);

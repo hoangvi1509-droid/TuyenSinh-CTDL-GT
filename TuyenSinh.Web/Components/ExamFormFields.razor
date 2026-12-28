@@ -10,8 +10,10 @@
 <section class="panel" hidden="@(VisibleStep != 0 && VisibleStep != 3)"><h2>Mục 11–16 · Quá trình học THPT</h2><p>Nhập điểm cả năm của từng lớp; môn không học thì để trống. Điểm xét tuyển = trung bình 3 năm của từng môn trong tổ hợp đã chọn ở bước đăng ký ngành, cộng lại (thang 30), rồi cộng điểm ưu tiên khu vực và đối tượng. Môn nào thiếu điểm ở một năm thì hồ sơ chưa xếp hạng được.</p><div class="fields form-columns"><label>Điểm lớp 12 đã có<select @bind="Form.Years[2].Period"><option value="@SchoolYear.FullYear">Đã có cả năm</option><option value="@SchoolYear.FirstSemester">Mới có học kỳ I</option><option value="@SchoolYear.Missing">Chưa có kết quả</option></select></label>@if(askClear12){<div class="actions"><span>Xóa điểm và xếp loại cả năm lớp 12?</span><button type="button" class="danger" @onclick="ClearAnnual12">Xóa</button><button type="button" class="secondary" @onclick="@(() => askClear12=false)">Hủy</button></div>}else{<button type="button" class="secondary danger" @onclick="@(() => askClear12=true)">Xóa dữ liệu cả năm lớp 12</button>}</div><p class="muted">Nếu lớp 12 mới có điểm HK I, hãy để trống điểm và xếp loại cả năm. Phiếu vẫn được nhận, nhưng bạn sẽ phải bổ sung điểm cả năm trước khi hồ sơ được xác nhận.</p><section class="ai-fill" aria-labelledby="ai-fill-title">
 <div class="ai-fill-head"><h3 id="ai-fill-title">Tự điền từ ảnh học bạ <small class="term">AI</small></h3><p>Chọn ảnh một trang học bạ (bảng điểm cả năm của một lớp). Máy đọc ảnh rồi điền vào bảng bên dưới. <strong class="ai-legend">Ô tô đỏ</strong> là chỗ máy chưa chắc chắn: hãy so với ảnh và sửa nếu cần.</p></div>
 <div class="fields form-columns"><label>Điền vào lớp<select @bind="aiGrade" disabled="@aiBusy"><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select></label><label>Ảnh trang học bạ (JPG, PNG, WebP)<InputFile OnChange="AiChoose" accept=".jpg,.jpeg,.png,.webp" disabled="@aiBusy" /></label></div>
-@if(AutoFill.CloudAvailable){<label class="check"><input type="checkbox" @bind="aiConsent" disabled="@aiBusy" /> Gửi ảnh này tới AI Claude (Anthropic) để đọc chính xác hơn. Chỉ dùng ảnh giả hoặc đã che thông tin cá nhân. Không đánh dấu thì máy đọc ngay trên máy này.</label>}
-else{<p class="muted">Chưa cấu hình AI đám mây, nên máy đọc bằng công cụ trên máy (Tesseract) và chỉ điền được điểm các môn.</p>}
+@if(AutoFill.CloudAvailable){<label class="check"><input type="checkbox" @bind="aiConsent" disabled="@aiBusy" /> Đọc bằng AI Claude: gửi ảnh này tới Anthropic, đọc được cả tên trường và xếp loại. Chỉ dùng ảnh giả hoặc đã che thông tin cá nhân. Không đánh dấu thì ảnh được đọc ngay trên máy này bằng @(localAi ? AutoFill.LocalEngine : "Tesseract"), không gửi ra ngoài.</label>}
+else if(localAi){<p class="muted">Ảnh được đọc bằng AI chạy ngay trên máy này <small class="term">@AutoFill.LocalModel</small>, không gửi ra ngoài. AI đọc được cả điểm, tên trường và xếp loại. Máy yếu có thể mất 1–3 phút cho mỗi ảnh.</p>}
+else if(AutoFill.LocalAvailable){<p class="muted">Ảnh được đọc ngay trên máy này bằng Tesseract, không gửi ra ngoài. Tesseract chỉ điền được điểm cả năm của các môn. Muốn AI đọc giúp: cài Ollama và tải mô hình @AutoFill.LocalModel (chạy trên máy), hoặc khai báo API key của Claude.</p>}
+else{<p class="muted">Máy này chưa có công cụ đọc ảnh. Hãy cài Ollama và tải mô hình @AutoFill.LocalModel, hoặc cài Tesseract 5, rồi tải lại trang. Cũng có thể nhập điểm bằng tay.</p>}
 <div class="actions"><button type="button" @onclick="AiRead" disabled="@(aiBusy || aiFile is null)">@(aiBusy ? "Đang đọc ảnh…" : "Đọc ảnh và điền")</button>@if(aiUncertain.Count>0 || aiFilled.Count>0){<button type="button" class="secondary" @onclick="AiClearMarks" disabled="@aiBusy">Đã kiểm tra, bỏ tô màu</button>}</div>
 @if(!string.IsNullOrEmpty(aiStatus)){<p role="status" class="ai-status">@aiStatus</p>}
 @if(aiWarnings.Count>0){<ul class="ai-warnings">@foreach(var w in aiWarnings){<li>@w</li>}</ul>}
@@ -24,13 +26,18 @@ else{<p class="muted">Chưa cấu hình AI đám mây, nên máy đọc bằng c
     private IBrowserFile? aiFile; private int aiGrade=12; private bool aiConsent, aiBusy; private string aiStatus="";
     private readonly Dictionary<string,string?> aiUncertain=new(); private readonly HashSet<string> aiFilled=new(); private readonly Dictionary<string,string> aiLabels=new();
     private List<string> aiWarnings=new(); private int aiCalls; private CancellationTokenSource? aiCancel;
+    private bool localAi;
+    protected override async Task OnInitializedAsync(){localAi=await AutoFill.CheckLocalAiAsync();}
     private void AiChoose(InputFileChangeEventArgs e){aiFile=e.File;aiStatus=$"Đã chọn ảnh {e.File.Name}. Bấm Đọc ảnh và điền.";aiWarnings=new();}
     private async Task AiRead()
     {
         if(aiFile is null||aiBusy)return;
         if(++aiCalls>20){aiStatus="Đã đọc quá 20 ảnh trong lần làm việc này. Tải lại trang để tiếp tục.";return;}
-        aiBusy=true;aiStatus=aiConsent&&AutoFill.CloudAvailable?"Đang gửi ảnh tới AI và chờ kết quả…":"Đang đọc ảnh trên máy…";aiWarnings=new();
-        aiCancel?.Dispose();aiCancel=new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        aiBusy=true;aiWarnings=new();
+        bool cloud=aiConsent&&AutoFill.CloudAvailable;
+        if(!cloud){aiStatus="Đang chuẩn bị đọc ảnh…";localAi=await AutoFill.CheckLocalAiAsync();}
+        aiStatus=cloud?"Đang gửi ảnh tới AI và chờ kết quả…":localAi?"AI trên máy đang đọc ảnh. Máy yếu có thể mất 1–3 phút…":"Đang đọc ảnh trên máy…";
+        aiCancel?.Dispose();aiCancel=new CancellationTokenSource(TimeSpan.FromSeconds(cloud||!localAi?120:330));
         try
         {
             var result=await AutoFill.ReadAsync(aiFile,aiGrade,aiConsent,aiCancel.Token);
