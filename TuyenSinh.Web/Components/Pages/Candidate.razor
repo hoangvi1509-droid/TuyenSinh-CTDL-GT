@@ -9,7 +9,7 @@
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
 <header class="topbar topbar--solo"><div class="candidate-bar"><div class="identity"><img src="/Picture/Logo_Aca.png" alt="" width="40" height="40"/><div><strong>Cổng thí sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng</small></div></div><div class="session-tools"><span class="tag">Phiên hồ sơ · Thí sinh</span>@Ui.ThemeToggle()<a href="/huong-dan.html#thi-sinh" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a class="topbar__logout" href="/logout" data-enhance-nav="false">@Ui.Icon("logout")<span>Kết thúc phiên</span></a></div></div></header>
 <main id="main-content" tabindex="-1" class="candidate-main">
-    <div class="heading"><div><p class="eyebrow">Hồ sơ cá nhân / Mô phỏng</p><h1>Hồ sơ dự tuyển của tôi</h1><p>Bạn có thể quay lại bằng tài khoản hoặc mã tra cứu bí mật. Chỉ dùng dữ liệu giả lập.</p>@if(!formOpen){<a href="/candidate/password" data-enhance-nav="false">Đổi mật khẩu</a>}</div>@if(!formOpen){<button class="secondary" @onclick="Refresh">Cập nhật tiến độ</button>}</div>
+    <div class="heading"><div><p class="eyebrow">Hồ sơ cá nhân / Mô phỏng</p><h1>Hồ sơ dự tuyển của tôi</h1><p>Bạn có thể quay lại bằng tài khoản hoặc mã tra cứu bí mật. Chỉ dùng dữ liệu giả lập.</p>@if(!formOpen){<a href="/candidate/sessions" data-enhance-nav="false">Thiết bị đăng nhập</a> <span aria-hidden="true"> · </span> <a href="/candidate/password" data-enhance-nav="false">Đổi mật khẩu</a>}</div>@if(!formOpen){<button class="secondary" @onclick="Refresh">Cập nhật tiến độ</button>}</div>
     @if(!string.IsNullOrWhiteSpace(status)){<p class="notice" role="status">@status</p>}
     @if(view is not null && identity is not null)
     {

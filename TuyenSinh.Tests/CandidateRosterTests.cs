@@ -231,4 +231,75 @@ public class CandidateRosterTests
         Assert.IsNull(store.RecoverCandidatePassword("unknown",legacy.AccessCode,"demo-pass-123","demo-pass-123"));
         Assert.AreEqual(legacy.Identity,store.ResolveCandidateAccess(legacy.AccessCode));
     }
+
+    [TestMethod] public void DevicesUsePublicReferencesAndCannotEndAnotherFileOrTheCurrentSession()
+    {
+        var accounts=new DemoAccounts(clock);
+        var a=new CandidateIdentity("WEB-A","0900000001");
+        var current=accounts.OpenCandidateSession(a,0,"Mozilla Windows Chrome/1 <script>")!;
+        var other=accounts.OpenCandidateSession(a,0,"Android Firefox/2")!;
+        var outside=accounts.OpenCandidateSession(a,1)!;
+        var separate=accounts.OpenCandidateSession(new("WEB-B",a.Phone))!;
+        var views=accounts.CandidateDevices(current);
+        Assert.AreEqual(2,views.Count);
+        Assert.IsTrue(views[0].Current);
+        Assert.AreEqual("Chrome · Windows",views[0].Device);
+        Assert.AreEqual("Firefox · Android",views[1].Device);
+        Assert.AreEqual(0,accounts.EndOtherSessions(current,views[0].Reference));
+        Assert.AreEqual(0,accounts.EndOtherSessions(current,accounts.CandidateDevices(separate)[0].Reference));
+        Assert.AreEqual(1,accounts.EndOtherSessions(current,views[1].Reference));
+        Assert.IsFalse(accounts.IsActive(other));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>accounts.EndOtherSessions(other,null));
+        accounts.OpenCandidateSession(a);
+        accounts.OpenCandidateSession(a);
+        Assert.AreEqual(2,accounts.EndOtherSessions(current,null));
+        Assert.IsTrue(accounts.IsActive(current) && accounts.IsActive(outside) && accounts.IsActive(separate));
+        clock.Now=clock.Now.AddMinutes(31);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>accounts.CandidateDevices(current));
+    }
+
+    [TestMethod] public void RecoveryDeskRequiresAdminCorrectIntakeAndVerifiedRosterPair()
+    {
+        var owner=MakeAccount("CC-MAU-DESK","demo.desk");
+        var accounts=new DemoAccounts(clock);
+        var admin=accounts.SignIn("admin","QuanTri!Demo22")!;
+        var other=accounts.SignIn("admin","QuanTri!Demo22",1)!;
+        var staff=accounts.SignIn("canbo","CanBo!Demo22")!;
+        var candidate=accounts.OpenCandidateSession(owner.Identity)!;
+        foreach(var user in new[]{other,staff,candidate})
+            Assert.ThrowsException<UnauthorizedAccessException>(()=>store.IssueAssistedCode(user,accounts,"demo.desk","CC-MAU-DESK",true));
+        Assert.IsNull(store.IssueAssistedCode(admin,accounts,"demo.desk","CC-MAU-DESK",false));
+        Assert.IsNull(store.IssueAssistedCode(admin,accounts,"demo.desk","CC-MAU-OTHER",true));
+        accounts.Revoke(admin);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.IssueAssistedCode(admin,accounts,"demo.desk","CC-MAU-DESK",true));
+    }
+
+    [TestMethod] public void AssistedCodeExpiresIsReplacedAndDoesNotGrantDirectAccess()
+    {
+        var owner=MakeAccount("CC-MAU-HELP","help.demo");
+        var accounts=new DemoAccounts(clock);
+        var admin=accounts.SignIn("admin","QuanTri!Demo22")!;
+        AssistedCode Grant()=>store.IssueAssistedCode(admin,accounts,"HELP.demo","CC-MAU-HELP",true)!;
+        const string next="new-demo-password";
+        var first=Grant();
+        Assert.IsNull(store.ResolveCandidateAccess(first.Value));
+        Assert.IsNull(store.RecoverCandidatePassword("help.demo",first.Value,next,next));
+        Assert.IsNull(store.RedeemAssistedCode("help.demo",owner.AccessCode,next,next));
+        clock.Now=clock.Now.AddMinutes(15);
+        Assert.IsNull(store.RedeemAssistedCode("help.demo",first.Value,next,next));
+        var second=Grant();
+        var third=Grant();
+        Assert.IsNull(store.RedeemAssistedCode("help.demo",second.Value,next,next));
+        Assert.IsNull(store.RedeemAssistedCode("help.demo",third.Value,next,"wrong"));
+        Assert.AreEqual(owner.Identity,store.ResolveCandidateAccess(owner.AccessCode));
+        var updated=store.RedeemAssistedCode("help.demo",third.Value,next,next)!;
+        Assert.IsNull(store.ResolveCandidateAccess(owner.AccessCode));
+        Assert.IsNull(store.AuthenticateCandidate("help.demo","first-demo-pass"));
+        Assert.AreEqual(owner.Identity,store.AuthenticateCandidate("help.demo",next));
+        Assert.AreEqual(owner.Identity,store.ResolveCandidateAccess(updated.AccessCode));
+        Assert.IsNull(store.RedeemAssistedCode("help.demo",third.Value,"other-password","other-password"));
+        var last=Grant();
+        Assert.IsNotNull(store.ChangeCandidatePassword(owner.Identity,next,"other-password","other-password"));
+        Assert.IsNull(store.RedeemAssistedCode("help.demo",last.Value,next,next));
+    }
 }

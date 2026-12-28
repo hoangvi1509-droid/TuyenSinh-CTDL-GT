@@ -19,7 +19,7 @@ public sealed record CandidateIdentity(string ApplicantId, string Phone);
 public sealed partial class DemoAccounts
 {
     private sealed record Account(string Name, string Role, byte[] Salt, byte[] Hash);
-    private sealed record Session(string Id, string Name, string Role, CandidateIdentity? Candidate, DateTimeOffset Until,int Intake,long GrantVersion)
+    private sealed record Session(string Id, string Name, string Role, CandidateIdentity? Candidate, DateTimeOffset Until,int Intake,long GrantVersion,string Device="")
     { public Guid Reference {get;}=Guid.NewGuid(); }
     private readonly List<Account> accounts = new();
     private readonly List<Session> sessions = new();
@@ -68,9 +68,9 @@ public sealed partial class DemoAccounts
         lock(gate)sessions.RemoveAll(s=>s.Intake==intake && s.Candidate==owner);
     }
 
-    public ClaimsPrincipal? OpenCandidateSession(CandidateIdentity own,int intake=0)
-        => CreateSession(own.ApplicantId,AdmissionRoles.Candidate,own,intake);
-    private ClaimsPrincipal? CreateSession(string name,string role,CandidateIdentity? own,int intake,long grantVersion=0)
+    public ClaimsPrincipal? OpenCandidateSession(CandidateIdentity own,int intake=0,string agent="")
+        => CreateSession(own.ApplicantId,AdmissionRoles.Candidate,own,intake,device:DescribeDevice(agent));
+    private ClaimsPrincipal? CreateSession(string name,string role,CandidateIdentity? own,int intake,long grantVersion=0,string device="")
     {
         lock(gate)
         {
@@ -78,7 +78,7 @@ public sealed partial class DemoAccounts
             sessions.RemoveAll(s=>s.Until<=now);
             if(sessions.Count>=64 || (role==AdmissionRoles.Candidate && sessions.Count(s=>s.Role==AdmissionRoles.Candidate)>=48))return null;
             string sid=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-            sessions.Add(new(sid,name,role,own,now+SessionDuration,intake,grantVersion));
+            sessions.Add(new(sid,name,role,own,now+SessionDuration,intake,grantVersion,device));
             return new(new ClaimsIdentity(new[] {new Claim(ClaimTypes.NameIdentifier,name),new Claim(ClaimTypes.Name,name),new Claim(ClaimTypes.Role,role),new Claim(AdmissionRoles.SessionClaim,sid)},"DemoCookie"));
         }
     }
