@@ -31,6 +31,7 @@ public sealed partial class SqliteWorkspaceStore
                 expires INTEGER NOT NULL, applicant_id TEXT NULL,
                 PRIMARY KEY(intake_id,identity_code));
             """);
+        EnsureCandidateLogins(c,t,server);
     }
 
     public static bool ValidApprovedCode(string value) =>
@@ -108,12 +109,23 @@ public sealed partial class SqliteWorkspaceStore
     internal CandidateReceipt RedeemCandidateInvitation(string digest,string phone) =>
         TryRedeemCandidateInvitation(digest,phone) ?? throw new InvalidOperationException("Mã kích hoạt hoặc thông tin chưa hợp lệ.");
 
-    internal CandidateReceipt? TryRedeemCandidateInvitation(string digest,string phone)
+    internal CandidateReceipt? TryRedeemCandidateInvitation(string digest,string phone,CandidateLogin? login=null)
     {
         EnsureReady();using var c=Open();using var t=BeginStore(c);
         RequireWindow(c,t);
         string? id=FindAvailableInvite(c,t,digest,phone);
         if(id is null)return null;
+        if(login is not null)
+        {
+            using var exists=Command(c,t,"SELECT 1 FROM candidate_logins WHERE intake_id=$i AND login_key=$k",
+                ("$i",IntakeId),("$k",login.Key));
+            if(exists.ExecuteScalar() is not null)return null;
+            using var save=Command(c,t,"""
+                INSERT INTO candidate_logins(intake_id,identity_code,login_key,password_hash)
+                VALUES($i,$id,$k,$hash)
+                """,("$i",IntakeId),("$id",id),("$k",login.Key),("$hash",login.Hash));
+            save.ExecuteNonQuery();
+        }
         // No second candidate_access row is committed if another request wins the same invitation.
         var ticket=CreateAccess(c,t,phone);
         using var consume=Command(c,t,"UPDATE candidate_roster SET applicant_id=$a WHERE intake_id=$i AND identity_code=$id AND invite_hash=$h AND applicant_id IS NULL AND expires>$now",

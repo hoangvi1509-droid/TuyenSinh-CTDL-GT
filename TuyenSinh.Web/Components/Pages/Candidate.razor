@@ -9,7 +9,7 @@
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
 <header class="topbar topbar--solo"><div class="candidate-bar"><div class="identity"><img src="/Picture/Logo_Aca.png" alt="" width="40" height="40"/><div><strong>Cổng thí sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng</small></div></div><div class="session-tools"><span class="tag">Phiên hồ sơ · Thí sinh</span>@Ui.ThemeToggle()<a href="/huong-dan.html#thi-sinh" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a class="topbar__logout" href="/logout" data-enhance-nav="false">@Ui.Icon("logout")<span>Kết thúc phiên</span></a></div></div></header>
 <main id="main-content" tabindex="-1" class="candidate-main">
-    <div class="heading"><div><p class="eyebrow">Hồ sơ cá nhân / Mô phỏng</p><h1>Hồ sơ dự tuyển của tôi</h1><p>Giữ mã tra cứu bí mật để mở lại hồ sơ. Chỉ dùng dữ liệu giả lập.</p></div>@if(!formOpen){<button class="secondary" @onclick="Refresh">Cập nhật tiến độ</button>}</div>
+    <div class="heading"><div><p class="eyebrow">Hồ sơ cá nhân / Mô phỏng</p><h1>Hồ sơ dự tuyển của tôi</h1><p>Bạn có thể quay lại bằng tài khoản hoặc mã tra cứu bí mật. Chỉ dùng dữ liệu giả lập.</p></div>@if(!formOpen){<button class="secondary" @onclick="Refresh">Cập nhật tiến độ</button>}</div>
     @if(!string.IsNullOrWhiteSpace(status)){<p class="notice" role="status">@status</p>}
     @if(view is not null && identity is not null)
     {
@@ -24,7 +24,7 @@
         {
             <p class="notice-receipt" role="status"><strong>Đã tiếp nhận · <span class="receipt-number">@receipt.Code</span></strong>
                 <br/>@receipt.Action · Phiếu v@(receipt.Revision) · @receipt.Time.ToOffset(Intake.Vietnam).ToString("dd/MM/yyyy HH:mm:ss") (giờ Việt Nam)
-                <br/><small>Giữ mã tra cứu bí mật để mở lại hồ sơ. Mã biên nhận chỉ dùng để đối chiếu.</small>
+                <br/><small>Bạn có thể quay lại bằng tài khoản hoặc mã tra cứu bí mật. Mã biên nhận chỉ dùng để đối chiếu.</small>
             </p>
         }
         @if(view.AwaitingLead)
@@ -378,7 +378,7 @@
             Store=Intakes.For(actor);Portal=new(Store,Accounts);
             Refresh();
         }
-        catch(Exception){status="Không mở được đợt tuyển sinh. Hãy đăng nhập lại bằng mã tra cứu.";}
+        catch(Exception){status="Không mở được đợt tuyển sinh. Hãy đăng nhập lại.";}
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -432,10 +432,10 @@
             if(json==savedDraftJson)return true;
             var saved=Portal.SaveDraft(actor,draftRevision,data,draftTag);
             draftTag=saved.Tag;savedDraftJson=json;
-            draftStatus="Đã lưu nháp lúc "+saved.SavedUtc.ToLocalTime().ToString("HH:mm:ss")+". Giữ mã tra cứu để quay lại trong 7 ngày; OTP không lưu.";
+            draftStatus="Đã lưu nháp lúc "+saved.SavedUtc.ToLocalTime().ToString("HH:mm:ss")+". Bạn có thể đăng nhập lại trong 7 ngày để mở nháp. OTP không được lưu.";
             return true;
         }
-        catch(UnauthorizedAccessException){draftStatus="Chưa lưu nháp: phiên hết hạn. Mở lại bằng mã tra cứu.";}
+        catch(UnauthorizedAccessException){draftStatus="Chưa lưu nháp: phiên hết hạn. Hãy đăng nhập lại.";}
         catch(InvalidOperationException e){draftStatus="Chưa lưu nháp: "+e.Message;}
         catch(ArgumentException e){draftStatus="Chưa lưu nháp: "+e.Message;}
         catch(Microsoft.Data.Sqlite.SqliteException){draftStatus="Chưa lưu nháp: kho đang bận. Hệ thống sẽ thử lại.";}
@@ -481,14 +481,14 @@
     private void BeginNew()
     {
         if(view?.Applicant is not null)return;
-        if(!Accounts.IsActive(actor)){status="Phiên hết hạn. Mở lại hồ sơ bằng mã tra cứu bí mật.";return;}
+        if(!Accounts.IsActive(actor)){status="Phiên hết hạn. Hãy đăng nhập lại.";return;}
         ResetForm();exam=new(){Identity=approvedIdentity??""};name=birth="";group="Nhóm A";priority=RegistrationRules.NoPriority;formOpen=true;status="";revealStep=true;PersistDraft();
     }
     private void BeginEdit()
     {
         if(formOpen || UploadPending())return;
         if(view?.Applicant is not Applicant a || a.Status!=FileStatus.NeedsCorrection || a.Registration is not RegistrationDetails d)return;
-        if(!Accounts.IsActive(actor)){status="Phiên hết hạn. Mở lại hồ sơ bằng mã tra cứu bí mật.";return;}
+        if(!Accounts.IsActive(actor)){status="Phiên hết hạn. Hãy đăng nhập lại.";return;}
         ResetForm();name=a.Name;birth=d.BirthDate;group=a.Group;priority=d.Priority;exam=d.Form2026?.Copy()??new();
         // A revised declaration needs fresh confirmation. Keep the original application unchanged.
         exam.Declaration=false;

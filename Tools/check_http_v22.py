@@ -32,11 +32,13 @@ def redirect(result,target):
     status,headers,_=result;assert status in (302,303,307,308),(status,target);assert urlparse(headers.get('Location','')).path==urlparse(target).path,headers.get('Location')
 def login(username,password,destination):
     o=client();d=token(o,'/login');d.update(username=username,password=password);redirect(call(o,'/login',d),destination);return o
-# Accountless candidate flow. Creates only synthetic access grants in the isolated acceptance DB.
+# Candidate signup and login. Creates only synthetic access grants in the isolated acceptance DB.
 import re
 anon=client()
 status,_,body=call(anon,'/')
-assert status==200 and 'Không cần tài khoản' in body and 'name="username"' not in body
+assert status==200 and 'Đăng ký tài khoản' in body and "name='username'" in body and '0900000001' not in body
+status,_,signup=call(anon,'/?register=1')
+assert status==200 and "name='confirm'" in signup and "0900000001" not in signup and "name='phone'" not in signup
 assert call(anon,'/candidate')[0]==200
 redirect(call(anon,'/staff'),'/login')
 redirect(call(anon,'/candidate/ho-so'),'/')
@@ -65,10 +67,12 @@ invite1=issue("CC-MAU-HTTP-1","0900000001")
 invite2=issue("CC-MAU-HTTP-2","0900000002")
 bad=client();d=token(bad,"/");d.update(phone="0900000001",invite="0"*32)
 redirect(call(bad,"/candidate/start",d),"/")
-def start(phone,invite):
-    o=client();d=token(o,'/');d.update(phone=phone,invite=invite)
+def start(username,invite):
+    password='demo-'+username+'-only'
+    o=client();d=token(o,'/');d.update(username=username,password=password,confirm=password,invite=invite)
     code,headers,body=call(o,'/candidate/start',d)
     assert code==200 and 'no-store' in headers.get('Cache-Control',''),code
+    assert password not in body and invite not in body
     otp=re.search(r"id='activation-demo-otp'>([0-9]{6})<",body).group(1)
     ticket=re.search(r"name='ticket' value='([A-F0-9]{32})'",body).group(1)
     parser=Tokens();parser.feed(body);d=parser.data;d.update(ticket=ticket,otp=otp)
@@ -81,8 +85,8 @@ def start(phone,invite):
     receipt=re.search(r'id="receipt-code" readonly value="([A-F0-9]{32})"',body).group(1)
     assert own.startswith('WEB-')
     return o,own,receipt
-one,id1,r1=start('0900000001',invite1)
-two,id2,r2=start('0900000002',invite2)
+one,id1,r1=start('Minh.anh26',invite1)
+two,id2,r2=start('Ngoc_Linh',invite2)
 bad=client();d=token(bad,'/');d.update(phone='0900000001',invite=invite1)
 redirect(call(bad,'/candidate/start',d),'/')
 redirect(call(bad,'/admin/candidate-roster'),'/login')
@@ -99,10 +103,10 @@ for o,own,other,receipt in [(one,id1,id2,r1),(two,id2,id1,r2)]:
     redirect(call(o,'/candidate/ho-so'),'/')
 bad=client();d=token(bad,'/');d['receipt']=id1
 status,headers,_=call(bad,'/candidate/access',d)
-assert status==302 and headers.get('Location')=='/?error=1'
+assert status==302 and headers.get('Location')=='/?lookup=1&error=receipt'
 d=token(bad,'/');d['receipt']='0'*32
 status,headers,_=call(bad,'/candidate/access',d)
-assert status==302 and headers.get('Location')=='/?error=1'
+assert status==302 and headers.get('Location')=='/?lookup=1&error=receipt'
 fresh=client();d=token(fresh,'/');d['receipt']=r1
 redirect(call(fresh,'/candidate/access',d),'/candidate/ho-so')
 status,_,body=call(fresh,'/candidate/ho-so');assert status==200 and id1 in body and id2 not in body and r1 not in body
@@ -123,4 +127,14 @@ for username,password,is_admin in [('canbo','CanBo!Demo22',False),('admin','Quan
     if not is_admin: redirect(call(o,'/admin/candidate-roster'),'/denied')
     assert call(o,'/candidate/access',{'receipt':r1})[0]==403
     d=token(o,'/logout');redirect(call(o,'/logout',d),'/login')
-print('HTTP/SSR: public entry, accountless receipts, CSRF, two isolated candidate sessions, reopen, staff/admin routes, logout, guide: PASS')
+again=client()
+d=token(again,'/')
+d.update(username='MINH.ANH26',password='incorrect-password')
+assert call(again,'/candidate/access',d)[1].get('Location')=='/?error=1'
+redirect(call(again,'/candidate/ho-so'),'/')
+d.update(password='demo-Minh.anh26-only')
+redirect(call(again,'/candidate/access',d),'/candidate/ho-so')
+status,_,body=call(again,'/candidate/ho-so')
+assert status==200 and id1 in body and id2 not in body
+redirect(call(again,'/staff'),'/denied')
+print('HTTP/SSR: public entry, username signup, wrong password, candidate login, backup receipts, CSRF, two isolated candidate sessions, reopen, staff/admin routes, logout, guide: PASS')

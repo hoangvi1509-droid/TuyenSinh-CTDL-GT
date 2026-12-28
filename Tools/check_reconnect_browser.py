@@ -21,7 +21,7 @@ assert url.scheme=="http" and url.hostname=="127.0.0.1" and url.port and not url
 with sync_playwright() as p:
     browser=p.chromium.launch(channel="chrome" if shutil.which("google-chrome") else None)
     try:
-        # Thanh's actual sign-in shell, retaining V9 form and accountless candidate entry.
+        # Thanh's actual sign-in shell, retaining V9 form and candidate accounts.
         login=browser.new_page(viewport={"width":1440,"height":900})
         login.goto(base+"/login")
         expect(login.locator("body.staff-login .auth-lockup .auth-emblem img")).to_be_visible()
@@ -33,7 +33,7 @@ with sync_playwright() as p:
         expect(form.locator('input[name="password"]')).to_have_attribute("type","password")
         expect(form.locator('input[name="otp"]')).to_be_visible()
         expect(form.locator('input[type="hidden"][name="__RequestVerificationToken"]')).to_have_count(1)
-        expect(login.get_by_role("link",name="Về cổng thí sinh (không cần tài khoản)")).to_have_attribute("href","/")
+        expect(login.get_by_role("link",name="Về cổng thí sinh")).to_have_attribute("href","/")
         assert login.locator(".auth-card").bounding_box()["x"] > login.locator(".auth-intro").bounding_box()["x"]
         assert login.evaluate("document.documentElement.scrollWidth <= innerWidth"),"Desktop login overflows"
         if provider=="SQL Server":
@@ -62,14 +62,18 @@ with sync_playwright() as p:
             return issuer.locator(f"tr[data-identity='{identity}'] .issued-code").inner_text()
         def activate(target,identity,phone="0900000001",intake=0):
             code=issue_invite(identity,phone,intake)
+            target.get_by_role("link",name="Đăng ký tài khoản").click()
             target.locator('form[action="/candidate/start"] select[name=intake]').select_option(str(intake))
-            target.locator("select[name=phone]").select_option(phone)
+            expect(target.locator("[name=phone]")).to_have_count(0)
+            target.locator("[name=username]").fill(identity.lower())
+            target.locator("[name=password]").fill("demo-testing-only")
+            target.locator("[name=confirm]").fill("demo-testing-only")
             target.locator("input[name=invite]").fill(code)
-            target.get_by_role("button",name="Bắt đầu đăng ký",exact=True).click()
+            target.get_by_role("button",name="Tiếp tục xác thực OTP",exact=True).click()
             otp=target.locator("#activation-demo-otp")
             expect(otp).to_have_text(re.compile(r"^[0-9]{6}$"))
             target.locator("input[name=otp]").fill(otp.inner_text())
-            target.get_by_role("button",name="Xác nhận kích hoạt",exact=True).click()
+            target.get_by_role("button",name="Xác nhận đăng ký",exact=True).click()
             target.get_by_role("link",name="Tiếp tục nhập phiếu").click()
         page=browser.new_page(viewport={"width":390,"height":844})
         sockets=[]
@@ -81,8 +85,8 @@ with sync_playwright() as p:
         expect(page.locator("body.candidate-portal .auth-lockup .auth-emblem img")).to_be_visible()
         expect(page.locator(".auth-card .auth-card__badge")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),"Mobile candidate portal overflows"
-        expect(page.locator('form[action="/candidate/start"] select[name="phone"]')).to_be_visible()
-        expect(page.locator('form[action="/candidate/access"] input[name="receipt"]')).to_have_attribute("type","password")
+        expect(page.locator('form[action="/candidate/access"] input[name="username"]')).to_be_visible()
+        expect(page.locator('form[action="/candidate/access"] input[name="password"]')).to_have_attribute("type","password")
         page.locator(".theme-toggle").click()
         expect(page.locator("html")).to_have_attribute("data-theme","dark")
         activate(page,"CC-MAU-CI-FIRST")
@@ -957,14 +961,18 @@ with sync_playwright() as p:
         expect(other_officer.get_by_role("button",name="Điền theo bộ ảnh A")).to_be_visible()
         other_officer.get_by_role("button",name="Nhả hồ sơ").click()
         stale=browser.new_page()
-        stale.goto(base+"/")
+        stale.goto(base+"/?register=1")
+        stale.locator("[name=username]").fill("stale.test")
+        stale.locator("[name=password]").fill("demo-testing-only")
+        stale.locator("[name=confirm]").fill("demo-testing-only")
         stale.locator('form[action="/candidate/start"] select[name=intake]').select_option("1")
         stale.locator("input[name=invite]").fill(issue_invite("CC-MAU-CI-STALE","0900000001",1))
         row.get_by_role("button",name="Tạm đóng").click()
         expect(row.get_by_role("button",name="Bật nhận theo lịch")).to_be_visible()
-        stale.get_by_role("button",name="Bắt đầu đăng ký",exact=True).click()
+        stale.get_by_role("button",name="Tiếp tục xác thực OTP",exact=True).click()
         expect(stale.locator("[role=alert]")).to_contain_text("Đợt đã ngừng nhận")
         expect(stale.locator('form[action="/candidate/start"] option[value="1"]')).to_have_js_property("disabled",True)
+        stale.goto(base+"/")
         expect(stale.locator('form[action="/candidate/access"] option[value="1"]')).to_have_js_property("disabled",False)
         extra.reload()
         expect(extra.locator(".portal-track [aria-current=step]")).to_have_text("Thẩm định")

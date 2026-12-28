@@ -148,12 +148,16 @@ with tempfile.TemporaryDirectory() as folder:
             guest.goto(origin+"/staff")
             expect(guest.locator("form[action='/login']")).to_be_visible()
             guest.goto(origin+"/")
+            guest.get_by_role("link",name="Đăng ký tài khoản").click()
+            guest.locator("[name=username]").fill("pilot.demo")
+            guest.locator("[name=password]").fill("demo-testing-only")
+            guest.locator("[name=confirm]").fill("demo-testing-only")
             guest.locator("input[name=invite]").fill(activation_code)
             with guest.expect_response(lambda r:r.url==origin+"/candidate/start" and r.request.method=="POST") as sent:
-                guest.get_by_role("button",name="Bắt đầu đăng ký",exact=True).click()
+                guest.get_by_role("button",name="Tiếp tục xác thực OTP",exact=True).click()
             assert sent.value.status==200, "Candidate form rejected in Chrome"
             guest.locator("input[name=otp]").fill(guest.locator("#activation-demo-otp").inner_text())
-            guest.get_by_role("button",name="Xác nhận kích hoạt",exact=True).click()
+            guest.get_by_role("button",name="Xác nhận đăng ký",exact=True).click()
             with guest.expect_websocket(predicate=lambda ws:"/_blazor" in ws.url,timeout=20000):
                 guest.get_by_role("link",name="Tiếp tục nhập phiếu").click()
             guest.wait_for_timeout(1200)

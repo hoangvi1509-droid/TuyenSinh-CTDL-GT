@@ -120,4 +120,47 @@ public class CandidateRosterTests
         clock.Now=clock.Now.AddMinutes(3);
         Assert.IsNull(otp.Confirm(c.Ticket,c.Code));
     }
+
+    [TestMethod] public void CandidateUsernameIsPerIntakeAndLoginSurvivesRestart()
+    {
+        var invite=Issue();
+        var data=store.InvitationForSignup(invite.Code)!.Value;
+        Assert.AreEqual(invite.Phone,data.Phone);
+        const string pass="only-for-this-demo";
+        var login=CandidateLogin.Create("Minh.Anh26",pass,pass)!;
+        var own=store.TryRedeemCandidateInvitation(data.Digest,data.Phone,login)!.Identity;
+        Assert.IsNull(store.InvitationForSignup(invite.Code));
+        var reopened=new SqliteWorkspaceStore(Path.Combine(dir,"demo.sqlite3"),clock);
+        Assert.AreEqual(own,reopened.AuthenticateCandidate(" MINH.ANH26 ",pass));
+        Assert.IsNull(reopened.AuthenticateCandidate("minh.anh26",pass+"x"));
+        Assert.IsNull(reopened.AuthenticateCandidate("unknown",pass));
+        var second=Issue("CC-MAU-OTHER");
+        var next=store.InvitationForSignup(second.Code)!.Value;
+        var duplicate=CandidateLogin.Create("minh.anh26",pass,pass)!;
+        Assert.AreNotEqual(duplicate.Hash,login.Hash);
+        Assert.IsNull(store.TryRedeemCandidateInvitation(next.Digest,next.Phone,duplicate));
+        Assert.IsNotNull(store.InvitationForSignup(second.Code));
+        var retry=CandidateLogin.Create("other_26",pass,pass)!;
+        Assert.IsNotNull(store.TryRedeemCandidateInvitation(next.Digest,next.Phone,retry));
+        Assert.AreEqual(own,store.AuthenticateCandidate("minh.anh26",pass));
+        var other=store.SaveIntake(new Intake(-1,"Đợt khác",clock.Now.AddDays(-1),clock.Now.AddDays(1),true,0),"admin");
+        var scope=store.ForIntake(other.Id);
+        scope.LoadOrCreate();
+        Assert.IsNull(scope.AuthenticateCandidate("minh.anh26",pass));
+    }
+
+    [TestMethod] public void InvalidSignupAndSupersededTicketsCannotCreateAccounts()
+    {
+        const string pass="only-for-this-demo";
+        Assert.IsNull(CandidateLogin.Create("abc",pass,pass));
+        Assert.IsNull(CandidateLogin.Create("abc xyz",pass,pass));
+        Assert.IsNull(CandidateLogin.Create("abcde",pass,pass+"x"));
+        Assert.IsNull(CandidateLogin.Create("abcde","short","short"));
+        var otp=new CandidateStartOtp(clock);
+        var a=otp.Issue(0,"digest","0900000001",CandidateLogin.Create("first",pass,pass));
+        var b=otp.Issue(0,"digest","0900000001",CandidateLogin.Create("second",pass,pass));
+        Assert.IsNull(otp.Confirm(a.Ticket,a.Code));
+        Assert.AreEqual("second",otp.Confirm(b.Ticket,b.Code)!.Login!.Key);
+        Assert.IsNull(otp.Confirm(b.Ticket,b.Code));
+    }
 }
