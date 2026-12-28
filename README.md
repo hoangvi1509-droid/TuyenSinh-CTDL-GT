@@ -1,4 +1,4 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V9.6 — Tài khoản và khôi phục mật khẩu thí sinh (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V9.8 — Phiên đăng nhập và hỗ trợ khôi phục tài khoản (mô phỏng)
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
@@ -20,14 +20,21 @@
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
 
+## V9.7 và V9.8
+
+* **Thiết bị đăng nhập** trong trang hồ sơ hiển thị các phiên còn hiệu lực của cùng hồ sơ trong cùng đợt trên máy chủ này. Tên thiết bị được suy ra từ trình duyệt. Có thể kết thúc từng phiên hoặc tất cả phiên khác. Nếu đang nhập phiếu, lưu nháp và đóng biểu mẫu trước.
+* **Mất cả mật khẩu và mã tra cứu**. Quản trị viên đăng nhập vào đúng đợt, mở Tổng quan → Hỗ trợ khôi phục tài khoản. Sau khi đối chiếu trực tiếp với hồ sơ mẫu, nhập tên đăng nhập, căn cước mẫu đã đăng ký và xác nhận. Trao riêng mã hỗ trợ cho đúng người. Đây là diễn tập xác minh thủ công với dữ liệu mẫu.
+* Thí sinh chọn **Quên mật khẩu? → Dùng mã hỗ trợ**. Nhập đúng đợt, tên, mã và mật khẩu mới hai lần. Sau khi thành công, lưu mã tra cứu mới. Mã hỗ trợ không mở được hồ sơ, hết hạn sau 15 phút và bị hủy khi cấp lại hoặc thay mật khẩu thành công.
+* Chỉ dùng cho hồ sơ đã có tài khoản. Kho tự tạo bảng candidate_recovery trên SQLite và SQL Server, chỉ lưu dạng băm của mã hỗ trợ. Không đặt lại kho.
+
 ## Tài khoản thí sinh V9.5 và V9.6
 
 * **V9.5** Trong hồ sơ, lưu nháp và đóng phiếu đang nhập trước khi chọn **Đổi mật khẩu**. Nhập mật khẩu hiện tại và nhập mật khẩu mới hai lần.
 * **V9.6** Ở cổng thí sinh, chọn **Quên mật khẩu?**. Chọn đúng đợt, nhập tên đăng nhập, mã tra cứu bí mật 32 ký tự đang có hiệu lực và mật khẩu mới hai lần. Không dùng mã kích hoạt hoặc mã biên nhận.
 * Sau mỗi lần đổi thành công, lưu mã tra cứu mới. Mật khẩu cũ và mã tra cứu cũ hết hiệu lực. Ứng dụng kết thúc các phiên của đúng hồ sơ trên máy chủ đang chạy. Đăng nhập lại bằng mật khẩu mới. Phiếu đã nộp và bản nháp đã lưu được giữ nguyên.
-* Hồ sơ chưa có tài khoản vẫn dùng mã tra cứu cũ. Bản mô phỏng một máy chủ không hỗ trợ khôi phục khi mất cả hai thông tin. Không dùng thông tin thật.
+* Hồ sơ chưa có tài khoản vẫn dùng mã tra cứu cũ. Từ V9.8, quản trị viên có thể hỗ trợ khôi phục sau khi đối chiếu thủ công. Không dùng thông tin thật.
 
-## Chạy thử nhanh V9.6
+## Chạy thử nhanh V9.8
 
 Quản trị viên vào **Tổng quan → Theo dõi đăng ký thí sinh** để xem [cảnh báo theo đợt, cách đọc số lượt và hướng dẫn kiểm thử V9.3](Docs/V9_3_REGISTRATION_WATCH.md).
 

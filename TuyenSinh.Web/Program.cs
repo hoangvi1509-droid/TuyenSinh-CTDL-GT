@@ -52,6 +52,7 @@ builder.Services.AddRateLimiter(options=>{
     Limit("candidate-access",12);
     Limit("candidate-start",10);
     Limit("candidate-password",6);
+    Limit("issue-recovery",10);
     Limit("candidate-activate",12);
     options.OnRejected=async (rejection,token)=>{
         rejection.HttpContext.RequestServices.GetRequiredService<RegistrationMonitor>()
@@ -147,6 +148,10 @@ app.MapPost("/candidate/password",AuthPages.ChangePassword)
 app.MapGet("/candidate", AuthPages.CandidateLanding).AllowAnonymous();
 app.MapPost("/candidate/start", AuthPages.StartCandidate).AllowAnonymous().WithMetadata(new CandidatePortalEndpoint()).RequireRateLimiting("candidate-start");
 app.MapPost("/candidate/confirm-start", AuthPages.ConfirmCandidate).AllowAnonymous().WithMetadata(new CandidatePortalEndpoint()).RequireRateLimiting("candidate-activate");
+app.MapGet("/admin/candidate-recovery",AuthPages.RecoveryDesk)
+    .RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Admin));
+app.MapPost("/admin/candidate-recovery",AuthPages.GrantRecovery)
+    .RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Admin)).RequireRateLimiting("issue-recovery");
 app.MapGet("/admin/candidate-roster",AuthPages.RosterPage).RequireAuthorization(policy=>policy.RequireRole(AdmissionRoles.Admin));
 app.MapPost("/admin/candidate-roster",AuthPages.IssueRoster).RequireAuthorization(policy=>policy.RequireRole(AdmissionRoles.Admin));
 app.MapGet("/admin/candidate-roster/template",AuthPages.RosterTemplate).RequireAuthorization(policy=>policy.RequireRole(AdmissionRoles.Admin));

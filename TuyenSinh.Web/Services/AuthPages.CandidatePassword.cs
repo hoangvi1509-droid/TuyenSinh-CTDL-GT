@@ -60,13 +60,19 @@ public static partial class AuthPages
     public static IResult ForgotPassword(HttpContext c,IAntiforgery csrf,IntakeDirectory directory)
     {
         if(c.User.Identity?.IsAuthenticated==true)return Results.Redirect("/");
+        bool assisted=c.Request.Query.ContainsKey("support");
+        string help=assisted
+            ? "<p>Nhập mã hỗ trợ một lần do quản trị viên cấp sau khi xác minh. Mã hết hạn sau 15 phút.</p><p><a href='/candidate/recover'>Dùng mã tra cứu</a></p>"
+            : "<p>Dùng mã tra cứu bí mật đã lưu. Nếu mất mã, hãy liên hệ quản trị viên để đối chiếu hồ sơ mẫu và nhận mã hỗ trợ.</p><p><a href='/candidate/recover?support=1'>Dùng mã hỗ trợ</a></p>";
+        string proof=assisted?"Mã hỗ trợ":"Mã tra cứu bí mật";
+        string field=assisted?"supportCode":"receipt";
         string error=c.Request.Query.ContainsKey("error")
-            ? "<p class='notice' role='alert'>Chưa thể đặt lại mật khẩu. Kiểm tra đợt, tên đăng nhập, mã tra cứu và hai lần nhập mật khẩu mới.</p>" : "";
+            ? "<p class='notice' role='alert'>Chưa thể đặt lại mật khẩu. Kiểm tra đợt, tên đăng nhập, mã còn hiệu lực và hai lần nhập mật khẩu mới.</p>" : "";
         return Page(c,"Đặt lại mật khẩu",error+
-            "<p>Dùng mã tra cứu bí mật đã lưu khi đăng ký hoặc đổi mật khẩu. Mã hồ sơ, mã kích hoạt và biên nhận không dùng được ở đây.</p>"+
+            help+
             "<form class='fields' method='post' action='/candidate/recover'>"+Token(c,csrf)+IntakeSelect(directory)+
             "<label>Tên đăng nhập<input name='username' required maxlength='32' autocomplete='username'></label>"+
-            "<label>Mã tra cứu bí mật<input type='password' name='receipt' required minlength='32' maxlength='32' placeholder='Mã 32 ký tự' autocomplete='off'></label>"+
+            "<label>"+proof+"<input type='password' name='"+field+"' required minlength='32' maxlength='32' placeholder='Mã 32 ký tự' autocomplete='off'></label>"+
             PasswordFields+"<button type='submit'>Đặt lại mật khẩu</button></form>"+
             "<p class='auth-switch'><a href='/'>Quay lại đăng nhập</a></p>");
     }
@@ -75,13 +81,18 @@ public static partial class AuthPages
     {
         if(c.User.Identity?.IsAuthenticated==true)return Results.StatusCode(403);
         if(!await ValidForm(c,csrf))return Results.BadRequest("Phiên biểu mẫu không hợp lệ.");
-        const string retry="/candidate/recover?error=1";
+        string retry="/candidate/recover?error=1";
         try
         {
             var f=await c.Request.ReadFormAsync();
+            bool assisted=f.ContainsKey("supportCode");
+            if(assisted==f.ContainsKey("receipt"))return Results.BadRequest("Chọn một cách khôi phục.");
+            if(assisted)retry+="&support=1";
             var store=directory.Resolve(f["intake"].ToString());
-            var result=store.RecoverCandidatePassword(f["username"].ToString(),f["receipt"].ToString(),
-                f["password"].ToString(),f["confirm"].ToString());
+            string username=f["username"].ToString(),password=f["password"].ToString(),confirm=f["confirm"].ToString();
+            var result=assisted
+                ? store.RedeemAssistedCode(username,f["supportCode"].ToString(),password,confirm)
+                : store.RecoverCandidatePassword(username,f["receipt"].ToString(),password,confirm);
             if(result is null)
             {
                 monitor.Record(store.IntakeId,RegistrationEvent.LookupRejected);

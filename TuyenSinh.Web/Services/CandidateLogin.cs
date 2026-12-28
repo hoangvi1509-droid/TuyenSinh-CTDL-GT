@@ -60,6 +60,7 @@ public sealed partial class SqliteWorkspaceStore
                 PRIMARY KEY(intake_id,login_key), UNIQUE(intake_id,identity_code),
                 FOREIGN KEY(intake_id,identity_code) REFERENCES candidate_roster(intake_id,identity_code) ON DELETE CASCADE);
             """);
+        EnsureAssistedRecovery(c,t,server);
     }
 
     internal (string Digest, string Phone)? InvitationForSignup(string raw)
@@ -155,13 +156,26 @@ public sealed partial class SqliteWorkspaceStore
         return ReplaceCredentials(row,password,confirm,"Khôi phục tài khoản thí sinh");
     }
 
-    private CandidateReceipt? ReplaceCredentials(Credential row,string password,string confirm,string action)
+    private CandidateReceipt? ReplaceCredentials(Credential row,string password,string confirm,string action,string? assistedDigest=null)
     {
         var replacement=CandidateLogin.Create(row.Key,password,confirm);
         if(replacement is null)return null;
         string secret=Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
         using var c=Open();
         using var t=BeginStore(c);
+        if(assistedDigest is null)
+        {
+            Execute(c,t,"DELETE FROM candidate_recovery WHERE intake_id=$i AND login_key=$k",
+                ("$i",IntakeId),("$k",row.Key));
+        }
+        else
+        {
+            using var consume=Command(c,t,"""
+                DELETE FROM candidate_recovery
+                WHERE intake_id=$i AND login_key=$k AND code_hash=$h AND expires>$now
+                """,("$i",IntakeId),("$k",row.Key),("$h",assistedDigest),("$now",reviewClock.GetUtcNow().ToUnixTimeSeconds()));
+            if(consume.ExecuteNonQuery()!=1)return null;
+        }
         // Compare-and-swap prevents two concurrent changes from using the same proof.
         using var change=Command(c,t,"""
             UPDATE candidate_access SET receipt_hash=$new

@@ -124,7 +124,10 @@ for username,password,is_admin in [('canbo','CanBo!Demo22',False),('admin','Quan
         assert not any(secret in body for secret in (invite1,invite2,r1,r2))
     assert ('Bắt đầu phiên trống' in body)==is_admin;assert ('Xuất JSON phiên làm việc' in body)==is_admin
     redirect(call(o,'/candidate/ho-so'),'/denied')
-    if not is_admin: redirect(call(o,'/admin/candidate-roster'),'/denied')
+    if not is_admin:
+        redirect(call(o,'/admin/candidate-roster'),'/denied')
+        redirect(call(o,'/admin/candidate-recovery'),'/denied')
+    redirect(call(o,'/candidate/sessions'),'/denied')
     assert call(o,'/candidate/access',{'receipt':r1})[0]==403
     d=token(o,'/logout');redirect(call(o,'/logout',d),'/login')
 again=client()
@@ -179,3 +182,11 @@ redirect(call(previous,'/candidate/ho-so'),'/')
 reenter('minh.anh26','second-test-password',None)
 reenter('minh.anh26','reset-demo-pass',id1)
 print('V9.6: recovery bound to username and private receipt, relogin and old session rejection: PASS')
+
+assert call(issuer,'/admin/candidate-recovery',{})[0]==400
+desk=token(issuer,'/admin/candidate-recovery')
+desk.update(intake='0',username='minh.anh26',identity='CC-MAU-HTTP-1')
+assert call(issuer,'/admin/candidate-recovery',desk)[1].get('Location')=='/admin/candidate-recovery?error=1'
+desk.update(verified='yes',intake='1')
+assert call(issuer,'/admin/candidate-recovery',desk)[1].get('Location')=='/admin/candidate-recovery?error=1'
+print('V9.8: admin desk CSRF, intake and manual verification enforcement: PASS')
