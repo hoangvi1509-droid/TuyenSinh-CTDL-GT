@@ -71,7 +71,7 @@ public static partial class AuthPages
                 "<label>Mật khẩu<input name='password' type='password' autocomplete='current-password' required maxlength='128' placeholder='Nhập mật khẩu'></label>"+
                 "<button type='submit'>Đăng nhập</button></form>"+
                 "<p class='auth-switch'>Chưa có tài khoản? <a href='/?register=1'><strong>Đăng ký tài khoản</strong></a></p>"+
-                "<p class='auth-switch'><a href='/?lookup=1'>Mở hồ sơ bằng mã tra cứu</a></p>";
+                "<p class='auth-switch'><a href='/candidate/recover'>Quên mật khẩu?</a> · <a href='/?lookup=1'>Mở hồ sơ bằng mã tra cứu</a></p>";
         }
         return ThanhAuthPage(c,signup?"Đăng ký tài khoản":lookup?"Tra cứu hồ sơ":"Cổng thí sinh",alert+body+
             "<hr><p class='auth-switch'><a href='/huong-dan.html#thi-sinh'>Hướng dẫn thí sinh</a> · <a href='/login'>Cán bộ / Quản trị viên</a></p>",candidateLanding:true);
@@ -156,15 +156,21 @@ public static partial class AuthPages
             var form=await c.Request.ReadFormAsync();
             var store=directory.Resolve(form["intake"].ToString());
             bool lookup=form.ContainsKey("receipt") && !form.ContainsKey("username") && !form.ContainsKey("password");
-            var own=lookup ? store.ResolveCandidateAccess(form["receipt"].ToString())
-                : store.AuthenticateCandidate(form["username"].ToString(),form["password"].ToString());
-            if(own is null)
+            string? stamp;
+            var own=lookup ? store.ResolveCandidateAccess(form["receipt"].ToString(),out stamp)
+                : store.AuthenticateCandidate(form["username"].ToString(),form["password"].ToString(),out stamp);
+            if(own is null || stamp is null)
             {
                 monitor.Record(store.IntakeId,RegistrationEvent.LookupRejected);
                 return Results.Redirect(lookup?"/?lookup=1&error=receipt":"/?error=1");
             }
             var principal=accounts.OpenCandidateSession(own,store.IntakeId);
             if(principal is null)return Results.Redirect("/?error=1");
+            if(!store.CurrentCandidateStamp(own,stamp))
+            {
+                accounts.Revoke(principal);
+                return Results.Redirect("/?error=1");
+            }
             await SetCandidateSession(c,principal);
             monitor.Record(store.IntakeId,RegistrationEvent.Reopened);
             return Results.Redirect("/candidate/ho-so");

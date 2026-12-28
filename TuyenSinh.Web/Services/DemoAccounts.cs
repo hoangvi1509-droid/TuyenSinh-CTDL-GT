@@ -63,8 +63,11 @@ public sealed partial class DemoAccounts
         }
         return CreateSession(account.Name,account.Role,null,intake,grantVersion);
     }
-    // Called only by server code after creating or validating a receipt with the store.
-    // No candidate account or password is created.
+    internal void ForgetCandidateSessions(CandidateIdentity owner,int intake)
+    {
+        lock(gate)sessions.RemoveAll(s=>s.Intake==intake && s.Candidate==owner);
+    }
+
     public ClaimsPrincipal? OpenCandidateSession(CandidateIdentity own,int intake=0)
         => CreateSession(own.ApplicantId,AdmissionRoles.Candidate,own,intake);
     private ClaimsPrincipal? CreateSession(string name,string role,CandidateIdentity? own,int intake,long grantVersion=0)

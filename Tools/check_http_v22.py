@@ -138,3 +138,44 @@ status,_,body=call(again,'/candidate/ho-so')
 assert status==200 and id1 in body and id2 not in body
 redirect(call(again,'/staff'),'/denied')
 print('HTTP/SSR: public entry, username signup, wrong password, candidate login, backup receipts, CSRF, two isolated candidate sessions, reopen, staff/admin routes, logout, guide: PASS')
+# Rotate both secrets, including sessions created by backup code.
+def rotate(o,path,fields):
+    d=token(o,path)
+    d.update(fields)
+    status,headers,body=call(o,path,d)
+    assert status==200 and 'no-store' in headers.get('Cache-Control',''),status
+    assert fields['password'] not in body and r1 not in body
+    return re.search(r"id='new-receipt' readonly autocomplete='off' value='([A-F0-9]{32})'",body).group(1)
+
+assert call(again,'/candidate/password',{})[0]==400
+changed=rotate(again,'/candidate/password',dict(current="demo-Minh.anh26-only",password="second-test-password",confirm="second-test-password"))
+assert changed!=r1
+for session in (again,fresh):
+    redirect(call(session,'/candidate/ho-so'),'/')
+print('V9.5: password change, one-time display and session revocation: PASS')
+recover=client()
+assert call(recover,'/candidate/recover',{})[0]==400
+assert call(fresh,'/candidate/recover')[0]==200
+def reenter(user,secret,expected):
+    o=client()
+    d=token(o,'/')
+    d.update(username=user,password=secret)
+    status,h,_=call(o,'/candidate/access',d)
+    if expected is None:
+        assert status==302 and h.get('Location')=='/?error=1'
+    else:
+        assert status==302 and h.get('Location')=='/candidate/ho-so'
+        status,_,body=call(o,'/candidate/ho-so')
+        assert status==200 and expected in body
+    return o
+previous=reenter('minh.anh26','second-test-password',id1)
+new_fields=dict(intake='0',username='minh.anh26',password='reset-demo-pass',confirm='reset-demo-pass')
+bad_pair=token(recover,'/candidate/recover')
+bad_pair.update(new_fields,receipt=r2)
+assert call(recover,'/candidate/recover',bad_pair)[1].get('Location')=='/candidate/recover?error=1'
+new_code=rotate(recover,'/candidate/recover',dict(new_fields,receipt=changed))
+assert new_code not in (r1,changed,r2)
+redirect(call(previous,'/candidate/ho-so'),'/')
+reenter('minh.anh26','second-test-password',None)
+reenter('minh.anh26','reset-demo-pass',id1)
+print('V9.6: recovery bound to username and private receipt, relogin and old session rejection: PASS')

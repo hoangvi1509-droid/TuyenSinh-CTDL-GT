@@ -159,8 +159,10 @@ public sealed partial class SqliteWorkspaceStore
         using(var cmd=Command(c,t,"INSERT INTO candidate_access(applicant_id,phone,receipt_hash,created_utc) VALUES($i,$p,$h,$u)",("$i",id),("$p",phone),("$h",HashReceipt(code)),("$u",DateTimeOffset.UtcNow.ToString("O"))))cmd.ExecuteNonQuery();
         return new(new(id,phone),code);
     }
-    public CandidateIdentity? ResolveCandidateAccess(string rawCode)
+    public CandidateIdentity? ResolveCandidateAccess(string rawCode)=>ResolveCandidateAccess(rawCode,out _);
+    internal CandidateIdentity? ResolveCandidateAccess(string rawCode,out string? stamp)
     {
+        stamp=null;
         string code=rawCode.Trim().ToUpperInvariant();
         if(code.Length!=32 || !code.All(Uri.IsHexDigit))return null;
         EnsureReady();
@@ -168,7 +170,7 @@ public sealed partial class SqliteWorkspaceStore
         using var cmd=Command(c,t,"SELECT applicant_id,phone FROM candidate_access WHERE receipt_hash=$h",("$h",HashReceipt(code)));
         using var r=cmd.ExecuteReader();
         CandidateIdentity? result=r.Read()?new(r.GetString(0),r.GetString(1)):null;
-        r.Close();t.Commit();return result;
+        r.Close();t.Commit();if(result is not null)stamp=HashReceipt(code);return result;
     }
     public bool HasCandidateAccess(CandidateIdentity own)
     {

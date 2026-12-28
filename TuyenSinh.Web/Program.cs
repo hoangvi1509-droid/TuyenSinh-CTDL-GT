@@ -51,6 +51,7 @@ builder.Services.AddRateLimiter(options=>{
     Limit("demo-login",12);
     Limit("candidate-access",12);
     Limit("candidate-start",10);
+    Limit("candidate-password",6);
     Limit("candidate-activate",12);
     options.OnRejected=async (rejection,token)=>{
         rejection.HttpContext.RequestServices.GetRequiredService<RegistrationMonitor>()
@@ -131,6 +132,14 @@ app.UseStaticFiles();app.UseRouting();app.UseAuthentication();app.UseAuthorizati
 app.MapGet("/print/sheet",ApplicationPrinting.Sheet).RequireAuthorization();
 app.MapGet("/print/lookup",ApplicationPrinting.Lookup).AllowAnonymous();
 app.MapGet("/", AuthPages.CandidateLanding).AllowAnonymous();
+app.MapGet("/candidate/recover",AuthPages.ForgotPassword).AllowAnonymous();
+app.MapPost("/candidate/recover",AuthPages.ResetPassword).AllowAnonymous()
+    .WithMetadata(new CandidatePortalEndpoint()).RequireRateLimiting("candidate-password");
+app.MapGet("/candidate/password",AuthPages.CandidatePassword)
+    .RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Candidate));
+app.MapPost("/candidate/password",AuthPages.ChangePassword)
+    .RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Candidate))
+    .WithMetadata(new CandidatePortalEndpoint()).RequireRateLimiting("candidate-password");
 app.MapGet("/candidate", AuthPages.CandidateLanding).AllowAnonymous();
 app.MapPost("/candidate/start", AuthPages.StartCandidate).AllowAnonymous().WithMetadata(new CandidatePortalEndpoint()).RequireRateLimiting("candidate-start");
 app.MapPost("/candidate/confirm-start", AuthPages.ConfirmCandidate).AllowAnonymous().WithMetadata(new CandidatePortalEndpoint()).RequireRateLimiting("candidate-activate");
