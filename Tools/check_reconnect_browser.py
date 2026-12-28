@@ -84,9 +84,20 @@ with sync_playwright() as p:
                 again.get_by_role("button",name="Đăng nhập",exact=True).click()
                 expect(again.get_by_role("heading",name="Hồ sơ dự tuyển của tôi")).to_be_visible()
                 expect(again.locator("body")).to_contain_text(expected)
+                target.get_by_role("link",name="Tiếp tục nhập phiếu").click()
+                target.get_by_role("link",name="Thiết bị đăng nhập",exact=True).click()
+                expect(target.get_by_text("Đang dùng",exact=False)).to_be_visible()
+                expect(target.get_by_role("button",name="Đăng xuất tất cả phiên khác")).to_be_visible()
+                target.get_by_role("button",name="Đăng xuất phiên này",exact=True).click()
+                expect(target.get_by_role("status")).to_contain_text("Đã kết thúc")
+                again.goto(base+"/candidate/ho-so")
+                expect(again.locator('form[action="/candidate/access"]')).to_be_visible()
+                target.get_by_role("link",name="Về hồ sơ",exact=True).click()
+                print("V9.7: mobile session list and remote logout: PASS")
                 again.close()
                 print("V9.4: mobile signup without phone selection, username reopens own file: PASS")
-            target.get_by_role("link",name="Tiếp tục nhập phiếu").click()
+            else:
+                target.get_by_role("link",name="Tiếp tục nhập phiếu").click()
         page=browser.new_page(viewport={"width":390,"height":844})
         sockets=[]
         def route(ws):

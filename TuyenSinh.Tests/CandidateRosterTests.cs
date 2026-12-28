@@ -231,4 +231,30 @@ public class CandidateRosterTests
         Assert.IsNull(store.RecoverCandidatePassword("unknown",legacy.AccessCode,"demo-pass-123","demo-pass-123"));
         Assert.AreEqual(legacy.Identity,store.ResolveCandidateAccess(legacy.AccessCode));
     }
+
+    [TestMethod] public void DevicesUsePublicReferencesAndCannotEndAnotherFileOrTheCurrentSession()
+    {
+        var accounts=new DemoAccounts(clock);
+        var a=new CandidateIdentity("WEB-A","0900000001");
+        var current=accounts.OpenCandidateSession(a,0,"Mozilla Windows Chrome/1 <script>")!;
+        var other=accounts.OpenCandidateSession(a,0,"Android Firefox/2")!;
+        var outside=accounts.OpenCandidateSession(a,1)!;
+        var separate=accounts.OpenCandidateSession(new("WEB-B",a.Phone))!;
+        var views=accounts.CandidateDevices(current);
+        Assert.AreEqual(2,views.Count);
+        Assert.IsTrue(views[0].Current);
+        Assert.AreEqual("Chrome · Windows",views[0].Device);
+        Assert.AreEqual("Firefox · Android",views[1].Device);
+        Assert.AreEqual(0,accounts.EndOtherSessions(current,views[0].Reference));
+        Assert.AreEqual(0,accounts.EndOtherSessions(current,accounts.CandidateDevices(separate)[0].Reference));
+        Assert.AreEqual(1,accounts.EndOtherSessions(current,views[1].Reference));
+        Assert.IsFalse(accounts.IsActive(other));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>accounts.EndOtherSessions(other,null));
+        accounts.OpenCandidateSession(a);
+        accounts.OpenCandidateSession(a);
+        Assert.AreEqual(2,accounts.EndOtherSessions(current,null));
+        Assert.IsTrue(accounts.IsActive(current) && accounts.IsActive(outside) && accounts.IsActive(separate));
+        clock.Now=clock.Now.AddMinutes(31);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>accounts.CandidateDevices(current));
+    }
 }

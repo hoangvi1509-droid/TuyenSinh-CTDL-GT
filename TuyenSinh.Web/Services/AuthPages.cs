@@ -134,7 +134,7 @@ public static partial class AuthPages
                 return Results.Redirect("/?register=1&error=taken");
             }
             monitor.Record(store.IntakeId,RegistrationEvent.Activated);
-            var principal=accounts.OpenCandidateSession(ticket.Identity,store.IntakeId);
+            var principal=accounts.OpenCandidateSession(ticket.Identity,store.IntakeId,c.Request.Headers.UserAgent.ToString());
             if(principal is not null)await SetCandidateSession(c,principal);
             string next=principal is null?"<p>Hiện chưa mở được phiên. Giữ mã bí mật và tra cứu lại từ trang chủ.</p><a class=\"guide-link\" href=\"/\">Về trang chủ</a>":"<a class=\"guide-link\" href=\"/candidate/ho-so\">Tiếp tục nhập phiếu</a>";
             return Page(c,"Đăng ký thành công","<p>Tên đăng nhập <strong>"+WebUtility.HtmlEncode(verified.Login.Key)+"</strong></p><p>Đợt tuyển sinh · "+WebUtility.HtmlEncode(store.CurrentIntake().Name)+"</p><p>Mã hồ sơ: <strong id=\"applicant-id\">"+WebUtility.HtmlEncode(ticket.Identity.ApplicantId)+"</strong></p>"+
@@ -164,7 +164,7 @@ public static partial class AuthPages
                 monitor.Record(store.IntakeId,RegistrationEvent.LookupRejected);
                 return Results.Redirect(lookup?"/?lookup=1&error=receipt":"/?error=1");
             }
-            var principal=accounts.OpenCandidateSession(own,store.IntakeId);
+            var principal=accounts.OpenCandidateSession(own,store.IntakeId,c.Request.Headers.UserAgent.ToString());
             if(principal is null)return Results.Redirect("/?error=1");
             if(!store.CurrentCandidateStamp(own,stamp))
             {

@@ -135,6 +135,10 @@ app.MapGet("/", AuthPages.CandidateLanding).AllowAnonymous();
 app.MapGet("/candidate/recover",AuthPages.ForgotPassword).AllowAnonymous();
 app.MapPost("/candidate/recover",AuthPages.ResetPassword).AllowAnonymous()
     .WithMetadata(new CandidatePortalEndpoint()).RequireRateLimiting("candidate-password");
+app.MapGet("/candidate/sessions",AuthPages.CandidateSessions)
+    .RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Candidate));
+app.MapPost("/candidate/sessions",AuthPages.EndCandidateSessions)
+    .RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Candidate));
 app.MapGet("/candidate/password",AuthPages.CandidatePassword)
     .RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Candidate));
 app.MapPost("/candidate/password",AuthPages.ChangePassword)
