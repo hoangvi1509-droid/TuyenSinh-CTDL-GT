@@ -24,14 +24,18 @@ public sealed class CandidateStartOtp(TimeProvider clock)
             pending.Add(created);return new(created.Ticket,created.Code);
         }
     }
-    public Verified? Confirm(string ticket,string code)
+    public Verified? Confirm(string ticket,string code) => Confirm(ticket,code,out _);
+
+    internal Verified? Confirm(string ticket,string code,out int? intake)
     {
+        intake=null;
         lock(gate)
         {
             pending.RemoveAll(p=>p.Expires<=clock.GetUtcNow());
             int i=pending.FindIndex(p=>p.Ticket==ticket);
             if(i<0)return null;
             var selected=pending[i];
+            intake=selected.IntakeId;
             if(selected.Attempts>=5)return null;
             if(!string.Equals(selected.Code,code,StringComparison.Ordinal))
             {

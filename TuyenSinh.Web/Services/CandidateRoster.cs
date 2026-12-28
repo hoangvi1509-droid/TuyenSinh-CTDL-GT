@@ -82,16 +82,19 @@ public sealed partial class SqliteWorkspaceStore
         t.Commit();return rows;
     }
 
-    internal string ValidateCandidateInvitation(string raw,string phone)
+    internal string ValidateCandidateInvitation(string raw,string phone) =>
+        TryValidateCandidateInvitation(raw,phone) ?? throw new InvalidOperationException("Mã kích hoạt hoặc thông tin chưa hợp lệ.");
+
+    internal string? TryValidateCandidateInvitation(string raw,string phone)
     {
         string code=raw.Trim().ToUpperInvariant();
         if(code.Length!=32 || !code.All(Uri.IsHexDigit) || !RegistrationRules.IsDemoPhone(phone))
-            throw new InvalidOperationException("Mã kích hoạt hoặc thông tin chưa hợp lệ.");
+            return null;
         string digest=HashReceipt(code);
         EnsureReady();using var c=Open();using var t=BeginStore(c,readOnly:true);
         RequireWindow(c,t);
         if(FindAvailableInvite(c,t,digest,phone) is null)
-            throw new InvalidOperationException("Mã kích hoạt hoặc thông tin chưa hợp lệ.");
+            return null;
         t.Commit();return digest;
     }
 
@@ -102,16 +105,20 @@ public sealed partial class SqliteWorkspaceStore
         return cmd.ExecuteScalar() as string;
     }
 
-    internal CandidateReceipt RedeemCandidateInvitation(string digest,string phone)
+    internal CandidateReceipt RedeemCandidateInvitation(string digest,string phone) =>
+        TryRedeemCandidateInvitation(digest,phone) ?? throw new InvalidOperationException("Mã kích hoạt hoặc thông tin chưa hợp lệ.");
+
+    internal CandidateReceipt? TryRedeemCandidateInvitation(string digest,string phone)
     {
         EnsureReady();using var c=Open();using var t=BeginStore(c);
         RequireWindow(c,t);
-        string id=FindAvailableInvite(c,t,digest,phone)??throw new InvalidOperationException("Mã kích hoạt hoặc thông tin chưa hợp lệ.");
+        string? id=FindAvailableInvite(c,t,digest,phone);
+        if(id is null)return null;
         // No second candidate_access row is committed if another request wins the same invitation.
         var ticket=CreateAccess(c,t,phone);
         using var consume=Command(c,t,"UPDATE candidate_roster SET applicant_id=$a WHERE intake_id=$i AND identity_code=$id AND invite_hash=$h AND applicant_id IS NULL AND expires>$now",
             ("$a",ticket.Identity.ApplicantId),("$i",IntakeId),("$id",id),("$h",digest),("$now",reviewClock.GetUtcNow().ToUnixTimeSeconds()));
-        if(consume.ExecuteNonQuery()!=1)throw new InvalidOperationException("Mã kích hoạt đã thay đổi hoặc hết hiệu lực.");
+        if(consume.ExecuteNonQuery()!=1)return null; // Disposing the uncommitted transaction rolls back CreateAccess.
         AuditIntake(c,t,IntakeId,"thí sinh","Kích hoạt hồ sơ",ticket.Identity.ApplicantId);
         t.Commit();return ticket;
     }

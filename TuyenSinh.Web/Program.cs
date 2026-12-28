@@ -53,6 +53,8 @@ builder.Services.AddRateLimiter(options=>{
     Limit("candidate-start",10);
     Limit("candidate-activate",12);
     options.OnRejected=async (rejection,token)=>{
+        rejection.HttpContext.RequestServices.GetRequiredService<RegistrationMonitor>()
+            .RejectedByLimiter(rejection.HttpContext);
         var response=rejection.HttpContext.Response;
         response.Headers["Retry-After"]="60";
         response.ContentType="text/plain; charset=utf-8";
@@ -61,6 +63,7 @@ builder.Services.AddRateLimiter(options=>{
 });
 builder.Services.AddSingleton<LocalOcrService>();
 builder.Services.AddSingleton(new CandidateStartOtp(TimeProvider.System));
+builder.Services.AddSingleton(new RegistrationMonitor(TimeProvider.System));
 // Cloud OCR is disabled by default and only available for explicitly consented synthetic practice images.
 builder.Services.AddHttpClient("TranscriptPractice", c=>{ c.Timeout=TimeSpan.FromSeconds(30); c.MaxResponseContentBufferSize=1024*1024; })
     .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler { AllowAutoRedirect=false });
@@ -99,7 +102,7 @@ var accounts=app.Services.GetRequiredService<DemoAccounts>();
 if(pilot is not null)
 {
     accounts.CheckPilotAdministrator();
-    Console.WriteLine("V9.1 · Thử nội bộ HTTPS · Chỉ dùng hồ sơ mô phỏng.");
+    Console.WriteLine("V9.3 · Thử nội bộ HTTPS · Chỉ dùng hồ sơ mô phỏng.");
 }
 app.Use(async (context,next) => {
     if(pilot is not null)
@@ -129,12 +132,12 @@ app.MapGet("/print/sheet",ApplicationPrinting.Sheet).RequireAuthorization();
 app.MapGet("/print/lookup",ApplicationPrinting.Lookup).AllowAnonymous();
 app.MapGet("/", AuthPages.CandidateLanding).AllowAnonymous();
 app.MapGet("/candidate", AuthPages.CandidateLanding).AllowAnonymous();
-app.MapPost("/candidate/start", AuthPages.StartCandidate).AllowAnonymous().RequireRateLimiting("candidate-start");
-app.MapPost("/candidate/confirm-start", AuthPages.ConfirmCandidate).AllowAnonymous().RequireRateLimiting("candidate-activate");
+app.MapPost("/candidate/start", AuthPages.StartCandidate).AllowAnonymous().WithMetadata(new CandidatePortalEndpoint()).RequireRateLimiting("candidate-start");
+app.MapPost("/candidate/confirm-start", AuthPages.ConfirmCandidate).AllowAnonymous().WithMetadata(new CandidatePortalEndpoint()).RequireRateLimiting("candidate-activate");
 app.MapGet("/admin/candidate-roster",AuthPages.RosterPage).RequireAuthorization(policy=>policy.RequireRole(AdmissionRoles.Admin));
 app.MapPost("/admin/candidate-roster",AuthPages.IssueRoster).RequireAuthorization(policy=>policy.RequireRole(AdmissionRoles.Admin));
 app.MapGet("/admin/candidate-roster/template",AuthPages.RosterTemplate).RequireAuthorization(policy=>policy.RequireRole(AdmissionRoles.Admin));
-app.MapPost("/candidate/access", AuthPages.AccessCandidate).AllowAnonymous().RequireRateLimiting("candidate-access");
+app.MapPost("/candidate/access", AuthPages.AccessCandidate).AllowAnonymous().WithMetadata(new CandidatePortalEndpoint()).RequireRateLimiting("candidate-access");
 app.MapGet("/activate", AuthPages.Activation).AllowAnonymous();
 app.MapPost("/activate", AuthPages.Enroll).AllowAnonymous().RequireRateLimiting("activate-officer");
 app.MapGet("/login", AuthPages.Login).AllowAnonymous();

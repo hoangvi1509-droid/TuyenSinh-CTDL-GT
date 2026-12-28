@@ -1,6 +1,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Data.Sqlite;
 using TuyenSinh.Web.Services;
+using TuyenSinh.Core;
 
 namespace TuyenSinh.Tests;
 
@@ -42,6 +43,37 @@ public class CandidateRosterTests
         Assert.ThrowsException<InvalidOperationException>(()=>Issue(replace:true));
         Assert.AreEqual(receipt.Identity,store.ResolveCandidateAccess(receipt.AccessCode));
     }
+    [TestMethod] public void DraftCannotReplaceApprovedIdentityAndFailedChangeKeepsOriginal()
+    {
+        var invite=Issue();
+        var digest=store.ValidateCandidateInvitation(invite.Code,invite.Phone);
+        var own=store.RedeemCandidateInvitation(digest,invite.Phone).Identity;
+        var exam=Exam2026.Sample();
+        exam.Identity=invite.IdentityCode;
+        var draft=new CandidateDraft("Thí sinh mẫu","2008-01-01","Nhóm A",RegistrationRules.NoPriority,exam,1);
+        var saved=store.SaveDraft(own,0,draft,null);
+        exam.Identity="CC-MAU-OTHER";
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.SaveDraft(own,0,draft,saved.Tag));
+        var original=store.LoadDraft(own)!;
+        Assert.AreEqual(saved.Tag,original.Tag);
+        Assert.AreEqual(invite.IdentityCode,original.Data.Exam.Identity);
+    }
+
+    [TestMethod] public void ReissuingWhileOtpIsOpenCannotGrantASecondReceipt()
+    {
+        var invite=Issue();
+        var digest=store.ValidateCandidateInvitation(invite.Code,invite.Phone);
+        var otp=new CandidateStartOtp(clock);
+        var challenge=otp.Issue(0,digest,invite.Phone);
+        var replacement=Issue(replace:true);
+        var verified=otp.Confirm(challenge.Ticket,challenge.Code)!;
+        Assert.IsNull(store.TryRedeemCandidateInvitation(verified.Digest,verified.Phone));
+        Assert.IsFalse(store.CandidateRoster().Single().Activated);
+        var next=store.ValidateCandidateInvitation(replacement.Code,replacement.Phone);
+        Assert.IsNotNull(store.TryRedeemCandidateInvitation(next,replacement.Phone));
+        Assert.IsNull(store.TryRedeemCandidateInvitation(next,replacement.Phone));
+    }
+
     [TestMethod] public void ReplacementInvalidatesOldAndExpiryIsEnforced()
     {
         var first=Issue();
