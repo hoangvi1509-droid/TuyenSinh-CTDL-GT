@@ -286,13 +286,29 @@ with sync_playwright() as p:
         expect(watch.get_by_role("link",name="Kiểm tra danh sách cấp mã")).to_have_attribute("href","/admin/candidate-roster?intake=0")
         for width in (390,1280):
             admin.set_viewport_size({"width":width,"height":844 if width==390 else 900})
+            # The sidebar animates off-screen when the breakpoint changes. Wait for
+            # its actual visibility, then hit-test each rendered line of wrapped text.
+            if width==390: expect(admin.locator(".sidebar")).to_be_hidden()
+            else: expect(admin.locator(".sidebar")).to_be_visible()
             watch.evaluate("e=>e.scrollIntoView({block:'start',behavior:'instant'})")
             assert watch.evaluate("e=>e.scrollWidth<=e.clientWidth+2"), "Registration monitor overflow"
-            assert watch.evaluate("""e=>['h2','.report-heading button','.reg-signal strong'].every(selector=>{
-                const item=e.querySelector(selector), rect=item.getBoundingClientRect();
-                const point=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
-                return point && item.contains(point) && rect.top>=document.querySelector('.topbar').getBoundingClientRect().bottom;
-            })"""), "Registration controls must be visible below the sticky header"
+            occluded=watch.evaluate("""e=>{
+                const bar=document.querySelector('.topbar').getBoundingClientRect().bottom;
+                const errors=[];
+                for(const selector of ['h2','.report-heading button','.reg-signal strong']){
+                    const item=e.querySelector(selector);
+                    const lines=Array.from(item.getClientRects()).filter(r=>r.width>0&&r.height>0);
+                    if(!lines.length)errors.push({selector,reason:'missing'});
+                    for(const r of lines){
+                        const point=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+                        if(!point || !item.contains(point) || r.top<bar || r.bottom>innerHeight)
+                            errors.push({selector,bar,top:r.top,bottom:r.bottom,overlay:point?.className});
+                    }
+                }
+                return errors;
+            }""")
+            assert not occluded, (width,occluded)
+            watch.get_by_role("button",name="Cập nhật lượt đăng ký",exact=True).click()
             if provider=="SQL Server":
                 # The expanded section is taller than a phone. Capture the entire section
                 # after the real viewport checks, keeping the sticky bar outside the crop.
