@@ -223,6 +223,7 @@ with sync_playwright() as p:
         expect(officer2.locator(".sidebar-toggle")).to_be_hidden()
         nav_click(officer2,"Tổng quan")
         expect(officer2.locator(".dash-hero")).to_be_visible()
+        expect(officer2.locator(".reg-watch")).to_have_count(0)
         expect(officer2.locator(".save-chip__ver")).to_have_text(re.compile(r" · v[0-9]+$"))
         title_x=officer2.locator(".heading h1").bounding_box()["x"]
         icon_x=officer2.locator(".heading .chip--lg").bounding_box()["x"]
@@ -275,6 +276,21 @@ with sync_playwright() as p:
         admin.get_by_role("button",name="Đăng nhập",exact=True).click()
         expect(admin.get_by_role("button",name="Bắt đầu phiên trống",exact=True)).to_be_visible()
         admin.wait_for_timeout(1400)
+        watch=admin.locator(".reg-watch")
+        expect(watch).to_be_visible()
+        expect(watch.locator('[data-reg="activated"]')).to_have_text(re.compile(r"^[1-9][0-9]*$"))
+        watch.get_by_role("button",name="15 phút",exact=True).click()
+        expect(watch.get_by_role("button",name="15 phút",exact=True)).to_have_attribute("aria-pressed","true")
+        watch.get_by_role("button",name="Cập nhật lượt đăng ký",exact=True).click()
+        watch.locator("summary").click()
+        expect(watch.get_by_role("link",name="Kiểm tra danh sách cấp mã")).to_have_attribute("href","/admin/candidate-roster?intake=0")
+        for width in (390,1280):
+            admin.set_viewport_size({"width":width,"height":900})
+            assert watch.evaluate("e=>e.scrollWidth<=e.clientWidth+2"), "Registration monitor overflow"
+            if provider=="SQL Server":
+                watch.screenshot(path=f"Results/sql-sandbox/v93-registration-{width}.png",animations="disabled")
+        watch.locator("summary").click()
+        print("V9.3: registration dashboard, role boundary, desktop/mobile, ranges and roster link: PASS")
         admin.get_by_role("button",name="Bắt đầu phiên trống",exact=True).click()
         admin.get_by_role("button",name="Xác nhận",exact=True).click()
         expect(admin.get_by_text("Đã tạo kho demo trống và xóa chứng từ cũ.",exact=True)).to_be_visible(timeout=15000)

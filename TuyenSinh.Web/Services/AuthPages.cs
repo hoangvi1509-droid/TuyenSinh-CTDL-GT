@@ -47,7 +47,7 @@ public static partial class AuthPages
     }
     private static Task SetCandidateSession(HttpContext c,ClaimsPrincipal principal)
         => c.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,principal,new AuthenticationProperties{IsPersistent=false,AllowRefresh=false,ExpiresUtc=DateTimeOffset.UtcNow+DemoAccounts.SessionDuration});
-    public static async Task<IResult> StartCandidate(HttpContext c,IAntiforgery csrf,IntakeDirectory directory,CandidateStartOtp otp)
+    public static async Task<IResult> StartCandidate(HttpContext c,IAntiforgery csrf,IntakeDirectory directory,CandidateStartOtp otp,RegistrationMonitor monitor)
     {
         if(c.User.Identity?.IsAuthenticated==true)return Results.StatusCode(403);
         if(!await ValidForm(c,csrf))return Results.BadRequest("Phiên biểu mẫu không hợp lệ.");
@@ -56,7 +56,12 @@ public static partial class AuthPages
             var f=await c.Request.ReadFormAsync();
             var store=directory.Resolve(f["intake"].ToString());
             string phone=f["phone"].ToString();
-            string digest=store.ValidateCandidateInvitation(f["invite"].ToString(),phone);
+            var digest=store.TryValidateCandidateInvitation(f["invite"].ToString(),phone);
+            if(digest is null)
+            {
+                monitor.Record(store.IntakeId,RegistrationEvent.InvitationRejected);
+                return Results.Redirect("/?error=1");
+            }
             var challenge=otp.Issue(store.IntakeId,digest,phone);
             return Page(c,"Xác minh mã kích hoạt","<p>Mã hợp lệ. Xác nhận bước OTP trước khi tạo hồ sơ.</p>"+
                 "<p class='notice'>OTP mô phỏng, không gửi SMS thật: <strong id='activation-demo-otp'>"+challenge.Code+"</strong></p>"+
@@ -71,17 +76,27 @@ public static partial class AuthPages
         catch(Microsoft.Data.Sqlite.SqliteException){return Results.Redirect("/?error=1");}
         catch(Microsoft.Data.SqlClient.SqlException){return Results.Redirect("/?error=1");}
     }
-    public static async Task<IResult> ConfirmCandidate(HttpContext c,IAntiforgery csrf,DemoAccounts accounts,IntakeDirectory directory,CandidateStartOtp otp)
+    public static async Task<IResult> ConfirmCandidate(HttpContext c,IAntiforgery csrf,DemoAccounts accounts,IntakeDirectory directory,CandidateStartOtp otp,RegistrationMonitor monitor)
     {
         if(c.User.Identity?.IsAuthenticated==true)return Results.StatusCode(403);
         if(!await ValidForm(c,csrf))return Results.BadRequest("Phiên biểu mẫu không hợp lệ.");
         try
         {
             var f=await c.Request.ReadFormAsync();
-            var verified=otp.Confirm(f["ticket"].ToString(),f["otp"].ToString().Trim());
-            if(verified is null)return Results.Redirect("/?error=1");
+            var verified=otp.Confirm(f["ticket"].ToString(),f["otp"].ToString().Trim(),out var intake);
+            if(verified is null)
+            {
+                monitor.Record(intake,RegistrationEvent.OtpRejected);
+                return Results.Redirect("/?error=1");
+            }
             var store=directory.Resolve(verified.IntakeId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            var ticket=store.RedeemCandidateInvitation(verified.Digest,verified.Phone);
+            var ticket=store.TryRedeemCandidateInvitation(verified.Digest,verified.Phone);
+            if(ticket is null)
+            {
+                monitor.Record(store.IntakeId,RegistrationEvent.InvitationRejected);
+                return Results.Redirect("/?error=1");
+            }
+            monitor.Record(store.IntakeId,RegistrationEvent.Activated);
             var principal=accounts.OpenCandidateSession(ticket.Identity,store.IntakeId);
             if(principal is not null)await SetCandidateSession(c,principal);
             string next=principal is null?"<p>Hiện chưa mở được phiên. Giữ mã bí mật và tra cứu lại từ trang chủ.</p><a class=\"guide-link\" href=\"/\">Về trang chủ</a>":"<a class=\"guide-link\" href=\"/candidate/ho-so\">Tiếp tục nhập phiếu</a>";
@@ -95,7 +110,7 @@ public static partial class AuthPages
         catch(Microsoft.Data.Sqlite.SqliteException){return Results.Redirect("/?error=1");}
         catch(Microsoft.Data.SqlClient.SqlException){return Results.Redirect("/?error=1");}
     }
-    public static async Task<IResult> AccessCandidate(HttpContext c,IAntiforgery csrf,DemoAccounts accounts,IntakeDirectory directory)
+    public static async Task<IResult> AccessCandidate(HttpContext c,IAntiforgery csrf,DemoAccounts accounts,IntakeDirectory directory,RegistrationMonitor monitor)
     {
         if(c.User.Identity?.IsAuthenticated==true)return Results.StatusCode(403);
         if(!await ValidForm(c,csrf))return Results.BadRequest("Phiên biểu mẫu không hợp lệ.");
@@ -104,10 +119,15 @@ public static partial class AuthPages
             var form=await c.Request.ReadFormAsync();
             var store=directory.Resolve(form["intake"].ToString());
             var own=store.ResolveCandidateAccess(form["receipt"].ToString());
-            if(own is null)return Results.Redirect("/?error=1");
+            if(own is null)
+            {
+                monitor.Record(store.IntakeId,RegistrationEvent.LookupRejected);
+                return Results.Redirect("/?error=1");
+            }
             var principal=accounts.OpenCandidateSession(own,store.IntakeId);
             if(principal is null)return Results.Redirect("/?error=1");
             await SetCandidateSession(c,principal);
+            monitor.Record(store.IntakeId,RegistrationEvent.Reopened);
             return Results.Redirect("/candidate/ho-so");
         }
         catch(Microsoft.Data.Sqlite.SqliteException){return Results.Redirect("/?error=1");}

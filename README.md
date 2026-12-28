@@ -1,4 +1,4 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V9.2 — Đăng ký theo danh sách đã duyệt (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V9.3 — Theo dõi đăng ký thí sinh (mô phỏng)
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
@@ -20,7 +20,9 @@
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
 
-## Chạy thử nhanh V9.2
+## Chạy thử nhanh V9.3
+
+Quản trị viên vào **Tổng quan → Theo dõi đăng ký thí sinh** để xem [cảnh báo theo đợt, cách đọc số lượt và hướng dẫn kiểm thử V9.3](Docs/V9_3_REGISTRATION_WATCH.md).
 
 Mở `TuyenSinh.sln` bằng Visual Studio, chọn `TuyenSinh.Web` làm dự án khởi động và nhấn Ctrl+F5. Truy cập [hướng dẫn theo vai trò](http://localhost:5217/huong-dan.html) trên máy chạy ứng dụng. Để thử đồng thời hai vai trò, dùng cửa sổ thường cho thí sinh và cửa sổ riêng tư cho cán bộ. Dùng hai phiên khác nhau để tránh thay đổi tài khoản của tab đang thao tác.
 

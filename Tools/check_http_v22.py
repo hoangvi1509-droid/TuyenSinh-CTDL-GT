@@ -72,6 +72,9 @@ def start(phone,invite):
     otp=re.search(r"id='activation-demo-otp'>([0-9]{6})<",body).group(1)
     ticket=re.search(r"name='ticket' value='([A-F0-9]{32})'",body).group(1)
     parser=Tokens();parser.feed(body);d=parser.data;d.update(ticket=ticket,otp=otp)
+    if invite==invite1:
+        wrong={**d,"otp":"000000" if otp!="000000" else "111111"}
+        redirect(call(o,"/candidate/confirm-start",wrong),"/")
     code,headers,body=call(o,"/candidate/confirm-start",d)
     assert code==200 and 'no-store' in headers.get('Cache-Control',''),code
     own=re.search(r'id="applicant-id">([A-Z0-9-]+)<',body).group(1)
@@ -108,6 +111,13 @@ for username,password,is_admin in [('canbo','CanBo!Demo22',False),('admin','Quan
     assert status==200 and 'Quản lý hồ sơ tuyển sinh' in body
     assert 'Bạn muốn làm gì hôm nay?' in body and '/huong-dan.html' in body
     assert 'id="components-reconnect-modal"' in body and 'reconnect-v451.js' in body
+    assert ('Theo dõi đăng ký thí sinh' in body)==is_admin
+    assert (bool(re.search(r'data-reg="activated"',body)))==is_admin
+    if is_admin:
+        for metric,value in {"activated":2,"reopened":1,"invitation":2,"otp":1,"lookup":2,"unknown":0}.items():
+            assert re.search(fr'data-reg="{metric}"[^>]*>(?:<!--.*?-->)*{value}<',body),metric
+        assert 'data-alert="yes"' in body
+        assert not any(secret in body for secret in (invite1,invite2,r1,r2))
     assert ('Bắt đầu phiên trống' in body)==is_admin;assert ('Xuất JSON phiên làm việc' in body)==is_admin
     redirect(call(o,'/candidate/ho-so'),'/denied')
     if not is_admin: redirect(call(o,'/admin/candidate-roster'),'/denied')
