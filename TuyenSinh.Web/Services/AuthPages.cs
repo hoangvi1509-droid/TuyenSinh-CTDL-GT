@@ -169,7 +169,7 @@ public static partial class AuthPages
             monitor.Record(store.IntakeId,RegistrationEvent.Reopened);
             return Results.Redirect("/candidate/ho-so");
         }
-        catch(Microsoft.Data.Sqlite.SqliteException){return Results.Redirect("/?error=1");}
+        catch(System.Data.Common.DbException){return Results.Redirect("/?error=1");}
         catch(InvalidOperationException){return Results.Redirect("/?error=1");}
     }
     public static IResult Login(HttpContext c,IAntiforgery csrf,IntakeDirectory directory,DemoAccounts accounts)

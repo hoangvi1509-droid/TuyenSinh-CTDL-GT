@@ -74,6 +74,18 @@ with sync_playwright() as p:
             expect(otp).to_have_text(re.compile(r"^[0-9]{6}$"))
             target.locator("input[name=otp]").fill(otp.inner_text())
             target.get_by_role("button",name="Xác nhận đăng ký",exact=True).click()
+            if identity=="CC-MAU-CI-FIRST":
+                expected=target.locator("#applicant-id").inner_text()
+                again=browser.new_page(viewport={"width":390,"height":844})
+                again.goto(base+"/")
+                again.locator("[name=intake]").select_option(str(intake))
+                again.locator("[name=username]").fill(identity.upper())
+                again.locator("[name=password]").fill("demo-testing-only")
+                again.get_by_role("button",name="Đăng nhập",exact=True).click()
+                expect(again.get_by_role("heading",name="Hồ sơ dự tuyển của tôi")).to_be_visible()
+                expect(again.locator("body")).to_contain_text(expected)
+                again.close()
+                print("V9.4: mobile signup without phone selection, username reopens own file: PASS")
             target.get_by_role("link",name="Tiếp tục nhập phiếu").click()
         page=browser.new_page(viewport={"width":390,"height":844})
         sockets=[]
