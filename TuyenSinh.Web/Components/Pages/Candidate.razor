@@ -75,6 +75,8 @@
             var corrections=CurrentCorrections();
             int blocking=checklist.Count(x=>x.BlocksReview);
             int reminders=checklist.Count-blocking;
+            var nextRequired=CandidateFormChecklist.NextRequired(checklist,step);
+            int completeSteps=4-checklist.Where(x=>x.BlocksReview).Select(x=>x.Step).Distinct().Count();
             <section class="panel wizard-header guided-steps">
                 <h2 tabindex="-1" @ref="stepHeading">Phiếu đăng ký · Bước @step/5</h2>
                 <ol aria-label="Chuyển bước nhập phiếu">
@@ -92,6 +94,28 @@
                     }
                 </ol>
                 <p class="step-hint">@Tips[step-1]</p>
+                <div class="form-next" aria-label="Hướng dẫn nhập phiếu" role="group">
+                    <div>
+                        <small>@completeSteps/4 bước nhập đủ thông tin</small>
+                        @if(nextRequired is not null)
+                        {
+                            <strong>Bước @nextRequired.Step · @nextRequired.Field</strong>
+                            <span>@nextRequired.Message</span>
+                        }
+                        else if(step!=5){<strong>Hãy rà soát phiếu trước khi xin mã OTP.</strong>}
+                        else if(DraftVerified()){<strong>OTP hợp lệ. Chọn Nộp phiếu để thẩm định và kiểm tra biên nhận.</strong>}
+                        else if(sms.Length>0){<strong>Nhập 6 chữ số trong Hộp SMS giả lập rồi chọn Xác nhận OTP.</strong>}
+                        else{<strong>Kiểm tra lại thông tin bên dưới rồi chọn Gửi OTP mẫu.</strong>}
+                    </div>
+                    @if(nextRequired is not null)
+                    {
+                        <button type="button" class="secondary small" @onclick="()=>GoToIssue(nextRequired)">Đến ô cần sửa</button>
+                    }
+                    else if(step!=5)
+                    {
+                        <button type="button" class="secondary small" @onclick="()=>MoveTo(5)">Rà soát phiếu</button>
+                    }
+                </div>
                 <small class="muted" role="status">@draftStatus</small>
             </section>
             @if(corrections.Count>0)
