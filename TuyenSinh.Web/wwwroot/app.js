@@ -61,3 +61,14 @@ window.reviewPdfPage = (host,page) => {
     link.href=host.url+'#page='+page;
     link.textContent='Mở PDF tại trang '+page;
 };
+
+// Warn before leaving the page while a registration draft (kept only in memory) has been edited.
+// Any input inside [data-guard-form] arms the guard; Blazor clears it after the draft is submitted or reset.
+(() => {
+    let armed = false;
+    const arm = event => { if (event.target.closest && event.target.closest('[data-guard-form]')) armed = true; };
+    document.addEventListener('input', arm, true);
+    document.addEventListener('change', arm, true);
+    window.clearUnsavedGuard = () => { armed = false; };
+    window.addEventListener('beforeunload', event => { if (!armed) return; event.preventDefault(); event.returnValue = ''; });
+})();

@@ -2,7 +2,7 @@
 @inject IJSRuntime JS
 @inject LocalOcrService Ocr
 @implements IDisposable
-<button class="secondary open-focus" @onclick="()=>Open(null)">Thẩm định tập trung</button>
+<button class="secondary open-focus" @onclick="()=>Open(null)">Kiểm tra tập trung</button>
 <dialog class="focus-desk" aria-labelledby="focus-title" @ref="dialog" @onkeydown="HandleEscape">
     @if(opened)
     {
@@ -49,8 +49,8 @@
                 {
                     <p>Đối chiếu quan hệ thân nhân hoặc giấy tờ khác tại biểu mẫu chi tiết phía dưới. Không tự xác nhận quan hệ.</p>
                 }
-                <p class="muted">Chỉ lưu các ô đã nhập khi bấm nút dưới. Đóng hoặc đổi tệp sẽ bỏ phần chưa lưu. Xác nhận đủ giấy tờ và ghi kết quả ở màn hình thẩm định.</p>
-                <button class="focus-save" disabled="@(!ready || loading || fields.Count==0)" @onclick="Apply">Đưa vào nháp thẩm định</button>
+                <p class="muted">Chỉ lưu các ô đã nhập khi bấm nút dưới. Đóng hoặc đổi tệp sẽ bỏ phần chưa lưu. Xác nhận đủ giấy tờ và ghi kết quả ở màn hình kiểm tra.</p>
+                <button class="focus-save" disabled="@(!ready || loading || fields.Count==0)" @onclick="Apply">Đưa vào nháp kiểm tra</button>
             </div>
         </div>
     }
@@ -150,7 +150,7 @@
             var changed=DeskField.Commit(Applicant,Evidence,Current.Kind,fields);
             if(changed>0)await OnApplied.InvokeAsync();
             fields=DeskField.For(Applicant,Evidence,Current.Kind);
-            message=$"Đã đưa {changed} ô vào nháp thẩm định. Chưa ghi kết quả.";
+            message=$"Đã đưa {changed} ô vào nháp kiểm tra. Chưa ghi kết quả.";
         }
         catch(ArgumentException e){message=e.Message;}
         catch(Exception){message="Dữ liệu đã thay đổi hoặc hết quyền giữ. Mở lại bàn đối chiếu.";}

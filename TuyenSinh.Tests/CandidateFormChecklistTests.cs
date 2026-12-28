@@ -22,7 +22,7 @@ public class CandidateFormChecklistTests
         Assert.IsTrue(items.Count(x=>x.BlocksReview)>8);
         for(int step=1;step<=4;step++)Assert.IsTrue(items.Any(x=>x.Step==step&&x.BlocksReview));
         CollectionAssert.AreEqual(items.Select(x=>x.Step).Order().ToArray(),items.Select(x=>x.Step).ToArray());
-        Assert.IsTrue(items.Any(x=>x.Field=="Họ tên mẫu"));
+        Assert.IsTrue(items.Any(x=>x.Field=="Họ tên"));
         Assert.IsTrue(items.Any(x=>x.Field=="Mã ban sơ tuyển"));
         Assert.ThrowsException<ArgumentException>(()=>DomainValidate(d));
     }
@@ -30,7 +30,7 @@ public class CandidateFormChecklistTests
     {
         var d=Sample() with {Birth="2008-02-30",Name="  "};d.Exam.Identity="123456789";d.Exam.Height=301;d.Exam.Weight=0;
         var items=Inspect(d);
-        foreach(string label in new[]{"Họ tên mẫu","Ngày sinh (yyyy-MM-dd)","Mã căn cước giả lập (CC-MAU-...)","Chiều cao (cm)","Cân nặng (kg)"})
+        foreach(string label in new[]{"Họ tên","Ngày sinh (năm-tháng-ngày)","Số căn cước (mã giả)","Chiều cao (cm)","Cân nặng (kg)"})
             Assert.IsTrue(items.Any(x=>x.Field==label&&x.BlocksReview),label);
         Assert.IsFalse(items.Any(x=>x.Message.Contains("123456789")));
     }

@@ -6,8 +6,8 @@
 @inject AuthenticationStateProvider AuthState
 @inject DemoAccounts Accounts
 <section class="panel document-archive" @ref="archiveRoot">
-    <h2>Kho chứng từ @StorageLabel · @Applicant.Id</h2>
-    <p>Chỉ tải ảnh/PDF giả lập hoặc đã ẩn danh. Tệp lưu theo mã và phiên bản phiếu; không tự xác nhận giấy tờ. Tải lại bản gốc khi cần. Chỉ cán bộ và quản trị viên có quyền chạy OCR tại kho chứng từ.</p>
+    <h2>@Ui.Chip("folder","teal","chip--sm")Giấy tờ đính kèm · @Applicant.Id</h2>
+    <p>Chỉ tải lên ảnh hoặc PDF giả, hoặc đã che thông tin cá nhân. Giấy tờ được lưu theo từng lần nộp phiếu. Hệ thống không tự xác nhận giấy tờ là hợp lệ. Chỉ cán bộ mới dùng được chức năng đọc chữ từ ảnh. <small class="term">OCR</small></p>
     @if(CandidateMode && listAvailable && Applicant.Status==FileStatus.Pending && PracticeProfiles.Identify(Applicant) is PracticeCase sample)
     {
         int missing=PortalChecklist.Build(Applicant,rows).Count(x=>!x.HasCurrent &&
@@ -32,8 +32,8 @@
         @* Keep the original InputFile mounted while changing modes so the browser retains its event handler. *@
         <div class="single-upload" hidden="@batchMode">
         <button type="button" class="secondary begin-batch" disabled="@HasPendingUpload" @onclick="()=>batchMode=true">Thêm nhiều tệp</button>
-        <p class="muted">Khi chọn tệp, máy chủ cục bộ sẽ đọc tạm để kiểm tra loại giấy tờ và số trang. Chỉ bấm Lưu chứng từ mới ghi vào hồ sơ.</p>
-        <div class="fields form-columns"><label>Loại chứng từ<select @bind="kind" disabled="@busy">@foreach(var item in SqliteWorkspaceStore.Kinds){<option value="@item">@item</option>}</select></label><label>Ảnh/PDF (tối đa 10 MB)<InputFile @key="fileKey" OnChange="Choose" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled="@(busy || batchMode)" /></label></div>
+        <p class="muted">Khi chọn tệp, hệ thống đọc thử để kiểm tra loại giấy tờ và số trang. Bấm Tải giấy tờ lên thì tệp mới vào hồ sơ.</p>
+        <div class="fields form-columns"><label>Loại giấy tờ<select @bind="kind" disabled="@busy">@foreach(var item in SqliteWorkspaceStore.Kinds){<option value="@item">@item</option>}</select></label><label>Tệp ảnh hoặc PDF (tối đa 10 MB)<InputFile @key="fileKey" OnChange="Choose" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled="@(busy || batchMode)" /></label></div>
         @if(chosen is not null)
         {
             <div class="document-check" aria-live="polite">
@@ -66,7 +66,7 @@
                 <small>Chỉ là gợi ý. Bạn có thể đổi loại ở ô phía trên, chọn lại tệp hoặc giữ nguyên và lưu sau khi kiểm tra.</small>
             </div>
         }
-        <button @onclick="Upload" disabled="@(busy || chosen is null || scanning || invalidFile)">Lưu chứng từ vào @StorageLabel</button>
+        <button @onclick="Upload" disabled="@(busy || chosen is null || scanning || invalidFile)">Tải giấy tờ lên</button>
         @if(chosen is not null){<button class="secondary" disabled="@busy" @onclick="ClearChoice">Bỏ tệp đã chọn</button>}
         </div>
     }
@@ -75,15 +75,15 @@
     @if(CandidateMode && listAvailable)
     {
         var checklist = PortalChecklist.Build(Applicant, rows);
-        <h3>Danh sách chứng từ cần chuẩn bị</h3>
+        <h3>Giấy tờ cần chuẩn bị</h3>
         <progress class="upload-progress" aria-label="Số loại chứng từ đã lưu" max="@checklist.Count" value="@PortalChecklist.CurrentCount(checklist)"></progress>
-        <p>Đã lưu @(PortalChecklist.CurrentCount(checklist)) / @checklist.Count loại chứng từ gợi ý cho phiên bản hiện hành. Không phải kết luận đủ điều kiện tuyển sinh.</p>
+        <p>Đã tải lên @(PortalChecklist.CurrentCount(checklist)) / @checklist.Count loại giấy tờ cho lần nộp này. Danh sách chỉ để tham khảo, không có nghĩa là hồ sơ đã đủ điều kiện.</p>
         <ul class="document-checklist uploads">
             @foreach(var item in checklist)
             {
                 <li class="@(item.HasCurrent?"saved":"missing")">
                     <strong>@item.Kind</strong>
-                    <span>@(item.HasCurrent ? "Đã lưu bản hiện hành" : item.HasOlder ? "Chỉ có bản cũ — kiểm tra lại" : "Chưa lưu")</span>
+                    <span>@(item.HasCurrent ? "Đã tải lên" : item.HasOlder ? "Chỉ có bản của lần nộp trước, cần tải lại" : "Chưa tải lên")</span>
                     <small>@item.Note</small>
                     @if(!item.HasCurrent && (Applicant.Status is FileStatus.Pending or FileStatus.NeedsCorrection))
                     {
@@ -93,23 +93,23 @@
             }
         </ul>
     }
-    @if(!listAvailable){<p>Chưa đọc được danh sách chứng từ; nạp lại tiến độ hoặc làm mới.</p>}
-    else if(rows.Count==0){<p>Chưa có chứng từ lưu.</p>}
+    @if(!listAvailable){<p>Chưa tải được danh sách giấy tờ. Bấm Làm mới danh sách để thử lại.</p>}
+    else if(rows.Count==0){<p>Chưa có giấy tờ nào được tải lên.</p>}
     else
     {
-        <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Loại / Tên tệp</th><th>Phiên bản</th><th>Dung lượng</th><th>Thao tác</th></tr></thead><tbody>
+        <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Giấy tờ</th><th>Lần nộp</th><th>Dung lượng</th><th>Thao tác</th></tr></thead><tbody>
         @foreach(var doc in rows)
         {
-            <tr @key="doc.Id"><td>@doc.Kind<br/><small>@doc.Name</small></td><td>v@(doc.Revision) @(doc.Revision==Applicant.Revision?"(hiện hành)":"(cũ)")</td><td>@Math.Ceiling(doc.Bytes/1024.0) KB</td><td><div class="actions"><button class="small secondary" @onclick="@(() => Download(doc))" disabled="@busy">Tải bản gốc</button>@if(!CandidateMode){<button class="small secondary" @onclick="@(() => Select(doc))" disabled="@busy">OCR đã lưu</button>}</div></td></tr>
+            <tr @key="doc.Id"><td>@doc.Kind<br/><small>@doc.Name</small></td><td>@(doc.Revision) @(doc.Revision==Applicant.Revision?"(hiện tại)":"(cũ)")</td><td>@Math.Ceiling(doc.Bytes/1024.0) KB</td><td><div class="actions"><button class="small secondary" @onclick="@(() => Download(doc))" disabled="@busy">Tải về</button>@if(!CandidateMode){<button class="small secondary" @onclick="@(() => Select(doc))" disabled="@busy">Đọc chữ</button>}</div></td></tr>
         }
         </tbody></table></div>
     }
     @if(!CandidateMode && selected is StoredDocument active)
     {
-        <h3>OCR · @active.Name · phiếu v@(active.Revision)</h3>
+        <h3>OCR · @active.Name · nộp lần @(active.Revision)</h3>
         @if(active.Mime=="application/pdf"){<label>Trang PDF (1–30)<input type="number" min="1" max="30" @bind="page" @bind:after="LoadOcr" disabled="@busy" /></label>}
         <button @onclick="ReadOcr" disabled="@busy">@(busy?"Đang xử lý…":"Đọc OCR và lưu kết quả")</button>
-        @if(saved is StoredOcr result){<p>Đọc lúc (UTC): @result.ReadUtc</p><p>Văn bản nhận dạng</p><pre class="stored-ocr">@result.Text</pre><p class="muted">Kết quả này chưa thẩm định. Có thể sao chép văn bản sang bàn đối chiếu hoặc tải bản gốc để dùng tính năng tọa độ cột. Lưu lại OCR cùng trang sẽ thay thế bản OCR nháp trước.</p>}
+        @if(saved is StoredOcr result){<p>Đọc lúc (UTC): @result.ReadUtc</p><p>Văn bản nhận dạng</p><pre class="stored-ocr">@result.Text</pre><p class="muted">Kết quả này chưa kiểm tra. Có thể sao chép văn bản sang bàn đối chiếu hoặc tải bản gốc để dùng tính năng tọa độ cột. Lưu lại OCR cùng trang sẽ thay thế bản OCR nháp trước.</p>}
         else{<p class="muted">Chưa có kết quả OCR cho trang này.</p>}
     }
 </section>
@@ -169,7 +169,7 @@
             Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,Applicant.Id);
             int count=Portal.AttachPracticePictures(actor,Version,Applicant.Revision);
             Refresh();
-            if(listAvailable)status=$"Đã thêm {count} ảnh mẫu. Chưa thẩm định.";
+            if(listAvailable)status=$"Đã thêm {count} ảnh mẫu. Chưa kiểm tra.";
         }
         catch(Exception e){status="Chưa thêm ảnh mẫu. "+e.Message;}
     }
@@ -265,7 +265,7 @@
         if(chosen is null||busy||scanning||invalidFile)return;
         var f=chosen;string id=Applicant.Id;int revision=Applicant.Revision;long version=Version;string category=kind;
         busy=true;
-        try{if(f.Size<=0||f.Size>SqliteWorkspaceStore.MaxDocumentBytes)throw new ArgumentException("Tệp tối đa 10 MB.");using var ms=new MemoryStream();await using var stream=f.OpenReadStream(SqliteWorkspaceStore.MaxDocumentBytes,lifetime.Token);await stream.CopyToAsync(ms,lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,id);Store.SaveBatch(actor,Accounts,version,id,revision,[new(f.Name,category,ms.ToArray())]);chosen=null;fileKey++;Refresh();if(listAvailable)status="Đã lưu chứng từ. Chưa thẩm định.";}
+        try{if(f.Size<=0||f.Size>SqliteWorkspaceStore.MaxDocumentBytes)throw new ArgumentException("Tệp tối đa 10 MB.");using var ms=new MemoryStream();await using var stream=f.OpenReadStream(SqliteWorkspaceStore.MaxDocumentBytes,lifetime.Token);await stream.CopyToAsync(ms,lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,id);Store.SaveBatch(actor,Accounts,version,id,revision,[new(f.Name,category,ms.ToArray())]);chosen=null;fileKey++;Refresh();if(listAvailable)status="Đã lưu chứng từ. Chưa kiểm tra.";}
         catch(Exception e){status=e is OperationCanceledException?"Đã hủy tải tệp.":e.Message;}
         finally{busy=false;}
     }
@@ -280,7 +280,7 @@
     {
         if(selected is null||busy)return;
         var doc=selected;long version=Version;string id=Applicant.Id;int requested=page;busy=true;
-        try{Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,id,staffOnly:true);var content=Store.GetDocument(version,id,doc.Id);var result=await Ocr.ReadStoredAsync(content,requested,lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,id,staffOnly:true);Store.SaveOcr(version,id,doc.Id,requested,result);LoadOcr();status=$"Đã lưu OCR nháp vào {StorageLabel}; chưa thẩm định.";}
+        try{Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,id,staffOnly:true);var content=Store.GetDocument(version,id,doc.Id);var result=await Ocr.ReadStoredAsync(content,requested,lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,id,staffOnly:true);Store.SaveOcr(version,id,doc.Id,requested,result);LoadOcr();status=$"Đã lưu OCR nháp vào {StorageLabel}; chưa kiểm tra.";}
         catch(Exception e){status=e is OperationCanceledException?"Đã hủy OCR.":e.Message;}
         finally{busy=false;}
     }

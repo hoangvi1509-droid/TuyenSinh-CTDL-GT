@@ -3,7 +3,7 @@
 
 <section class="panel live-queue" aria-labelledby="queue-heading">
     <div class="report-heading">
-        <h2 id="queue-heading">Hàng chờ thẩm định</h2>
+        <h2 id="queue-heading">@Ui.Chip("clock","amber","chip--sm")Hàng chờ kiểm tra</h2>
         <button type="button" class="secondary refresh-queue" @onclick="Refresh">Làm mới hàng chờ</button>
     </div>
     @if(report is { } p)
@@ -11,7 +11,7 @@
         <p class="muted">Cập nhật mỗi 15 giây · @p.At.ToOffset(Intake.Vietnam).ToString("HH:mm:ss") giờ Việt Nam</p>
         <dl class="report-numbers">
             <div><dt>Chưa có người nhận</dt><dd data-live="waiting">@p.Waiting</dd></div>
-            <div><dt>Đang thẩm định</dt><dd data-live="active">@p.InProgress</dd></div>
+            <div><dt>Đang kiểm tra</dt><dd data-live="active">@p.InProgress</dd></div>
             @if(p.AwaitingLead>0){<div><dt>Chờ trưởng ban</dt><dd>@p.AwaitingLead</dd></div>}
             <div><dt>Lượt xong trong 60 phút</dt><dd data-live="done">@p.Completed</dd></div>
         </dl>

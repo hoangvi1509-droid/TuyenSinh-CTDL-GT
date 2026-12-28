@@ -14,7 +14,7 @@ public sealed record ReviewAppeal(string Code,int Revision,long Round,string Rea
     {
         AppealStep.Open=>"Chờ tiếp nhận",AppealStep.Assigned=>"Đang xem xét",
         AppealStep.Requeued=>"Đã chuyển phúc tra",AppealStep.Confirmed=>"Giữ kết quả",
-        AppealStep.Reviewed=>"Đã thẩm định lại",_=>"Hồ sơ đã thay đổi"
+        AppealStep.Reviewed=>"Đã kiểm tra lại",_=>"Hồ sơ đã thay đổi"
     };
 }
 public sealed record AppealDetails(ReviewAppeal[] Cases,FormEdits[] Edits);

@@ -49,7 +49,7 @@
     @if(confirm is OfficerGrant item)
     {
         <div class="notice">
-            <p>Thu hồi quyền của @item.Officer ở đợt đang chọn sẽ làm mất hiệu lực các phiên của tài khoản này trong đợt và nhả hồ sơ đang giữ. Nội dung thẩm định chưa ghi sẽ mất.</p>
+            <p>Thu hồi quyền của @item.Officer ở đợt đang chọn sẽ làm mất hiệu lực các phiên của tài khoản này trong đợt và nhả hồ sơ đang giữ. Nội dung kiểm tra chưa ghi sẽ mất.</p>
             <div class="actions">
                 <button type="button" @onclick="()=>Set(item,false)">Xác nhận thu hồi</button>
                 <button type="button" class="secondary" @onclick="()=>confirm=null">Hủy</button>

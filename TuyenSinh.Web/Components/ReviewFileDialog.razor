@@ -17,7 +17,7 @@
         </div>
         @if(missing.Length>0)
         {
-            <p class="missing-file">@(scope.ReviewedAt is null?"Chưa đính kèm":"Chưa có tệp khi thẩm định") · @string.Join(", ",missing)</p>
+            <p class="missing-file">@(scope.ReviewedAt is null?"Chưa đính kèm":"Chưa có tệp khi kiểm tra") · @string.Join(", ",missing)</p>
         }
         @if(files.Count>1)
         {

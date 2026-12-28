@@ -1,7 +1,7 @@
 @inject DemoAccounts Accounts
 <section class="panel review-alerts">
     <div class="report-heading">
-        <h2>Các mục cần xem kỹ</h2>
+        <h2>@Ui.Chip("alert","red","chip--sm")Các mục cần xem kỹ</h2>
         <button class="secondary small" type="button" @onclick="Inspect">Kiểm tra lại cảnh báo</button>
     </div>
     @if(rows is null){<p role="alert">Chưa kiểm tra được. Cập nhật phân công và kiểm tra quyền giữ hồ sơ.</p>}

@@ -21,6 +21,10 @@ public static partial class AuthPages
     {
         var now=DateTimeOffset.UtcNow;
         var choices=directory.All().Select(x=>$"<option value='{x.Id}' {(start&&!x.Accepts(now)?"disabled":"")}>{WebUtility.HtmlEncode(x.Name)} · {x.State(now)} · {x.Schedule}</option>");
+        // Only one intake to choose from: keep the form as short as the original and send it along.
+        var all=directory.All();
+        if(all.Count()==1 && (!start || all.First().Accepts(now)))
+            return "<input type='hidden' name='intake' value='"+all.First().Id+"'>";
         return "<label>Đợt tuyển sinh<select name='intake' required>"+string.Concat(choices)+"</select></label>";
     }
     public static IResult CandidateLanding(HttpContext c,IAntiforgery csrf,IntakeDirectory directory)
@@ -42,40 +46,40 @@ public static partial class AuthPages
             _=>""
         };
         if(c.Request.Query.ContainsKey("closed"))error="Đợt đã ngừng nhận phiếu mới. Bạn vẫn có thể đăng nhập để xem hồ sơ.";
-        string alert=error==""?"":"<p class='notice' role='alert'>"+error+"</p>";
-        const string back="<p class='auth-switch'><a href='/'>Quay lại đăng nhập</a></p>";
+        string alert=error==""?"":"<p class='portal-alert' role='alert'>"+error+"</p>";
+        const string back="<p class='auth-switch'>Đã có tài khoản? <a href='/'>Đăng nhập</a></p>";
         string body;
         if(signup)
         {
-            body="<p>Chọn đợt có tên trong danh sách sơ tuyển. Hãy dùng mật khẩu riêng cho bản thử nghiệm.</p>"+
-                "<form class='fields' method='post' action='/candidate/start'>"+token+IntakeSelect(directory,true)+
-                "<label>Tên đăng nhập<input name='username' autocomplete='username' minlength='4' maxlength='32' pattern='[A-Za-z0-9][A-Za-z0-9._\\-]{3,31}' required placeholder='Ví dụ minh.anh26' aria-describedby='name-help'></label>"+
-                "<small id='name-help'>4–32 ký tự, bắt đầu bằng chữ không dấu hoặc số. Có thể dùng dấu chấm, gạch dưới và gạch ngang.</small>"+
-                "<label>Mật khẩu<span class='pw-field'><input name='password' type='password' autocomplete='new-password' minlength='10' maxlength='128' required placeholder='Từ 10 đến 128 ký tự'>"+PasswordToggle+"</span></label>"+
+            body="<p>Tạo tài khoản để nộp phiếu và theo dõi hồ sơ. Chỉ nhập thông tin giả.</p>"+
+                "<form class='fields register-form' method='post' action='/candidate/start'>"+token+IntakeSelect(directory,true)+
+                "<label>Tên đăng nhập<input name='username' autocomplete='username' autocapitalize='none' spellcheck='false' minlength='4' maxlength='32' pattern='[A-Za-z0-9][A-Za-z0-9._\\-]{3,31}' required aria-describedby='name-help'><small id='name-help' class='field-hint'>4–32 ký tự: chữ không dấu, số, dấu . _ -</small></label>"+
+                "<label>Mã kích hoạt<input name='invite' type='password' autocomplete='off' minlength='32' maxlength='32' required aria-describedby='invite-help'><small id='invite-help' class='field-hint'>Mã 32 ký tự do cán bộ tuyển sinh cấp.</small></label>"+
+                "<label>Mật khẩu<span class='pw-field'><input name='password' type='password' autocomplete='new-password' minlength='10' maxlength='128' required aria-describedby='password-help'>"+PasswordToggle+"</span><small id='password-help' class='field-hint'>Ít nhất 10 ký tự.</small></label>"+
                 "<label>Nhập lại mật khẩu<span class='pw-field'><input name='confirm' type='password' autocomplete='new-password' minlength='10' maxlength='128' required>"+PasswordToggle+"</span></label>"+
-                "<label>Mã kích hoạt do cán bộ cấp<input name='invite' type='password' autocomplete='off' minlength='32' maxlength='32' required placeholder='Nhập mã 32 ký tự'></label>"+
-                "<button type='submit'>Tiếp tục xác thực OTP</button></form>"+back;
+                "<button type='submit'>Tạo tài khoản</button></form>"+back;
         }
         else if(lookup)
         {
-            body="<p>Dùng mã bí mật đã nhận khi mở hồ sơ, kể cả hồ sơ tạo trước V9.4.</p>"+
+            body="<p>Dùng mã bí mật bạn nhận được khi mở hồ sơ.</p>"+
                 "<form class='fields' method='post' action='/candidate/access'>"+token+IntakeSelect(directory)+
-                "<label>Mã tra cứu bí mật<input name='receipt' type='password' autocomplete='off' minlength='32' maxlength='32' required></label>"+
-                "<button type='submit'>Mở hồ sơ của tôi</button></form>"+back;
+                "<label>Mã tra cứu<span class='input-icon'>"+Ui.IconSvg("key")+"<input name='receipt' type='password' autocomplete='off' minlength='32' maxlength='32' required placeholder='Nhập mã 32 ký tự'></span></label>"+
+                "<button type='submit'>Mở hồ sơ của tôi</button></form><p class='auth-switch'><a href='/'>Quay lại đăng nhập</a></p>";
         }
         else
         {
-            body="<p>Đăng nhập để nhập phiếu, bổ sung giấy tờ và xem tiến độ.</p>"+
-                "<form class='fields' method='post' action='/candidate/access'>"+token+IntakeSelect(directory)+
-                "<label>Tên đăng nhập<input name='username' autocomplete='username' required maxlength='32' placeholder='Nhập tên đăng nhập'></label>"+
-                "<label>Mật khẩu<span class='pw-field'><input name='password' type='password' autocomplete='current-password' required maxlength='128' placeholder='Nhập mật khẩu'>"+PasswordToggle+"</span></label>"+
+            body="<p>Dành cho thí sinh.</p>"+
+                "<form class='fields' method='post' action='/candidate/access'>"+token+IntakeSelect(directory)+UserAndPassword()+
                 "<button type='submit'>Đăng nhập</button></form>"+
-                "<p class='auth-switch'>Chưa có tài khoản? <a href='/?register=1'><strong>Đăng ký tài khoản</strong></a></p>"+
-                "<p class='auth-switch'><a href='/candidate/recover'>Quên mật khẩu?</a> · <a href='/?lookup=1'>Mở hồ sơ bằng mã tra cứu</a></p>";
+                "<p class='auth-switch'>Chưa có tài khoản? <a href='/?register=1'>Đăng ký tài khoản thí sinh</a></p>"+
+                "<p class='muted'><a href='/candidate/recover'>Quên mật khẩu?</a> · <a href='/?lookup=1'>Mở hồ sơ bằng mã tra cứu</a></p>";
         }
-        return ThanhAuthPage(c,signup?"Đăng ký tài khoản":lookup?"Tra cứu hồ sơ":"Cổng thí sinh",alert+body+
-            "<hr><p class='auth-switch'><a href='/huong-dan.html#thi-sinh'>Hướng dẫn thí sinh</a> · <a href='/login'>Cán bộ / Quản trị viên</a></p>",candidateLanding:true);
+        return ThanhAuthPage(c,signup?"Đăng ký tài khoản thí sinh":lookup?"Tra cứu hồ sơ":"Đăng nhập",alert+body+
+            "<p class='muted'><a href='/login'>Cán bộ đăng nhập</a> · <a href='/huong-dan.html#thi-sinh'>Hướng dẫn</a></p>",candidateLanding:true,wide:signup);
     }
+    private static string UserAndPassword()=>
+        "<label>Tên đăng nhập<span class=\"input-icon\">"+Ui.IconSvg("user")+"<input name=\"username\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\" required maxlength=\"64\" placeholder=\"Nhập tên đăng nhập\"></span></label>"
+        +"<label>Mật khẩu<span class=\"input-icon pw-field\">"+Ui.IconSvg("key")+"<input type=\"password\" name=\"password\" autocomplete=\"current-password\" required maxlength=\"128\" placeholder=\"Nhập mật khẩu\">"+PasswordToggle+"</span></label>";
     private static async Task<bool> ValidForm(HttpContext c,IAntiforgery csrf)
     {
         if(!c.Request.HasFormContentType)return false;
@@ -181,17 +185,16 @@ public static partial class AuthPages
     public static IResult Login(HttpContext c,IAntiforgery csrf,IntakeDirectory directory,DemoAccounts accounts)
     {
         if(c.User.Identity?.IsAuthenticated==true)return Results.Redirect(c.User.IsInRole(AdmissionRoles.Candidate)?"/candidate/ho-so":"/staff");
-        string error=c.Request.Query.ContainsKey("error")?"<p class=\"notice\" role=\"alert\">Không đăng nhập được. Kiểm tra tài khoản và quyền vào đợt đã chọn.</p>":"";
+        string error=c.Request.Query.ContainsKey("error")?"<p class=\"portal-alert\" role=\"alert\">Không đăng nhập được. Kiểm tra tài khoản và quyền vào đợt đã chọn.</p>":"";
         if(c.Request.Query.ContainsKey("ready"))error="<p role='status'>Đã kích hoạt. Đợi mã mới trên điện thoại rồi đăng nhập đúng đợt.</p>";
-        string mode=accounts.PersonalOnly?"Đã tắt tài khoản mẫu. Dùng mã xác thực trên điện thoại.":"Đang ở chế độ lớp học. Chỉ các tài khoản mẫu được bỏ trống mã.";
-        return ThanhAuthPage(c,"Đăng nhập cán bộ",error+"<p>Chỉ cán bộ tuyển sinh và quản trị viên dùng tài khoản.</p>"
-            +"<form class=\"fields\" method=\"post\" action=\"/login\">"+Token(c,csrf)+IntakeSelect(directory)
-            +"<label>Tài khoản<span class=\"input-icon\">"+Ui.IconSvg("user")+"<input name=\"username\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\" required maxlength=\"64\" placeholder=\"Nhập tên đăng nhập\"></span></label>"
-            +"<label>Mật khẩu<span class=\"input-icon pw-field\">"+Ui.IconSvg("key")+"<input type=\"password\" name=\"password\" autocomplete=\"current-password\" required maxlength=\"128\" placeholder=\"Nhập mật khẩu\">"+PasswordToggle+"</span></label>"
-            +"<label>Mã xác thực 6 số<span class=\"input-icon\">"+Ui.IconSvg("shield")+"<input name='otp' inputmode='numeric' autocomplete='one-time-code' maxlength='6' placeholder='Nhập mã trên điện thoại'></span></label>"
-            +"<small class=\"auth-mode\">"+mode+"</small><button type='submit'>Đăng nhập</button></form>"
-            +"<p class=\"auth-switch\"><a href='/activate'>Kích hoạt tài khoản được mời</a></p>"
-            +"<p class=\"muted\"><a href=\"/huong-dan.html\">Lần đầu sử dụng? Xem hướng dẫn theo vai trò</a> · <a href=\"/\">Về cổng thí sinh</a></p>",staff:true);
+        string code="<label>Mã xác thực 6 số<span class=\"input-icon\">"+Ui.IconSvg("shield")+"<input name='otp' inputmode='numeric' autocomplete='one-time-code' maxlength='6' placeholder='Nhập mã trên điện thoại'></span></label>";
+        // Sample accounts leave the code empty, so it stays folded unless sample accounts are switched off.
+        code=accounts.PersonalOnly?code:"<details class=\"auth-code\"><summary>Tài khoản có mã xác thực trên điện thoại</summary>"+code+"</details>";
+        return ThanhAuthPage(c,"Đăng nhập",error+"<p>Dành cho cán bộ tuyển sinh và quản trị viên.</p>"
+            +"<form class=\"fields\" method=\"post\" action=\"/login\">"+Token(c,csrf)+IntakeSelect(directory)+UserAndPassword()+code
+            +"<button type='submit'>Đăng nhập</button></form>"
+            +"<p class=\"auth-switch\">Bạn là thí sinh? <a href=\"/\">Về trang thí sinh</a></p>"
+            +"<p class=\"muted\">Tài khoản cán bộ do quản trị viên cấp. <a href='/activate'>Kích hoạt tài khoản được mời</a> · <a href=\"/huong-dan.html\">Hướng dẫn</a></p>",staff:true);
     }
     public static async Task<IResult> SignIn(HttpContext c,IAntiforgery csrf,DemoAccounts accounts,IntakeDirectory directory)
     {

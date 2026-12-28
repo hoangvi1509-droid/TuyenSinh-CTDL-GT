@@ -4,7 +4,7 @@
 {
     <section class="panel duplicate-panel" aria-label="Rà soát khả năng trùng hồ sơ">
         <div class="duplicate-title">
-            <h2>@(Token is null?"Yêu cầu xác minh trùng hồ sơ":"Hồ sơ có thể trùng") · @pairs.Count</h2>
+            <h2>@Ui.Chip("users","red","chip--sm")@(Token is null?"Yêu cầu xác minh trùng hồ sơ":"Hồ sơ có thể trùng") · @pairs.Count</h2>
             <button type="button" class="small secondary" @onclick="Refresh">Cập nhật danh sách trùng</button>
         </div>
         @if(notice.Length>0){<p role="status">@notice</p>}

@@ -1,7 +1,7 @@
 @inject DemoAccounts Accounts
 @inject IJSRuntime JS
 <aside class="panel review-source" aria-label="Chứng từ đã nộp">
-    <h2>Ảnh và PDF đã nộp</h2>
+    <h2>@Ui.Chip("folder","blue","chip--sm")Ảnh và PDF đã nộp</h2>
     <div class="actions">
         <span>Phiếu v@(Applicant.Revision) · @rows.Count tệp</span>
         <button type="button" class="secondary small" @onclick="Reload" disabled="@busy">Tải lại danh sách</button>

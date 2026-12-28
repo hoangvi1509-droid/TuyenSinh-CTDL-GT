@@ -1,25 +1,46 @@
-/* Presentation only: keep the active navigation item visible after a Blazor render.
-   No fetch, no input changes, no storage, no interception of events. */
+/* Presentation only: sidebar behaviour. No fetch, no input changes, no storage.
+   - keeps the active item visible when the sidebar scrolls;
+   - small screens: Esc closes the drawer, focus moves into it on open and back to the menu button on close. */
 (() => {
+  const NAV = '.sidebar__nav', SHELL = '.app-shell', TOGGLE = '.sidebar-toggle';
+  const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   const revealActive = () => {
-    const nav = document.querySelector('.nav');
-    const active = nav?.querySelector('button[aria-current="page"]');
-    if (!active || nav.scrollWidth <= nav.clientWidth) return;
+    const nav = document.querySelector(NAV);
+    const active = nav?.querySelector('[aria-current="page"]');
+    if (!active || nav.scrollHeight <= nav.clientHeight) return;
     const a = active.getBoundingClientRect(), n = nav.getBoundingClientRect();
-    if (a.left >= n.left && a.right <= n.right) return;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    nav.scrollTo({left: nav.scrollLeft + a.left - n.left - 12, behavior: reduce ? 'instant' : 'smooth'});
+    if (a.top >= n.top && a.bottom <= n.bottom) return;
+    nav.scrollTo({top: nav.scrollTop + a.top - n.top - 48, behavior: reduce() ? 'instant' : 'smooth'});
   };
-  // Observe the navigation only, including when it first appears after loading.
-  let nav, frame = 0;
-  const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(revealActive); };
-  const navObserver = new MutationObserver(schedule);
-  const connect = () => {
-    const next = document.querySelector('.nav');
-    if (next === nav) return;
-    navObserver.disconnect(); nav = next;
-    if (nav) { navObserver.observe(nav, {subtree:true, attributes:true, attributeFilter:['aria-current']}); schedule(); }
+
+  // Drawer focus: react to the nav-open class that Blazor sets on .app-shell.
+  let wasOpen = false;
+  const syncDrawer = () => {
+    const shell = document.querySelector(SHELL);
+    const open = !!shell?.classList.contains('nav-open');
+    if (open === wasOpen) return;
+    wasOpen = open;
+    if (open) {
+      // Wait for visibility to switch on before focusing.
+      requestAnimationFrame(() => (shell.querySelector(NAV + ' [aria-current="page"]') || shell.querySelector(NAV + ' a'))?.focus());
+    } else if (shell?.contains(document.activeElement) && document.activeElement.closest('.sidebar')) {
+      document.querySelector(TOGGLE)?.focus();
+    }
   };
-  new MutationObserver(connect).observe(document.body, {childList:true,subtree:true});
-  connect();
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const shell = document.querySelector(SHELL);
+    if (!shell?.classList.contains('nav-open')) return;
+    e.preventDefault();
+    document.querySelector(TOGGLE)?.click();
+    document.querySelector(TOGGLE)?.focus();
+  });
+
+  let frame = 0;
+  const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { revealActive(); syncDrawer(); }); };
+  // Watch only the attributes that matter (aria-current on nav items, class on the shell).
+  new MutationObserver(schedule).observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['aria-current','class']});
+  schedule();
 })();

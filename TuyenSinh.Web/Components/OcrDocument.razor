@@ -7,13 +7,13 @@
     <h3>@Title</h3>
     <div class="ocr-workspace">
     <div class="ocr-source" @ref="sourceRoot">
-    <h4>01 · Chứng từ gốc</h4>
+    <h4>1. Chọn giấy tờ</h4>
     @if(Stored is null)
     {
-    <label>Chọn ảnh/PDF mẫu <InputFile OnChange="Choose" accept=".jpg,.jpeg,.png,.webp,.pdf" disabled="@busy" /></label>
-    <button type="button" class="secondary" data-ocr-preview="true">Xem chứng từ đã chọn</button>
+    <label>Ảnh hoặc PDF <InputFile OnChange="Choose" accept=".jpg,.jpeg,.png,.webp,.pdf" disabled="@busy" /></label>
+    <button type="button" class="secondary" data-ocr-preview="true">Xem tệp đã chọn</button>
     <document-preview></document-preview>
-    <p class="muted">Chỉ dùng chứng từ đã ẩn danh. Tệp chỉ gửi tới máy chạy Blazor khi nhấn Đọc OCR; không gửi dịch vụ bên ngoài.</p>
+    <p class="muted">Chỉ dùng giấy tờ đã che thông tin cá nhân. Tệp chỉ được đọc trên máy chạy ứng dụng khi bấm Đọc chữ, không gửi ra ngoài.</p>
     }
     else
     {
@@ -21,9 +21,9 @@
     }
     @if ((Stored?.Info.Name??file?.Name)?.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)==true)
     {
-        <label>Trang PDF (1–30)<input type="number" min="1" max="30" @bind="pdfPage" @bind:after="PageChanged" disabled="@busy" /></label>
+        <label>Trang số (1–30)<input type="number" min="1" max="30" @bind="pdfPage" @bind:after="PageChanged" disabled="@busy" /></label>
     }
-    <div class="actions"><button type="button" disabled="@(busy || (file is null && Stored is null))" @onclick="Read">@(busy ? "Đang đọc…" : "Đọc OCR")</button><button type="button" class="secondary" disabled="@busy" @onclick="Clear">Xóa văn bản và gợi ý</button></div>
+    <div class="actions"><button type="button" disabled="@(busy || (file is null && Stored is null))" @onclick="Read">@(busy ? "Đang đọc…" : "Đọc chữ")</button><button type="button" class="secondary" disabled="@busy" @onclick="Clear">Xóa kết quả</button></div>
     <p role="status">@status</p>
     @if(Year is not null && DeclaredYear is not null && gradeMode=="annual-table" && tsv.Length!=0 && !busy)
     {
@@ -31,29 +31,29 @@
     }
     </div>
     <div class="ocr-fields">
-    <h4>02 · Gợi ý và so sánh phiếu khai</h4>
-    <label>Văn bản nhận dạng / nhập thủ công<textarea rows="6" maxlength="40000" @bind="raw" @bind:event="oninput" @bind:after="RawChanged" disabled="@busy" placeholder="Văn bản OCR sẽ xuất hiện tại đây. Có thể dán nội dung mẫu để thử bộ trích xuất."></textarea></label>
+    <h4>2. So với phiếu</h4>
+    <label>Chữ đọc được (có thể sửa hoặc tự nhập)<textarea rows="6" maxlength="40000" @bind="raw" @bind:event="oninput" @bind:after="RawChanged" disabled="@busy" placeholder="Chữ đọc từ ảnh sẽ hiện ở đây. Bạn cũng có thể dán chữ vào để thử."></textarea></label>
     @if (Year is not null)
     {
-        <label>Kiểu dòng điểm cần trích xuất<select @bind="gradeMode" @bind:after="Invalidate" disabled="@busy"><option value="annual-table">Học bạ cả năm (tự tìm 3 cột từ ảnh)</option><option value="year">Tên môn + HK I + HK II + cả năm (đã chuẩn hóa)</option><option value="term1">Tên môn + điểm trung bình HK I (đã chuẩn hóa)</option><option value="report">Phiếu HK I có ĐĐGtx / ĐĐGgk / ĐĐGck / ĐTBmhk (tự tìm cột)</option></select></label>
+        <label>Loại bảng điểm<select @bind="gradeMode" @bind:after="Invalidate" disabled="@busy"><option value="annual-table">Học bạ cả năm (tự tìm 3 cột từ ảnh)</option><option value="year">Tên môn + HK I + HK II + cả năm (đã chuẩn hóa)</option><option value="term1">Tên môn + điểm trung bình HK I (đã chuẩn hóa)</option><option value="report">Phiếu HK I có ĐĐGtx / ĐĐGgk / ĐĐGck / ĐTBmhk (tự tìm cột)</option></select></label>
         <p class="muted">Ví dụ: Toán 7.0 8.0 7.7 (cả năm); hoặc Toán 8.4 (HK I). Chọn Phiếu HK I để tự tìm cột ĐTBmhk từ tọa độ OCR. Với học bạ cả năm, thử tự tìm 3 cột từ ảnh. Nếu không nhận ra tiêu đề, chọn dòng chuẩn hóa (3 điểm hoặc dấu | phân cột; giữ ô trống đúng vị trí). Không suy ra điểm cả năm từ HK I.</p>
     }
-    <button type="button" class="secondary" disabled="@(busy || (string.IsNullOrWhiteSpace(raw) && tsv.Length == 0))" @onclick="Suggest">Tạo gợi ý đối chiếu</button>
+    <button type="button" class="secondary" disabled="@(busy || (string.IsNullOrWhiteSpace(raw) && tsv.Length == 0))" @onclick="Suggest">Tách thông tin</button>
     @if (suggestions.Count > 0)
     {
-        <p>Đối chiếu từng dòng với giấy gốc. Các gợi ý mặc định chưa được chọn.</p>
-        <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Chọn</th><th>Trường</th><th>Giá trị OCR</th><th>Phiếu khai</th><th>So sánh sơ bộ</th></tr></thead><tbody>
+        <p>So từng dòng với giấy tờ gốc rồi đánh dấu những dòng đúng.</p>
+        <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Chọn</th><th>Thông tin</th><th>Đọc được</th><th>Trên phiếu</th><th>So sánh</th></tr></thead><tbody>
         @foreach (var row in suggestions)
         {
             var declared = DeclaredValue(row.Item);
             bool? matches = PreliminaryMatch(row.Item, declared);
-            <tr @key="row" class="@(matches == false ? "ocr-difference" : "")"><td><input type="checkbox" aria-label="@($"Chọn {row.Item.Label}")" @bind="row.Selected" /></td><td>@row.Item.Label</td><td>@row.Item.Value</td><td>@(declared ?? "—")</td><td class="@(matches == false ? "check-fail" : matches == true ? "integrity" : "muted")">@(matches == true ? "Khớp sơ bộ" : matches == false ? "Cần đối chiếu" : "Không so sánh trực tiếp")</td></tr>
+            <tr @key="row" class="@(matches == false ? "ocr-difference" : "")"><td><input type="checkbox" aria-label="@($"Chọn {row.Item.Label}")" @bind="row.Selected" /></td><td>@row.Item.Label</td><td>@row.Item.Value</td><td>@(declared ?? "—")</td><td class="@(matches == false ? "check-fail" : matches == true ? "integrity" : "muted")">@(matches == true ? "Có vẻ khớp" : matches == false ? "Cần kiểm tra" : "Không so được")</td></tr>
         }
         </tbody></table></div>
-        <button type="button" @onclick="Apply" disabled="@busy">Áp dụng các dòng đã chọn</button>
+        <button type="button" @onclick="Apply" disabled="@busy">Điền các dòng đã chọn</button>
     }
     </div></div>
-    <p class="muted">OCR có thể sai, nhất là chữ viết tay, dấu mộc, bảng nhiều cột. Không tự xác nhận giấy tờ, không tự duyệt hồ sơ.</p>
+    <p class="muted">Đọc chữ tự động có thể sai, nhất là chữ viết tay, con dấu và bảng nhiều cột. Hệ thống không tự xác nhận giấy tờ hay tự duyệt hồ sơ.</p>
 </section>
 @code {
     [Parameter] public string Title { get; set; } = "OCR chứng từ mẫu";

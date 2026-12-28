@@ -2,7 +2,7 @@
 
 <section class="panel appeal-panel" id="appeal-panel">
     <div class="report-heading">
-        <h2>Đề nghị xem lại kết quả · @File.Name</h2>
+        <h2>@Ui.Chip("refresh","violet","chip--sm")Đề nghị xem lại kết quả · @File.Name</h2>
         <button type="button" class="secondary" @onclick="Reload">Tải lại phản hồi</button>
     </div>
     @if(!string.IsNullOrEmpty(message)){<p role="status">@message</p>}
@@ -12,7 +12,7 @@
            Last is { } last && last.Revision==File.Revision && !saved.Cases.Any(x=>x.Round==last.Sequence))
         {
             <details class="appeal-open">
-                <summary>Gửi đề nghị cho lần thẩm định #@last.Sequence</summary>
+                <summary>Gửi đề nghị cho lần kiểm tra #@last.Sequence</summary>
                 <p>Nếu bạn cho rằng cán bộ đã đọc nhầm giấy tờ, hãy ghi rõ tên chứng từ, trang và mục cần xem lại. Nếu bạn khai sai, hãy chỉnh phiếu theo hướng dẫn bổ sung.</p>
                 <label>Nội dung đề nghị
                     <textarea class="review-note" rows="3" maxlength="500" @bind="reason" @bind:event="oninput" placeholder="Ví dụ, xin xem lại điểm Toán lớp 12 trên trang 1 của học bạ."></textarea>
@@ -29,7 +29,7 @@
                 @if(row.Taken>0){<p>Đã tiếp nhận lúc @Time(row.Taken) @row.Officer</p>}
                 @if(row.Decided>0){<p><strong>Phản hồi · @Time(row.Decided)</strong> · @row.Response</p>}
                 @if(row.Step==AppealStep.Requeued){<p>Đã đưa vào cuối hàng chờ. Xem tiến độ để theo dõi lần kiểm tra mới.</p>}
-                @if(row.Step==AppealStep.Reviewed){<p>Đã phúc tra lúc @Time(row.Finished). Xem lần #@row.FinalRound trong lịch sử thẩm định.</p>}
+                @if(row.Step==AppealStep.Reviewed){<p>Đã phúc tra lúc @Time(row.Finished). Xem lần #@row.FinalRound trong lịch sử kiểm tra.</p>}
                 @if(row.Step==AppealStep.Superseded){<p>Đã dừng lúc @Time(row.Finished) do phiếu hoặc trạng thái đã thay đổi.</p>}
                 @if(!Candidate)
                 {
@@ -39,7 +39,7 @@
                     }
                     else if(row.Step==AppealStep.Assigned && row.Officer==Actor.FindFirst(ClaimTypes.NameIdentifier)?.Value)
                     {
-                        <p>Đối chiếu tệp gốc và lần thẩm định tương ứng bên dưới. Phản hồi sẽ được hiển thị cho thí sinh.</p>
+                        <p>Đối chiếu tệp gốc và lần kiểm tra tương ứng bên dưới. Phản hồi sẽ được hiển thị cho thí sinh.</p>
                         <label>Căn cứ và phản hồi (10–500 ký tự)
                             <textarea class="review-note" rows="3" maxlength="500" @bind="answer" @bind:event="oninput"></textarea>
                         </label>
