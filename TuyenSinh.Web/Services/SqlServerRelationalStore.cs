@@ -124,7 +124,7 @@ public sealed partial class SqliteWorkspaceStore
             {
                 var d=JsonSerializer.Deserialize<Applicant>(r.GetString(8))??throw new InvalidDataException("Phiếu SQL rỗng.");
                 Same(d.Id==r.GetString(0)&&d.Revision==r.GetInt32(1)&&d.Name==r.GetString(2)&&d.Group==r.GetString(3)&&
-                    d.Score1==r.GetDecimal(4)&&d.Score2==r.GetDecimal(5)&&d.Score3==r.GetDecimal(6)&&d.HasRankingScores==r.GetBoolean(7)&&r.GetInt32(13)==apps.Count+1,"phiếu khai và chỉ mục");
+                    d.Score1==r.GetDecimal(4)&&d.Score2==r.GetDecimal(5)&&d.Score3==r.GetDecimal(6)&&r.GetInt32(13)==apps.Count+1,"phiếu khai và chỉ mục");
                 apps.Add(d with {Name=r.GetString(2),Group=r.GetString(3),Score1=ReadScore(r,4),Score2=ReadScore(r,5),Score3=ReadScore(r,6),
                     Status=(FileStatus)r.GetInt32(9),HasDocuments=r.GetBoolean(10),
                     Evidence=r.IsDBNull(11)?null:JsonSerializer.Deserialize<ReviewDocuments>(r.GetString(11)),
@@ -204,7 +204,9 @@ public sealed partial class SqliteWorkspaceStore
             var h=headers[i];reviews.Add(new(h.Seq,h.Time,h.Code,h.Revision,h.Outcome,h.Note,itemsByRound[i].ToArray()));
         }
         var ws=AdmissionWorkspace.Restore(JsonSerializer.Serialize(new WorkspaceSnapshot(1,apps,pending.ToArray(),audit,reviews)));
-        Same(EqualJson(ws.SnapshotJson(),shadow),"bản chụp đối chứng");
+        // Restore recomputes combination scores, so rows saved before the per-combination formula still open.
+        // Both copies go through the same rules; any other difference is still rejected.
+        Same(EqualJson(ws.SnapshotJson(),AdmissionWorkspace.Restore(shadow).SnapshotJson()),"bản chụp đối chứng");
         return ws;
     }
     private static DateTimeOffset ParseTime(string value)=>DateTimeOffset.Parse(value,CultureInfo.InvariantCulture);

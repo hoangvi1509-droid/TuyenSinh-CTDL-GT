@@ -87,6 +87,10 @@ public sealed partial class DemoAccounts
             new Totp(Base32Encoding.ToBytes(secret)).VerifyTotp(now.UtcDateTime,code,out step,new VerificationWindow(previous:1,future:0));
     }
 
+    private bool VerifyPersonalPassword(string name,string password)
+        => permissions?.PersonalLoginFor(name) is { } row &&
+           passwords.VerifyHashedPassword(name,row.Hash,password)!=PasswordVerificationResult.Failed;
+
     private ClaimsPrincipal? PersonalSignIn(string name,string password,int intake,string otp)
     {
         if(permissions is null || seedProtector is null || (!OfficerName(name) && name!="admin"))return null;

@@ -23,10 +23,9 @@ def common(page,kind,desktop):
     intro=page.locator(".auth-intro")
     card=page.locator(".auth-card")
     if desktop:
-        expect(page.locator(".auth-campus")).to_be_visible()
+        expect(page.locator(".auth-layout--photo")).to_be_visible()
         assert intro.bounding_box()["x"]+intro.bounding_box()["width"] <= card.bounding_box()["x"]+2,"Desktop card not to the right of intro"
     else:
-        expect(page.locator(".auth-campus")).to_be_hidden()
         assert card.bounding_box()["y"]>=intro.bounding_box()["y"]+intro.bounding_box()["height"],"Mobile card is not stacked"
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),"Horizontal overflow"
 

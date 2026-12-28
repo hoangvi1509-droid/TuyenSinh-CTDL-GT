@@ -4,21 +4,23 @@
 <details class="ai-preview">
     <summary>AI đọc học bạ từ ảnh (thử nghiệm)</summary>
     <p>Chế độ đọc trên máy ở trên vẫn là lựa chọn mặc định. AI có thể gợi ý thêm trường, mã trường, xếp loại và điểm cả năm. Luôn đối chiếu bản gốc.</p>
-    @if(!Reader.CloudAvailable)
+    @if(!Reader.CloudAvailable && !localAi)
     {
         <p role="status">AI trực tuyến đang tắt. Dùng tính năng đọc ảnh trên máy hoặc nhập tay.</p>
+        <p class="muted">Muốn AI đọc ngay trên máy này, không gửi ảnh ra ngoài: cài Ollama, tải mô hình @Reader.LocalModel rồi mở lại trang.</p>
     }
     else
     {
-        <p class="uncertain">Chỉ dùng ảnh học bạ giả lập. Khi đọc, ảnh được gửi tới dịch vụ AI Anthropic bên ngoài máy chủ; có thể phát sinh chi phí API.</p>
+        @if(localAi){<p class="muted">Ảnh được đọc bằng AI chạy ngay trên máy này <small class="term">@Reader.LocalModel</small>, không gửi ra ngoài. Máy yếu có thể mất 1–3 phút cho mỗi ảnh.</p>}
+        @if(Reader.CloudAvailable){<p class="uncertain">Chỉ dùng ảnh học bạ giả lập. Khi chọn AI Anthropic, ảnh được gửi ra bên ngoài máy chủ; có thể phát sinh chi phí API.</p>}
         <div class="fields inline">
             <label>Lớp cần gợi ý AI
                 <select value="@grade" @onchange="ChangeGrade" disabled="@busy"><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select>
             </label>
             <label>Ảnh mẫu cho AI <InputFile OnChange="SelectFile" accept=".jpg,.jpeg,.png,.webp" disabled="@busy" /></label>
         </div>
-        <label><input type="checkbox" @bind="consent" disabled="@busy" /> Tôi xác nhận ảnh chỉ chứa dữ liệu giả lập và đồng ý gửi ảnh tới Anthropic.</label>
-        <button type="button" @onclick="Read" disabled="@(busy || !consent || file is null || Rows[grade-10].Period!=SchoolYear.FullYear)">Đọc ảnh bằng AI</button>
+        @if(Reader.CloudAvailable){<label><input type="checkbox" @bind="consent" disabled="@busy" /> Tôi xác nhận ảnh chỉ chứa dữ liệu giả lập và đồng ý gửi ảnh tới Anthropic.@(localAi?" Không đánh dấu thì ảnh được đọc trên máy này.":"")</label>}
+        <button type="button" @onclick="Read" disabled="@(busy || !Ready || file is null || Rows[grade-10].Period!=SchoolYear.FullYear)">@(busy?"Đang đọc ảnh…":"Đọc ảnh bằng AI")</button>
         <p role="status">@status</p>
         @if(result is not null)
         {
@@ -34,7 +36,7 @@
                     }
                     </tbody></table>
                 </div>
-                <button type="button" @onclick="Apply" disabled="@(selected.Count==0 || !consent || busy)">Áp dụng @selected.Count gợi ý đã chọn</button>
+                <button type="button" @onclick="Apply" disabled="@(selected.Count==0 || busy)">Áp dụng @selected.Count gợi ý đã chọn</button>
             }
         }
     }
@@ -45,7 +47,11 @@
     private readonly CancellationTokenSource lifetime=new();
     private int grade=12;
     private IBrowserFile? file;
-    private bool busy,consent,disposed;
+    private bool busy,consent,disposed,localAi;
+    // The image leaves this computer only when the cloud is enabled AND the person ticked the box for this image.
+    private bool Cloud=>consent && Reader.CloudAvailable;
+    private bool Ready=>Cloud || localAi;
+    protected override async Task OnInitializedAsync(){try{localAi=await Reader.CheckLocalAiAsync(lifetime.Token);}catch(OperationCanceledException){}}
     private string status="";
     private AutoFillResult? result;
     private SchoolYear? target;
@@ -57,14 +63,21 @@
     private void SelectField(string key,ChangeEventArgs e){if(e.Value is true)selected.Add(key);else selected.Remove(key);}
     private async Task Read()
     {
-        if(busy || !consent || file is null || !Reader.CloudAvailable || Rows[grade-10].Period!=SchoolYear.FullYear)return;
+        if(busy || !Ready || file is null || Rows[grade-10].Period!=SchoolYear.FullYear)return;
         Reset();busy=true;
         var row=Rows[grade-10];var snapshot=row.Copy();int g=grade;
         try
         {
-            var r=await Reader.ReadAsync(file,g,true,lifetime.Token);
+            var r=await Reader.ReadAsync(file,g,Cloud,lifetime.Token);
             if(disposed)return;
             if(!ReferenceEquals(row,Rows[g-10]) || row.Period!=SchoolYear.FullYear){status="Phiếu đã thay đổi. Đọc lại ảnh.";return;}
+            if(r.DetectedGrade!=g)
+            {
+                // Tesseract cannot confirm the grade; its marks belong in the photo tool above, which shows each cell.
+                string reason=(r.Warnings.FirstOrDefault()??"AI chưa đọc được ảnh này.").Replace(" Kết quả dưới đây do Tesseract đọc thay.","");
+                status=r.Fields.Count>0 ? reason+" Hãy dùng công cụ đọc điểm từ ảnh ở trên." : reason;
+                return;
+            }
             before=r.Fields.ToDictionary(f=>f.Key,f=>TranscriptAutoFill.CurrentValue(snapshot,g,f.Key));
             result=r;target=row;
             status=$"AI đề xuất {r.Fields.Count} giá trị. Chưa có dữ liệu nào được áp dụng.";
@@ -75,7 +88,7 @@
     }
     private async Task Apply()
     {
-        if(busy || !consent || result is null || target is null || !ReferenceEquals(target,Rows[grade-10]))return;
+        if(busy || result is null || target is null || !ReferenceEquals(target,Rows[grade-10]))return;
         try{TranscriptAutoFill.ApplySelected(target,grade,result,before,selected);Reset();consent=false;status="Đã cập nhật phiếu nháp; hãy rà soát lại từng ô.";await Changed.InvokeAsync();}
         catch(InvalidOperationException e){status=e.Message;}
     }

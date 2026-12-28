@@ -115,6 +115,20 @@ public sealed partial class DemoAccounts
     {
         lock(gate)sessions.RemoveAll(s=>s.Role==AdmissionRoles.Staff && s.Name==name && s.Intake==intake);
     }
+    /// <summary>Re-checks the signed-in officer's own password (step 1 of the two-step confirmation before an OTP).
+    /// Replaces the old fixed demo password, which proved nothing about who was submitting.</summary>
+    public bool VerifyPassword(ClaimsPrincipal user,string password)
+    {
+        var session=ActiveSession(user);
+        if(session is null || session.Role==AdmissionRoles.Candidate || password.Length is 0 or >128)return false;
+        if(PersonalOnly || OfficerName(session.Name))return VerifyPersonalPassword(session.Name,password);
+        var account=accounts.Find(a=>a.Name==session.Name);
+        if(account is null)return false;
+        var actual=Derive(password,account.Salt);
+        bool valid=CryptographicOperations.FixedTimeEquals(actual,account.Hash);
+        CryptographicOperations.ZeroMemory(actual);
+        return valid;
+    }
     public void Revoke(ClaimsPrincipal user)
     {
         string? sid=user.FindFirstValue(AdmissionRoles.SessionClaim);

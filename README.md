@@ -1,4 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V9.8 — Phiên đăng nhập và hỗ trợ khôi phục tài khoản (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V9.9 — Thống nhất backend và frontend (mô phỏng)
+
+**[Các quy tắc đã chốt khi gộp hai phần](Docs/V9_9_UNIFIED.md)**: điểm xét tuyển theo tổ hợp, tài khoản và khôi phục theo V9.8, giao diện của John Thanh. Các ghi chú phiên bản bên dưới là lịch sử; chỗ nào khác thì theo tài liệu này.
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 

@@ -26,7 +26,7 @@ with sync_playwright() as p:
         login.goto(base+"/login")
         expect(login.locator("body.staff-login .auth-lockup .auth-emblem img")).to_be_visible()
         expect(login.locator(".auth-card .auth-card__badge")).to_be_visible()
-        expect(login.locator(".auth-campus")).to_be_visible()
+        expect(login.locator(".auth-layout--photo")).to_be_visible()
         form=login.locator('form[action="/login"]')
         expect(form.locator('select[name="intake"]')).to_be_visible()
         expect(form.locator('input[name="username"]')).to_be_visible()
@@ -43,7 +43,6 @@ with sync_playwright() as p:
         if provider=="SQL Server":
             login.screenshot(path="Results/sql-sandbox/v911-thanh-login-dark.png",animations="disabled",full_page=True)
         login.set_viewport_size({"width":390,"height":844})
-        expect(login.locator(".auth-campus")).to_be_hidden()
         assert login.evaluate("document.documentElement.scrollWidth <= innerWidth"),"Mobile login overflows"
         expect(form.get_by_role("button",name="Đăng nhập",exact=True)).to_be_visible()
         if provider=="SQL Server":
@@ -412,7 +411,7 @@ with sync_playwright() as p:
         candidate.get_by_role("button",name="Xác nhận OTP",exact=True).click()
         expect(candidate.get_by_text("Đã xác thực",exact=True)).to_be_visible()
         candidate.get_by_role("button",name="Nộp phiếu để thẩm định",exact=True).click()
-        expect(candidate.locator(".notice").filter(has_text=f"Đã lưu phiếu vào {provider} và đưa vào cuối FIFO.")).to_be_visible(timeout=15000)
+        expect(candidate.locator(".notice").filter(has_text=f"Đã lưu phiếu vào {provider} và đưa vào cuối hàng chờ.")).to_be_visible(timeout=15000)
         expect(candidate.locator(".portal-track [aria-current=step]")).to_have_text("Thẩm định")
         number=candidate.locator(".receipt-number")
         expect(number).to_have_text(re.compile("^BN-0-[0-9]+$"))
@@ -564,7 +563,7 @@ with sync_playwright() as p:
             print("V5.7: two-page PDF, invalid page rejected, exact file and page 2 persisted to candidate: PASS")
         candidate.get_by_label("Nội dung bổ sung",exact=True).fill("Bổ sung chứng từ giả lập")
         candidate.get_by_role("button",name="Gửi yêu cầu thẩm định lại",exact=True).click()
-        expect(candidate.locator("main > .notice")).to_contain_text("Đã ghi nhận bổ sung và đưa lại vào FIFO.",timeout=15000)
+        expect(candidate.locator("main > .notice")).to_contain_text("Đã ghi nhận bổ sung và đưa lại vào hàng chờ.",timeout=15000)
         expect(candidate.locator(".portal-track [aria-current=step]")).to_have_text("Thẩm định")
         candidate.reload()
         expect(candidate.locator(".portal-track [aria-current=step]")).to_have_text("Thẩm định")
@@ -979,7 +978,7 @@ with sync_playwright() as p:
         admin.wait_for_timeout(1400)
         nav_click(admin,"Hồ sơ")
         expect(admin.locator(".search-mode")).to_be_visible()
-        nav_click(admin,"Thực nghiệm")
+        nav_click(admin,"Thử tải")
         scale=admin.locator(".scale-lab")
         scale.locator("select").select_option("100000")
         scale.locator(".run-scale").click()

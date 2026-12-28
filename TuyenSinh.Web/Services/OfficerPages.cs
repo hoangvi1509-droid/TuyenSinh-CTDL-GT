@@ -35,8 +35,8 @@ public static partial class AuthPages
                 "<code id='setup-key' style='overflow-wrap:anywhere'>"+setup.Secret+"</code>"+
                 "<form class='fields' method='post' action='/activate'>"+Token(c,csrf)+
                 "<input type='hidden' name='ticket' value='"+WebUtility.HtmlEncode(setup.Ticket)+"'>"+
-                "<label>Mật khẩu mới<input name='password' required type='password' autocomplete='new-password' minlength='12' maxlength='128' placeholder='Từ 12 ký tự'></label>"+
-                "<label>Nhập lại mật khẩu<input name='repeat' required type='password' autocomplete='new-password' minlength='12' maxlength='128'></label>"+
+                "<label>Mật khẩu mới<span class='pw-field'><input name='password' required type='password' autocomplete='new-password' minlength='12' maxlength='128' placeholder='Từ 12 ký tự'>"+PasswordToggle+"</span></label>"+
+                "<label>Nhập lại mật khẩu<span class='pw-field'><input name='repeat' required type='password' autocomplete='new-password' minlength='12' maxlength='128'>"+PasswordToggle+"</span></label>"+
                 "<label>Mã trên điện thoại<input name='otp' required autocomplete='one-time-code' inputmode='numeric' maxlength='6'></label>"+
                 "<button type='submit'>Kích hoạt tài khoản</button></form>");
         }

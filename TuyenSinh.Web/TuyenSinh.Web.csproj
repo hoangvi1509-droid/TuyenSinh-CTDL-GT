@@ -6,6 +6,7 @@
     <LangVersion>12.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.25.0" />
     <PackageReference Include="QRCoder" Version="1.7.0" />
     <PackageReference Include="Otp.NET" Version="1.4.1" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.3" />
@@ -14,5 +15,6 @@
     <InternalsVisibleTo Include="TuyenSinh.SqlSandbox" />
     <InternalsVisibleTo Include="TuyenSinh.Tests" />
     <EmbeddedResource Include="Practice/*.png" LogicalName="Practice.%(Filename)%(Extension)" />
+    <None Include="tessdata/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
