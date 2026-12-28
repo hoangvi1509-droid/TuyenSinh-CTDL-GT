@@ -28,17 +28,53 @@ public static partial class AuthPages
         if(c.User.Identity?.IsAuthenticated==true)
             return Results.Redirect(c.User.IsInRole(AdmissionRoles.Candidate)?"/candidate/ho-so":"/staff");
         string token=Token(c,csrf);
-        string error=c.Request.Query.ContainsKey("error")?"<p class=\"notice\" role=\"alert\">Không mở được hồ sơ. Kiểm tra mã kích hoạt, số điện thoại, OTP hoặc mã tra cứu rồi thử lại.</p>":"";
-        if(c.Request.Query.ContainsKey("closed"))error="<p class='notice' role='alert'>Đợt đã ngừng nhận phiếu mới. Hãy chọn đợt đang nhận hoặc tra cứu phiếu đã nộp.</p>";
-        return ThanhAuthPage(c,"Cổng thí sinh",error+
-            "<p>Không cần tài khoản, không cần mật khẩu. Chỉ kích hoạt bằng mã riêng do cán bộ cấp theo danh sách đã duyệt.</p>"+
-            "<h2>Kích hoạt hồ sơ dự tuyển</h2><form class=\"fields\" method=\"post\" action=\"/candidate/start\">"+token+IntakeSelect(directory,true)+
-            "<label>Mã kích hoạt được cấp<input name=\"invite\" type=\"password\" autocomplete=\"off\" minlength=\"32\" maxlength=\"32\" required placeholder=\"Nhập mã 32 ký tự\"></label>"+
-            "<label>Chọn số điện thoại giả lập<select name=\"phone\" required><option value=\"0900000001\">0900000001</option><option value=\"0900000002\">0900000002</option><option value=\"0900000003\">0900000003</option></select></label>"+
-            "<button type=\"submit\">Bắt đầu đăng ký</button></form><hr>"+
-            "<h2>Tra cứu hoặc bổ sung hồ sơ</h2><form class=\"fields\" method=\"post\" action=\"/candidate/access\">"+token+IntakeSelect(directory)+
-            "<label>Mã tra cứu bí mật<input name=\"receipt\" type=\"password\" autocomplete=\"off\" minlength=\"32\" maxlength=\"32\" required></label><button type=\"submit\" class=\"secondary\">Mở hồ sơ của tôi</button></form>"+
-            "<p class=\"auth-switch\"><a href=\"/huong-dan.html#thi-sinh\">Hướng dẫn thí sinh</a> · <a href=\"/login\">Cán bộ / Quản trị viên</a></p>",candidateLanding:true);
+        bool signup=c.Request.Query.ContainsKey("register") || c.Request.Query.ContainsKey("closed");
+        bool lookup=c.Request.Query.ContainsKey("lookup");
+        string error=c.Request.Query["error"].ToString() switch
+        {
+            "fields"=>"Tên đăng nhập phải có 4–32 ký tự hợp lệ. Mật khẩu cần 10–128 ký tự và hai lần nhập phải giống nhau.",
+            "invite"=>"Kiểm tra lại đợt và mã kích hoạt. Mã có thể đã hết hạn hoặc đã dùng.",
+            "otp"=>"OTP sai hoặc hết hạn. Vui lòng đăng ký lại với mã kích hoạt chưa dùng.",
+            "taken"=>"Tên đăng nhập đã được dùng hoặc mã kích hoạt không còn hiệu lực. Kiểm tra mã và chọn tên khác.",
+            "receipt"=>"Không mở được hồ sơ. Kiểm tra lại đợt và mã tra cứu.",
+            "1"=>"Không đăng nhập được. Kiểm tra đợt tuyển sinh, tên đăng nhập và mật khẩu.",
+            "busy"=>"Chưa thể tạo tài khoản. Vui lòng thử lại sau.",
+            _=>""
+        };
+        if(c.Request.Query.ContainsKey("closed"))error="Đợt đã ngừng nhận phiếu mới. Bạn vẫn có thể đăng nhập để xem hồ sơ.";
+        string alert=error==""?"":"<p class='notice' role='alert'>"+error+"</p>";
+        const string back="<p class='auth-switch'><a href='/'>Quay lại đăng nhập</a></p>";
+        string body;
+        if(signup)
+        {
+            body="<p>Chọn đợt có tên trong danh sách sơ tuyển. Hãy dùng mật khẩu riêng cho bản thử nghiệm.</p>"+
+                "<form class='fields' method='post' action='/candidate/start'>"+token+IntakeSelect(directory,true)+
+                "<label>Tên đăng nhập<input name='username' autocomplete='username' minlength='4' maxlength='32' pattern='[A-Za-z0-9][A-Za-z0-9._\\-]{3,31}' required placeholder='Ví dụ minh.anh26' aria-describedby='name-help'></label>"+
+                "<small id='name-help'>4–32 ký tự, bắt đầu bằng chữ không dấu hoặc số. Có thể dùng dấu chấm, gạch dưới và gạch ngang.</small>"+
+                "<label>Mật khẩu<input name='password' type='password' autocomplete='new-password' minlength='10' maxlength='128' required placeholder='Từ 10 đến 128 ký tự'></label>"+
+                "<label>Nhập lại mật khẩu<input name='confirm' type='password' autocomplete='new-password' minlength='10' maxlength='128' required></label>"+
+                "<label>Mã kích hoạt do cán bộ cấp<input name='invite' type='password' autocomplete='off' minlength='32' maxlength='32' required placeholder='Nhập mã 32 ký tự'></label>"+
+                "<button type='submit'>Tiếp tục xác thực OTP</button></form>"+back;
+        }
+        else if(lookup)
+        {
+            body="<p>Dùng mã bí mật đã nhận khi mở hồ sơ, kể cả hồ sơ tạo trước V9.4.</p>"+
+                "<form class='fields' method='post' action='/candidate/access'>"+token+IntakeSelect(directory)+
+                "<label>Mã tra cứu bí mật<input name='receipt' type='password' autocomplete='off' minlength='32' maxlength='32' required></label>"+
+                "<button type='submit'>Mở hồ sơ của tôi</button></form>"+back;
+        }
+        else
+        {
+            body="<p>Đăng nhập để nhập phiếu, bổ sung giấy tờ và xem tiến độ.</p>"+
+                "<form class='fields' method='post' action='/candidate/access'>"+token+IntakeSelect(directory)+
+                "<label>Tên đăng nhập<input name='username' autocomplete='username' required maxlength='32' placeholder='Nhập tên đăng nhập'></label>"+
+                "<label>Mật khẩu<input name='password' type='password' autocomplete='current-password' required maxlength='128' placeholder='Nhập mật khẩu'></label>"+
+                "<button type='submit'>Đăng nhập</button></form>"+
+                "<p class='auth-switch'>Chưa có tài khoản? <a href='/?register=1'><strong>Đăng ký tài khoản</strong></a></p>"+
+                "<p class='auth-switch'><a href='/?lookup=1'>Mở hồ sơ bằng mã tra cứu</a></p>";
+        }
+        return ThanhAuthPage(c,signup?"Đăng ký tài khoản":lookup?"Tra cứu hồ sơ":"Cổng thí sinh",alert+body+
+            "<hr><p class='auth-switch'><a href='/huong-dan.html#thi-sinh'>Hướng dẫn thí sinh</a> · <a href='/login'>Cán bộ / Quản trị viên</a></p>",candidateLanding:true);
     }
     private static async Task<bool> ValidForm(HttpContext c,IAntiforgery csrf)
     {
@@ -55,26 +91,27 @@ public static partial class AuthPages
         {
             var f=await c.Request.ReadFormAsync();
             var store=directory.Resolve(f["intake"].ToString());
-            string phone=f["phone"].ToString();
-            var digest=store.TryValidateCandidateInvitation(f["invite"].ToString(),phone);
-            if(digest is null)
+            var invitation=store.InvitationForSignup(f["invite"].ToString());
+            if(invitation is null)
             {
                 monitor.Record(store.IntakeId,RegistrationEvent.InvitationRejected);
-                return Results.Redirect("/?error=1");
+                return Results.Redirect("/?register=1&error=invite");
             }
-            var challenge=otp.Issue(store.IntakeId,digest,phone);
-            return Page(c,"Xác minh mã kích hoạt","<p>Mã hợp lệ. Xác nhận bước OTP trước khi tạo hồ sơ.</p>"+
+            var login=CandidateLogin.Create(f["username"].ToString(),f["password"].ToString(),f["confirm"].ToString());
+            if(login is null)return Results.Redirect("/?register=1&error=fields");
+            var challenge=otp.Issue(store.IntakeId,invitation.Value.Digest,invitation.Value.Phone,login);
+            return Page(c,"Xác minh mã kích hoạt","<p>Xác nhận đăng ký tên <strong>"+WebUtility.HtmlEncode(login.Key)+"</strong> bằng mã dưới đây trong 3 phút.</p>"+
                 "<p class='notice'>OTP mô phỏng, không gửi SMS thật: <strong id='activation-demo-otp'>"+challenge.Code+"</strong></p>"+
                 "<form class='fields' method='post' action='/candidate/confirm-start'>"+Token(c,csrf)+
                 "<input type='hidden' name='ticket' value='"+challenge.Ticket+"'>"+
                 "<label>Mã OTP kích hoạt<input name='otp' required inputmode='numeric' autocomplete='one-time-code' minlength='6' maxlength='6'></label>"+
-                "<button type='submit'>Xác nhận kích hoạt</button></form><p><a href='/'>Quay lại cổng thí sinh</a></p>");
+                "<button type='submit'>Xác nhận đăng ký</button></form><p><a href='/'>Quay lại cổng thí sinh</a></p>");
         }
-        catch(ArgumentException){return Results.Redirect("/?error=1");}
+        catch(ArgumentException){return Results.Redirect("/?register=1&error=busy");}
         catch(IntakeClosedException){return Results.Redirect("/?closed=1");}
-        catch(InvalidOperationException){return Results.Redirect("/?error=1");}
-        catch(Microsoft.Data.Sqlite.SqliteException){return Results.Redirect("/?error=1");}
-        catch(Microsoft.Data.SqlClient.SqlException){return Results.Redirect("/?error=1");}
+        catch(InvalidOperationException){return Results.Redirect("/?register=1&error=busy");}
+        catch(Microsoft.Data.Sqlite.SqliteException){return Results.Redirect("/?register=1&error=busy");}
+        catch(Microsoft.Data.SqlClient.SqlException){return Results.Redirect("/?register=1&error=busy");}
     }
     public static async Task<IResult> ConfirmCandidate(HttpContext c,IAntiforgery csrf,DemoAccounts accounts,IntakeDirectory directory,CandidateStartOtp otp,RegistrationMonitor monitor)
     {
@@ -84,31 +121,31 @@ public static partial class AuthPages
         {
             var f=await c.Request.ReadFormAsync();
             var verified=otp.Confirm(f["ticket"].ToString(),f["otp"].ToString().Trim(),out var intake);
-            if(verified is null)
+            if(verified?.Login is null)
             {
                 monitor.Record(intake,RegistrationEvent.OtpRejected);
-                return Results.Redirect("/?error=1");
+                return Results.Redirect("/?register=1&error=otp");
             }
             var store=directory.Resolve(verified.IntakeId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            var ticket=store.TryRedeemCandidateInvitation(verified.Digest,verified.Phone);
+            var ticket=store.TryRedeemCandidateInvitation(verified.Digest,verified.Phone,verified.Login);
             if(ticket is null)
             {
                 monitor.Record(store.IntakeId,RegistrationEvent.InvitationRejected);
-                return Results.Redirect("/?error=1");
+                return Results.Redirect("/?register=1&error=taken");
             }
             monitor.Record(store.IntakeId,RegistrationEvent.Activated);
             var principal=accounts.OpenCandidateSession(ticket.Identity,store.IntakeId);
             if(principal is not null)await SetCandidateSession(c,principal);
             string next=principal is null?"<p>Hiện chưa mở được phiên. Giữ mã bí mật và tra cứu lại từ trang chủ.</p><a class=\"guide-link\" href=\"/\">Về trang chủ</a>":"<a class=\"guide-link\" href=\"/candidate/ho-so\">Tiếp tục nhập phiếu</a>";
-            return Page(c,"Lưu mã tra cứu bí mật","<p>Đợt tuyển sinh · "+WebUtility.HtmlEncode(store.CurrentIntake().Name)+"</p><p>Mã hồ sơ: <strong id=\"applicant-id\">"+WebUtility.HtmlEncode(ticket.Identity.ApplicantId)+"</strong></p>"+
+            return Page(c,"Đăng ký thành công","<p>Tên đăng nhập <strong>"+WebUtility.HtmlEncode(verified.Login.Key)+"</strong></p><p>Đợt tuyển sinh · "+WebUtility.HtmlEncode(store.CurrentIntake().Name)+"</p><p>Mã hồ sơ: <strong id=\"applicant-id\">"+WebUtility.HtmlEncode(ticket.Identity.ApplicantId)+"</strong></p>"+
                 "<label>Mã tra cứu bí mật<input id=\"receipt-code\" readonly value=\""+WebUtility.HtmlEncode(ticket.AccessCode)+"\"></label>"+
-                "<p>Hãy sao chép mã bí mật vào nơi an toàn. Mã chỉ hiển thị ở đây một lần, dùng để mở hồ sơ sau này. Không gửi mã cho người khác. Đây là bản demo; chưa có khôi phục mã đã mất.</p>"+next);
+                "<p>Lần sau hãy đăng nhập bằng tên và mật khẩu vừa tạo. Lưu riêng mã dự phòng này, mã chỉ hiển thị một lần. Không chia sẻ mã với người khác.</p>"+next);
         }
-        catch(ArgumentException){return Results.Redirect("/?error=1");}
+        catch(ArgumentException){return Results.Redirect("/?register=1&error=busy");}
         catch(IntakeClosedException){return Results.Redirect("/?closed=1");}
-        catch(InvalidOperationException){return Results.Redirect("/?error=1");}
-        catch(Microsoft.Data.Sqlite.SqliteException){return Results.Redirect("/?error=1");}
-        catch(Microsoft.Data.SqlClient.SqlException){return Results.Redirect("/?error=1");}
+        catch(InvalidOperationException){return Results.Redirect("/?register=1&error=busy");}
+        catch(Microsoft.Data.Sqlite.SqliteException){return Results.Redirect("/?register=1&error=busy");}
+        catch(Microsoft.Data.SqlClient.SqlException){return Results.Redirect("/?register=1&error=busy");}
     }
     public static async Task<IResult> AccessCandidate(HttpContext c,IAntiforgery csrf,DemoAccounts accounts,IntakeDirectory directory,RegistrationMonitor monitor)
     {
@@ -118,11 +155,13 @@ public static partial class AuthPages
         {
             var form=await c.Request.ReadFormAsync();
             var store=directory.Resolve(form["intake"].ToString());
-            var own=store.ResolveCandidateAccess(form["receipt"].ToString());
+            bool lookup=form.ContainsKey("receipt") && !form.ContainsKey("username") && !form.ContainsKey("password");
+            var own=lookup ? store.ResolveCandidateAccess(form["receipt"].ToString())
+                : store.AuthenticateCandidate(form["username"].ToString(),form["password"].ToString());
             if(own is null)
             {
                 monitor.Record(store.IntakeId,RegistrationEvent.LookupRejected);
-                return Results.Redirect("/?error=1");
+                return Results.Redirect(lookup?"/?lookup=1&error=receipt":"/?error=1");
             }
             var principal=accounts.OpenCandidateSession(own,store.IntakeId);
             if(principal is null)return Results.Redirect("/?error=1");
@@ -130,7 +169,7 @@ public static partial class AuthPages
             monitor.Record(store.IntakeId,RegistrationEvent.Reopened);
             return Results.Redirect("/candidate/ho-so");
         }
-        catch(Microsoft.Data.Sqlite.SqliteException){return Results.Redirect("/?error=1");}
+        catch(System.Data.Common.DbException){return Results.Redirect("/?error=1");}
         catch(InvalidOperationException){return Results.Redirect("/?error=1");}
     }
     public static IResult Login(HttpContext c,IAntiforgery csrf,IntakeDirectory directory,DemoAccounts accounts)
@@ -146,7 +185,7 @@ public static partial class AuthPages
             +"<label>Mã xác thực 6 số<span class=\"input-icon\">"+Ui.IconSvg("shield")+"<input name='otp' inputmode='numeric' autocomplete='one-time-code' maxlength='6' placeholder='Nhập mã trên điện thoại'></span></label>"
             +"<small class=\"auth-mode\">"+mode+"</small><button type='submit'>Đăng nhập</button></form>"
             +"<p class=\"auth-switch\"><a href='/activate'>Kích hoạt tài khoản được mời</a></p>"
-            +"<p class=\"muted\"><a href=\"/huong-dan.html\">Lần đầu sử dụng? Xem hướng dẫn theo vai trò</a> · <a href=\"/\">Về cổng thí sinh (không cần tài khoản)</a></p>",staff:true);
+            +"<p class=\"muted\"><a href=\"/huong-dan.html\">Lần đầu sử dụng? Xem hướng dẫn theo vai trò</a> · <a href=\"/\">Về cổng thí sinh</a></p>",staff:true);
     }
     public static async Task<IResult> SignIn(HttpContext c,IAntiforgery csrf,DemoAccounts accounts,IntakeDirectory directory)
     {
@@ -163,7 +202,7 @@ public static partial class AuthPages
         await c.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,principal,new AuthenticationProperties{IsPersistent=false,AllowRefresh=false,ExpiresUtc=DateTimeOffset.UtcNow+DemoAccounts.SessionDuration});
         return Results.Redirect("/staff");
     }
-    public static IResult Logout(HttpContext c,IAntiforgery csrf)=>Page(c,"Kết thúc phiên","<p>Kết thúc phiên hiện tại. Nếu là thí sinh, giữ mã tra cứu bí mật để quay lại.</p><form method=\"post\" action=\"/logout\">"+Token(c,csrf)+"<button type=\"submit\">Xác nhận đăng xuất</button> <a href=\""+(c.User.IsInRole(AdmissionRoles.Candidate)?"/candidate/ho-so":"/staff")+"\">Hủy</a></form>");
+    public static IResult Logout(HttpContext c,IAntiforgery csrf)=>Page(c,"Kết thúc phiên","<p>Kết thúc phiên hiện tại. Thí sinh có thể đăng nhập lại bằng tài khoản hoặc mã tra cứu.</p><form method=\"post\" action=\"/logout\">"+Token(c,csrf)+"<button type=\"submit\">Xác nhận đăng xuất</button> <a href=\""+(c.User.IsInRole(AdmissionRoles.Candidate)?"/candidate/ho-so":"/staff")+"\">Hủy</a></form>");
     public static async Task<IResult> SignOut(HttpContext c,IAntiforgery csrf,DemoAccounts accounts)
     {
         try{await csrf.ValidateRequestAsync(c);}catch(AntiforgeryValidationException){return Results.BadRequest("Phiên biểu mẫu không hợp lệ.");}

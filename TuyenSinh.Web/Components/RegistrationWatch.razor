@@ -32,9 +32,9 @@
         <dl class="reg-counts">
             <div><dt>Kích hoạt thành công</dt><dd data-reg="activated">@counts.Activated</dd></div>
             <div><dt>Mở lại hồ sơ</dt><dd data-reg="reopened">@counts.Reopened</dd></div>
-            <div><dt>Mã hoặc số điện thoại bị từ chối</dt><dd data-reg="invitation">@counts.Invitation</dd></div>
+            <div><dt>Kích hoạt bị từ chối</dt><dd data-reg="invitation">@counts.Invitation</dd></div>
             <div><dt>OTP bị từ chối</dt><dd data-reg="otp">@counts.Otp</dd></div>
-            <div><dt>Tra cứu thất bại</dt><dd data-reg="lookup">@counts.Lookup</dd></div>
+            <div><dt>Đăng nhập hoặc tra cứu thất bại</dt><dd data-reg="lookup">@counts.Lookup</dd></div>
         </dl>
         <p class="reg-global" data-alert="@(data.PortalAlert ? "yes" : "no")">
             <strong>Toàn cổng · 5 phút</strong> · <b data-reg="limited">@data.Unassigned.Limited</b> lượt bị giới hạn tốc độ
@@ -51,7 +51,7 @@
                 <li>5–10 phút trước · @data.Previous.Failures lượt thất bại</li>
                 <li>10–15 phút trước · @data.Earlier.Failures lượt thất bại</li>
             </ul>
-            <p>Mỗi lần nhập mã kích hoạt, OTP hoặc mã tra cứu bị từ chối là một lượt. Một người có thể thử nhiều lần.
+            <p>Mỗi lần kích hoạt, xác thực OTP, đăng nhập hoặc tra cứu bị từ chối là một lượt. Một người có thể thử nhiều lần.
                 Hai số liệu toàn cổng chưa xác định được đợt nên được tính riêng. Cảnh báo luôn xét 5 phút gần nhất.</p>
             <p>Chỉ tính lượt trên máy chủ đang chạy. Khởi động lại ứng dụng sẽ xóa các bộ đếm.</p>
             <a class="guide-link" href="/admin/candidate-roster?intake=@IntakeId" data-enhance-nav="false">Kiểm tra danh sách cấp mã</a>
@@ -72,10 +72,10 @@
     private static string Advice(RegistrationCounts counts)
     {
         if (counts.Invitation >= counts.Otp && counts.Invitation >= counts.Lookup)
-            return "Kiểm tra đợt, hạn mã và số điện thoại trong danh sách cấp mã.";
+            return "Kiểm tra đợt, hạn mã, tình trạng kích hoạt và tên đăng nhập trùng.";
         if (counts.Otp >= counts.Lookup)
             return "Kiểm tra thời hạn OTP và hướng dẫn nhập đúng mã của phiên đang mở.";
-        return "Nhắc thí sinh tra cứu đúng đợt bằng mã bí mật đã lưu sau khi kích hoạt.";
+        return "Nhắc thí sinh chọn đúng đợt và kiểm tra tài khoản hoặc mã tra cứu.";
     }
 
     private void SelectRange(bool fifteen)
