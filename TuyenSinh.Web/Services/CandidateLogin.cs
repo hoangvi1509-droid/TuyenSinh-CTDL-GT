@@ -80,33 +80,89 @@ public sealed partial class SqliteWorkspaceStore
         return phone is null ? null : (digest, phone);
     }
 
-    internal CandidateIdentity? AuthenticateCandidate(string username, string password)
+    private sealed record Credential(CandidateIdentity Owner, string Key, string Hash, string ReceiptHash);
+
+    private Credential? ReadCredential(string? key, CandidateIdentity? owner)
     {
-        var key = CandidateLogin.Normalize(username);
-        if (key is null || password.Length is < 10 or > 128) return null;
         EnsureReady();
-        string? hash = null;
-        CandidateIdentity? own = null;
-        using (var c = Open())
-        using (var t = BeginStore(c,readOnly:true))
+        using var c=Open();
+        using var t=BeginStore(c,readOnly:true);
+        string filter=owner is null ? "u.login_key=$value" : "a.applicant_id=$value";
+        using var cmd=Command(c,t,"""
+            SELECT a.applicant_id,a.phone,u.login_key,u.password_hash,a.receipt_hash
+            FROM candidate_logins u JOIN candidate_roster r
+              ON r.intake_id=u.intake_id AND r.identity_code=u.identity_code
+            JOIN candidate_access a ON a.applicant_id=r.applicant_id AND a.phone=r.phone
+            WHERE u.intake_id=$i AND
+            """ + " " + filter,("$i",IntakeId),("$value",owner?.ApplicantId ?? key!));
+        Credential? result=null;
+        using(var reader=cmd.ExecuteReader())
         {
-            using var cmd = Command(c,t,"""
-                SELECT a.applicant_id,a.phone,u.password_hash
-                FROM candidate_logins u JOIN candidate_roster r
-                  ON r.intake_id=u.intake_id AND r.identity_code=u.identity_code
-                JOIN candidate_access a ON a.applicant_id=r.applicant_id AND a.phone=r.phone
-                WHERE u.intake_id=$i AND u.login_key=$k
-                """,("$i",IntakeId),("$k",key));
-            using (var reader = cmd.ExecuteReader())
-            {
-                if (reader.Read())
-                {
-                    own = new(reader.GetString(0),reader.GetString(1));
-                    hash = reader.GetString(2);
-                }
-            }
-            t.Commit();
+            if(reader.Read())
+                result=new(new(reader.GetString(0),reader.GetString(1)),reader.GetString(2),reader.GetString(3),reader.GetString(4));
         }
-        return CandidateLogin.Matches(key,hash,password) ? own : null;
+        t.Commit();
+        return owner is null || result?.Owner==owner ? result : null;
+    }
+
+    internal CandidateIdentity? AuthenticateCandidate(string username, string password)
+        => AuthenticateCandidate(username,password,out _);
+
+    internal CandidateIdentity? AuthenticateCandidate(string username,string password,out string? stamp)
+    {
+        stamp=null;
+        var key=CandidateLogin.Normalize(username);
+        if(key is null || password.Length is < 10 or > 128)return null;
+        var row=ReadCredential(key,null);
+        if(!CandidateLogin.Matches(key,row?.Hash,password) || row is null)return null;
+        stamp=row.ReceiptHash;
+        return row.Owner;
+    }
+
+    // A rotation between checking the credentials and registering the session
+    // must not allow an in-flight login with an obsolete password or backup code.
+    internal bool CurrentCandidateStamp(CandidateIdentity owner,string stamp)
+    {
+        using var c=Open();
+        using var t=BeginStore(c,readOnly:true);
+        using var cmd=Command(c,t,"SELECT 1 FROM candidate_access WHERE applicant_id=$a AND receipt_hash=$h",
+            ("$a",owner.ApplicantId),("$h",stamp));
+        bool current=cmd.ExecuteScalar() is not null;
+        t.Commit();
+        return current;
+    }
+
+    internal string? CandidateUsername(CandidateIdentity owner)=>ReadCredential(null,owner)?.Key;
+
+    internal CandidateReceipt? ChangeCandidatePassword(CandidateIdentity owner,string current,string password,string confirm)
+    {
+        if(current.Length is < 10 or > 128 || password==current)return null;
+        var row=ReadCredential(null,owner);
+        if(row is null || !CandidateLogin.Matches(row.Key,row.Hash,current))return null;
+        return ReplaceCredentials(row,password,confirm,"Đổi mật khẩu thí sinh");
+    }
+
+    private CandidateReceipt? ReplaceCredentials(Credential row,string password,string confirm,string action)
+    {
+        var replacement=CandidateLogin.Create(row.Key,password,confirm);
+        if(replacement is null)return null;
+        string secret=Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+        using var c=Open();
+        using var t=BeginStore(c);
+        // Compare-and-swap prevents two concurrent changes from using the same proof.
+        using var change=Command(c,t,"""
+            UPDATE candidate_access SET receipt_hash=$new
+            WHERE applicant_id=$a AND phone=$p AND receipt_hash=$prior
+            """,("$new",HashReceipt(secret)),("$a",row.Owner.ApplicantId),("$p",row.Owner.Phone),("$prior",row.ReceiptHash));
+        if(change.ExecuteNonQuery()!=1)return null;
+        using var login=Command(c,t,"""
+            UPDATE candidate_logins SET password_hash=$new
+            WHERE intake_id=$i AND login_key=$key AND password_hash=$prior
+              AND identity_code IN (SELECT identity_code FROM candidate_roster WHERE intake_id=$i AND applicant_id=$a)
+            """,("$new",replacement.Hash),("$i",IntakeId),("$key",row.Key),("$prior",row.Hash),("$a",row.Owner.ApplicantId));
+        if(login.ExecuteNonQuery()!=1)return null;
+        AuditIntake(c,t,IntakeId,"thí sinh",action,row.Owner.ApplicantId);
+        t.Commit();
+        return new(row.Owner,secret);
     }
 }

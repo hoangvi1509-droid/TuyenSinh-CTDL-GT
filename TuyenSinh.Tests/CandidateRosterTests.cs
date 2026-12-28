@@ -163,4 +163,45 @@ public class CandidateRosterTests
         Assert.AreEqual("second",otp.Confirm(b.Ticket,b.Code)!.Login!.Key);
         Assert.IsNull(otp.Confirm(b.Ticket,b.Code));
     }
+
+    private CandidateReceipt MakeAccount(string id,string key)
+    {
+        var invite=Issue(id);
+        var data=store.InvitationForSignup(invite.Code)!.Value;
+        var login=CandidateLogin.Create(key,"first-demo-pass","first-demo-pass")!;
+        return store.TryRedeemCandidateInvitation(data.Digest,data.Phone,login)!;
+    }
+
+    [TestMethod] public void PasswordChangeIsScopedAndInvalidatesBothOldSecrets()
+    {
+        var ticket=MakeAccount("CC-MAU-PASS","test_user");
+        var owner=ticket.Identity;
+        Assert.AreEqual("test_user",store.CandidateUsername(owner));
+        Assert.IsNull(store.ChangeCandidatePassword(owner,"incorrect-current","second-demo-pass","second-demo-pass"));
+        Assert.IsNull(store.ChangeCandidatePassword(owner,"first-demo-pass","first-demo-pass","first-demo-pass"));
+        Assert.IsNull(store.ChangeCandidatePassword(owner,"first-demo-pass","second-demo-pass","mismatch"));
+        Assert.AreEqual(owner,store.ResolveCandidateAccess(ticket.AccessCode,out var stamp));
+        var updated=store.ChangeCandidatePassword(owner,"first-demo-pass","second-demo-pass","second-demo-pass")!;
+        Assert.IsFalse(store.CurrentCandidateStamp(owner,stamp!));
+        Assert.IsNull(store.AuthenticateCandidate("test_user","first-demo-pass"));
+        Assert.IsNull(store.ResolveCandidateAccess(ticket.AccessCode));
+        Assert.AreEqual(owner,store.AuthenticateCandidate("test_user","second-demo-pass"));
+        Assert.AreEqual(owner,store.ResolveCandidateAccess(updated.AccessCode));
+        Assert.AreEqual("CC-MAU-PASS",store.ApprovedIdentity(owner));
+    }
+
+    [TestMethod] public void RevokingSessionsOnlyAffectsTheSelectedFileAndIntake()
+    {
+        var accounts=new DemoAccounts();
+        var owner=new CandidateIdentity("WEB-ONE","0900000001");
+        var a=accounts.OpenCandidateSession(owner)!;
+        var b=accounts.OpenCandidateSession(owner)!;
+        var other=accounts.OpenCandidateSession(new("WEB-TWO",owner.Phone))!;
+        var different=accounts.OpenCandidateSession(owner,2)!;
+        accounts.ForgetCandidateSessions(owner,0);
+        Assert.IsFalse(accounts.IsActive(a));
+        Assert.IsFalse(accounts.IsActive(b));
+        Assert.IsTrue(accounts.IsActive(other));
+        Assert.IsTrue(accounts.IsActive(different));
+    }
 }
