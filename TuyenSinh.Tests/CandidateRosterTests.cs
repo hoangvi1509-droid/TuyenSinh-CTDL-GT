@@ -204,4 +204,31 @@ public class CandidateRosterTests
         Assert.IsTrue(accounts.IsActive(other));
         Assert.IsTrue(accounts.IsActive(different));
     }
+
+    [TestMethod] public void RecoveryNeedsTheCorrectAccountAndSingleUseReceipt()
+    {
+        var a=MakeAccount("CC-MAU-REC-A","candidate.a");
+        var b=MakeAccount("CC-MAU-REC-B","candidate.b");
+        const string pass="reset-demo-pass";
+        Assert.IsNull(store.RecoverCandidatePassword("candidate.a",b.AccessCode,pass,pass));
+        Assert.IsNull(store.RecoverCandidatePassword("candidate.a",a.Identity.ApplicantId,pass,pass));
+        Assert.IsNull(store.RecoverCandidatePassword("candidate.a",a.AccessCode,pass,"mismatch"));
+        Assert.IsNull(store.RecoverCandidatePassword("candidate.a",a.AccessCode,"first-demo-pass","first-demo-pass"));
+        var result=store.RecoverCandidatePassword("Candidate.A",a.AccessCode,pass,pass)!;
+        Assert.IsNull(store.RecoverCandidatePassword("candidate.a",a.AccessCode,"another-pass","another-pass"));
+        Assert.IsNull(store.ResolveCandidateAccess(a.AccessCode));
+        Assert.IsNull(store.AuthenticateCandidate("candidate.a","first-demo-pass"));
+        Assert.AreEqual(a.Identity,store.ResolveCandidateAccess(result.AccessCode));
+        Assert.AreEqual(a.Identity,store.AuthenticateCandidate("candidate.a",pass));
+        Assert.AreEqual(b.Identity,store.ResolveCandidateAccess(b.AccessCode));
+        Assert.AreEqual(b.Identity,store.AuthenticateCandidate("candidate.b","first-demo-pass"));
+    }
+
+    [TestMethod] public void LegacyGrantStillOpensButCannotBeUsedToClaimAnAccount()
+    {
+        var legacy=store.CreateCandidateAccess("0900000001");
+        Assert.IsNull(store.CandidateUsername(legacy.Identity));
+        Assert.IsNull(store.RecoverCandidatePassword("unknown",legacy.AccessCode,"demo-pass-123","demo-pass-123"));
+        Assert.AreEqual(legacy.Identity,store.ResolveCandidateAccess(legacy.AccessCode));
+    }
 }

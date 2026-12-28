@@ -142,6 +142,19 @@ public sealed partial class SqliteWorkspaceStore
         return ReplaceCredentials(row,password,confirm,"Đổi mật khẩu thí sinh");
     }
 
+    internal CandidateReceipt? RecoverCandidatePassword(string username,string receipt,string password,string confirm)
+    {
+        var key=CandidateLogin.Normalize(username);
+        if(key is null || password.Length is <10 or >128 || password!=confirm)return null;
+        var owner=ResolveCandidateAccess(receipt,out var stamp);
+        if(owner is null)return null;
+        var row=ReadCredential(null,owner);
+        // Only the current private lookup code is a proof. No public ID, simulated OTP or activation code.
+        if(row is null || row.Key!=key || row.ReceiptHash!=stamp || CandidateLogin.Matches(key,row.Hash,password))
+            return null;
+        return ReplaceCredentials(row,password,confirm,"Khôi phục tài khoản thí sinh");
+    }
+
     private CandidateReceipt? ReplaceCredentials(Credential row,string password,string confirm,string action)
     {
         var replacement=CandidateLogin.Create(row.Key,password,confirm);

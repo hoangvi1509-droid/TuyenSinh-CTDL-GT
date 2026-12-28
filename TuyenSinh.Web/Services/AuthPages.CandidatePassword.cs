@@ -56,4 +56,41 @@ public static partial class AuthPages
         catch(UnauthorizedAccessException){return Results.Redirect("/");}
         catch(DbException){return Results.Redirect("/candidate/password?error=1");}
     }
+
+    public static IResult ForgotPassword(HttpContext c,IAntiforgery csrf,IntakeDirectory directory)
+    {
+        if(c.User.Identity?.IsAuthenticated==true)return Results.Redirect("/");
+        string error=c.Request.Query.ContainsKey("error")
+            ? "<p class='notice' role='alert'>Chưa thể đặt lại mật khẩu. Kiểm tra đợt, tên đăng nhập, mã tra cứu và hai lần nhập mật khẩu mới.</p>" : "";
+        return Page(c,"Đặt lại mật khẩu",error+
+            "<p>Dùng mã tra cứu bí mật đã lưu khi đăng ký hoặc đổi mật khẩu. Mã hồ sơ, mã kích hoạt và biên nhận không dùng được ở đây.</p>"+
+            "<form class='fields' method='post' action='/candidate/recover'>"+Token(c,csrf)+IntakeSelect(directory)+
+            "<label>Tên đăng nhập<input name='username' required maxlength='32' autocomplete='username'></label>"+
+            "<label>Mã tra cứu bí mật<input type='password' name='receipt' required minlength='32' maxlength='32' placeholder='Mã 32 ký tự' autocomplete='off'></label>"+
+            PasswordFields+"<button type='submit'>Đặt lại mật khẩu</button></form>"+
+            "<p class='auth-switch'><a href='/'>Quay lại đăng nhập</a></p>");
+    }
+
+    public static async Task<IResult> ResetPassword(HttpContext c,IAntiforgery csrf,IntakeDirectory directory,DemoAccounts accounts,RegistrationMonitor monitor)
+    {
+        if(c.User.Identity?.IsAuthenticated==true)return Results.StatusCode(403);
+        if(!await ValidForm(c,csrf))return Results.BadRequest("Phiên biểu mẫu không hợp lệ.");
+        const string retry="/candidate/recover?error=1";
+        try
+        {
+            var f=await c.Request.ReadFormAsync();
+            var store=directory.Resolve(f["intake"].ToString());
+            var result=store.RecoverCandidatePassword(f["username"].ToString(),f["receipt"].ToString(),
+                f["password"].ToString(),f["confirm"].ToString());
+            if(result is null)
+            {
+                monitor.Record(store.IntakeId,RegistrationEvent.LookupRejected);
+                return Results.Redirect(retry);
+            }
+            accounts.ForgetCandidateSessions(result.Identity,store.IntakeId);
+            return PasswordSaved(c,result);
+        }
+        catch(InvalidOperationException){return Results.Redirect(retry);}
+        catch(DbException){return Results.Redirect(retry);}
+    }
 }

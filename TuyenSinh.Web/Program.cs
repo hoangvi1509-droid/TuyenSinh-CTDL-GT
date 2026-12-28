@@ -132,6 +132,9 @@ app.UseStaticFiles();app.UseRouting();app.UseAuthentication();app.UseAuthorizati
 app.MapGet("/print/sheet",ApplicationPrinting.Sheet).RequireAuthorization();
 app.MapGet("/print/lookup",ApplicationPrinting.Lookup).AllowAnonymous();
 app.MapGet("/", AuthPages.CandidateLanding).AllowAnonymous();
+app.MapGet("/candidate/recover",AuthPages.ForgotPassword).AllowAnonymous();
+app.MapPost("/candidate/recover",AuthPages.ResetPassword).AllowAnonymous()
+    .WithMetadata(new CandidatePortalEndpoint()).RequireRateLimiting("candidate-password");
 app.MapGet("/candidate/password",AuthPages.CandidatePassword)
     .RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Candidate));
 app.MapPost("/candidate/password",AuthPages.ChangePassword)

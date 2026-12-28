@@ -71,7 +71,7 @@ public static partial class AuthPages
                 "<label>Mật khẩu<input name='password' type='password' autocomplete='current-password' required maxlength='128' placeholder='Nhập mật khẩu'></label>"+
                 "<button type='submit'>Đăng nhập</button></form>"+
                 "<p class='auth-switch'>Chưa có tài khoản? <a href='/?register=1'><strong>Đăng ký tài khoản</strong></a></p>"+
-                "<p class='auth-switch'><a href='/?lookup=1'>Mở hồ sơ bằng mã tra cứu</a></p>";
+                "<p class='auth-switch'><a href='/candidate/recover'>Quên mật khẩu?</a> · <a href='/?lookup=1'>Mở hồ sơ bằng mã tra cứu</a></p>";
         }
         return ThanhAuthPage(c,signup?"Đăng ký tài khoản":lookup?"Tra cứu hồ sơ":"Cổng thí sinh",alert+body+
             "<hr><p class='auth-switch'><a href='/huong-dan.html#thi-sinh'>Hướng dẫn thí sinh</a> · <a href='/login'>Cán bộ / Quản trị viên</a></p>",candidateLanding:true);

@@ -346,6 +346,27 @@ with sync_playwright() as p:
         candidate.goto(base+"/")
         activate(candidate,"CC-MAU-CI-SECOND")
         expect(candidate.get_by_role("heading",name="Hồ sơ dự tuyển của tôi")).to_be_visible()
+        candidate.get_by_role("link",name="Đổi mật khẩu",exact=True).click()
+        candidate.locator("[name=current]").fill("demo-testing-only")
+        for field in ("password","confirm"):
+            candidate.locator(f"[name={field}]").fill("changed-demo-only")
+        candidate.get_by_role("button",name="Lưu mật khẩu mới").click()
+        private_code=candidate.locator("#new-receipt").input_value()
+        candidate.get_by_role("link",name="Đăng nhập lại").click()
+        candidate.get_by_role("link",name="Quên mật khẩu?").click()
+        assert candidate.evaluate("document.documentElement.scrollWidth <= innerWidth"),"Mobile recovery overflow"
+        candidate.locator("[name=username]").fill("cc-mau-ci-second")
+        candidate.locator("[name=receipt]").fill(private_code)
+        for field in ("password","confirm"):
+            candidate.locator(f"[name={field}]").fill("recovered-demo-only")
+        candidate.get_by_role("button",name="Đặt lại mật khẩu",exact=True).click()
+        assert candidate.locator("#new-receipt").input_value()!=private_code
+        candidate.get_by_role("link",name="Đăng nhập lại").click()
+        candidate.locator("[name=username]").fill("cc-mau-ci-second")
+        candidate.locator("[name=password]").fill("recovered-demo-only")
+        candidate.get_by_role("button",name="Đăng nhập",exact=True).click()
+        expect(candidate.get_by_role("heading",name="Hồ sơ dự tuyển của tôi")).to_be_visible()
+        print("V9.6: mobile password change, backup renewal, recovery and sign-in: PASS")
         candidate.wait_for_timeout(1400)
         candidate.get_by_role("button",name="Bắt đầu đăng ký",exact=True).click()
         expect(candidate.get_by_text("Phiếu đăng ký · Bước 1/5",exact=True)).to_be_visible()
