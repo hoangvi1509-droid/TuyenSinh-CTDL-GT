@@ -3,6 +3,10 @@ window.tsPhotoQuality = async (root,checkSkew=false) => {
     const input=root.querySelector("input[type=file]");
     const file=input?.files?.[0];
     if(!file || file.size>10*1024*1024 || !/\.(png|jpe?g|webp)$/i.test(file.name))return null;
+    if(/\.(png|jpe?g)$/i.test(file.name)){
+        const [w,h]=await tsSheetSize(file);
+        if(!w || !h || w>10000 || h>10000 || w*h>25000000 || file!==input.files[0])return null;
+    }
     const url=URL.createObjectURL(file);
     const image=new Image();
     try {
@@ -70,7 +74,7 @@ function tsSheetSkew(grey,w,h,mean) {
         const s=score(a);
         if(s>best){best=s;degree=a;}
     }
-    return best>straight*1.25 && Math.abs(degree)>=3?Math.abs(degree):0;
+    return best>straight*1.25 && Math.abs(degree)>=3?degree:0;
 }
 
 // Read only the header before decoding a selected staff JPG/PNG.
@@ -109,6 +113,6 @@ window.tsInspectSheet=async root=>{
     if(Math.max(w,h)<1000)notes.push('Ảnh nhỏ. Hãy chụp gần hơn, giữ đủ các cột điểm.');
     if(q.light<75)notes.push('Ảnh tối. Hãy tăng ánh sáng.');
     if(q.contrast<20 || q.sharpness<45)notes.push('Ảnh có thể bị mờ hoặc thiếu tương phản. Hãy lấy nét vào hàng chữ.');
-    if(q.skew)notes.push('Bảng có thể nghiêng khoảng '+q.skew+'°. Hãy đặt máy song song với trang và chụp lại.');
+    if(q.skew)notes.push('Bảng có thể nghiêng khoảng '+Math.abs(q.skew)+'°. Hãy đặt máy song song với trang và chụp lại.');
     return w+' × '+h+' px · '+(notes.join(' ') || 'Chưa thấy dấu hiệu ảnh mờ hoặc nghiêng rõ. Hãy kiểm tra lại từng điểm sau khi đọc.');
 };

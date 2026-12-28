@@ -21,3 +21,8 @@
 .grade-overlay canvas{width:100%;height:auto;max-height:28rem;object-fit:contain;background:#fff}
 .grade-overlay .grade-gap{display:flex;justify-content:space-between;gap:.4rem;flex-wrap:wrap;width:100%;text-align:left;white-space:normal;margin-block:.3rem}
 .grade-overlay .grade-gap[aria-pressed=true]{box-shadow:inset 4px 0 #ba2334;background:var(--seal-soft)}
+sheet-enhancer:not(:empty){display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;margin-block:.75rem;min-width:0}
+sheet-enhancer img{width:100%;height:auto;max-height:22rem;object-fit:contain;border:1px solid var(--line);background:white;border-radius:8px}
+sheet-enhancer p{flex-basis:100%;margin:0;overflow-wrap:anywhere}
+sheet-enhancer p:empty{display:none}
+sheet-enhancer button{max-width:100%;height:auto;white-space:normal}

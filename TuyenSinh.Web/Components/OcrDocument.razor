@@ -8,7 +8,7 @@
     <h3>@Title</h3>
     <div class="ocr-workspace">
     <div class="ocr-source" @ref="sourceRoot">
-    <h4>01 · Chứng từ gốc</h4>
+    <h4>01 · Chứng từ để đọc</h4>
     @if(Stored is null)
     {
     <label>Chọn ảnh/PDF mẫu <InputFile OnChange="Choose" accept=".jpg,.jpeg,.png,.webp,.pdf" disabled="@busy" /></label>
@@ -18,6 +18,7 @@
         <button type="button" class="secondary" disabled="@(busy || inspecting)" @onclick="InspectPhoto">Kiểm tra độ rõ và độ nghiêng</button>
         <p class="sheet-quality" aria-live="polite">@quality</p>
     }
+    <sheet-enhancer></sheet-enhancer>
     <document-preview></document-preview>
     <p class="muted">Chỉ dùng chứng từ đã ẩn danh. Tệp chỉ gửi tới máy chạy Blazor khi nhấn Đọc OCR; không gửi dịch vụ bên ngoài.</p>
     }
