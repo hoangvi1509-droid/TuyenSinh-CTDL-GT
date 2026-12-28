@@ -86,6 +86,8 @@ public sealed class LocalOcrService(IConfiguration config)
                 Trace("ocr-output-incomplete");
                 throw new InvalidOperationException("OCR chưa tạo đủ dữ liệu chữ và tọa độ. Kiểm tra phiên bản Tesseract và gói ngôn ngữ eng/vie.");
             }
+            if(new FileInfo(outputBase+".txt").Length>1_000_000)
+                throw new InvalidOperationException("Quá nhiều văn bản. Hãy cắt riêng bảng điểm hoặc nhập tay.");
             string output=await File.ReadAllTextAsync(outputBase+".txt",ct);
             string tsv=File.Exists(outputBase+".tsv") && new FileInfo(outputBase+".tsv").Length<=2_000_000 ? await File.ReadAllTextAsync(outputBase+".tsv",ct) : "";
             if (string.IsNullOrWhiteSpace(output)) throw new InvalidOperationException("Không nhận dạng được chữ. Hãy dùng ảnh rõ và đúng chiều hoặc nhập thủ công.");
@@ -185,6 +187,16 @@ public sealed class LocalOcrService(IConfiguration config)
         using var stream=File.OpenRead(path); Span<byte> b=stackalloc byte[12]; int n=stream.Read(b);
         return ext switch { ".pdf"=>n>=5&&b[..5].SequenceEqual("%PDF-"u8), ".png"=>n>=8&&b[..8].SequenceEqual(new byte[]{137,80,78,71,13,10,26,10}), ".jpg" or ".jpeg"=>n>=3&&b[0]==255&&b[1]==216&&b[2]==255, ".webp"=>n>=12&&b[..4].SequenceEqual("RIFF"u8)&&b[8..12].SequenceEqual("WEBP"u8), _=>false };
     }
+    // Keep draining both pipes so a verbose native tool cannot block or exhaust host memory.
+    private static async Task<string> DrainAsync(StreamReader reader,int limit,CancellationToken token)
+    {
+        var kept=new System.Text.StringBuilder();
+        var buffer=new char[4096];
+        int count;
+        while((count=await reader.ReadAsync(buffer.AsMemory(),token))>0)
+            if(kept.Length<limit)kept.Append(buffer,0,Math.Min(count,limit-kept.Length));
+        return kept.ToString();
+    }
     private async Task<string> Run(string executable,string[] args,CancellationToken ct)
     {
         var info=new ProcessStartInfo(executable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=System.Text.Encoding.UTF8,StandardErrorEncoding=System.Text.Encoding.UTF8};
@@ -195,7 +207,7 @@ public sealed class LocalOcrService(IConfiguration config)
         using var p=Process.Start(info)??throw new InvalidOperationException("Không khởi động được công cụ OCR.");
         try
         {
-            var output=p.StandardOutput.ReadToEndAsync(ct); var error=p.StandardError.ReadToEndAsync(ct);
+            var output=DrainAsync(p.StandardOutput,40000,ct); var error=DrainAsync(p.StandardError,0,ct);
             await p.WaitForExitAsync(ct); await Task.WhenAll(output,error);
             Trace("native-tool-exit-"+p.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture));
             if(p.ExitCode!=0) throw new InvalidOperationException("Công cụ OCR/PDF không xử lý được tệp. Kiểm tra định dạng và gói ngôn ngữ vie+eng.");

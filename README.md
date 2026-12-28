@@ -1,4 +1,4 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V9.8 — Phiên đăng nhập và hỗ trợ khôi phục tài khoản (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V10.0 — Hướng dẫn nhập phiếu và đối chiếu học bạ (mô phỏng)
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
@@ -20,6 +20,13 @@
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
 
+## V9.9 và V10.0
+
+* Cán bộ có thể kiểm tra ảnh JPG/PNG tại trình duyệt trước khi đọc. Góc nghiêng ước lượng dựa trên độ thẳng hàng của nét tối trong khoảng ±12°. Ảnh ít dòng, chữ viết tay hoặc bảng có nền đậm có thể cho cảnh báo sai. Không đổi ảnh, không tự điền điểm.
+* Chọn tệp rỗng hoặc JPG lỗi rồi thử lại với ảnh mẫu. Có thể dừng lượt OCR. Giữ nguyên giới hạn ảnh và kiểm tra ở máy chủ. Xem hướng dẫn chẩn đoán Windows phía trên nếu ứng dụng thoát.
+* Phiếu thí sinh có lối tắt tới lỗi ở bước hiện tại, sau đó tới lỗi đầu tiên còn lại. Lưu ý bổ sung không chặn OTP. Thử ngày 2008-02-30 rồi sửa thành 2008-02-29.
+* Thẩm định tập trung hiển thị số ô thay đổi, cho phép hoàn tác và hỏi lại khi đóng hoặc nhấn Escape. Đưa vào nháp trước khi đổi tệp. Vẫn phải lưu nháp thẩm định để phục hồi sau tải lại.
+
 ## V9.7 và V9.8
 
 * **Thiết bị đăng nhập** trong trang hồ sơ hiển thị các phiên còn hiệu lực của cùng hồ sơ trong cùng đợt trên máy chủ này. Tên thiết bị được suy ra từ trình duyệt. Có thể kết thúc từng phiên hoặc tất cả phiên khác. Nếu đang nhập phiếu, lưu nháp và đóng biểu mẫu trước.
@@ -34,7 +41,7 @@
 * Sau mỗi lần đổi thành công, lưu mã tra cứu mới. Mật khẩu cũ và mã tra cứu cũ hết hiệu lực. Ứng dụng kết thúc các phiên của đúng hồ sơ trên máy chủ đang chạy. Đăng nhập lại bằng mật khẩu mới. Phiếu đã nộp và bản nháp đã lưu được giữ nguyên.
 * Hồ sơ chưa có tài khoản vẫn dùng mã tra cứu cũ. Từ V9.8, quản trị viên có thể hỗ trợ khôi phục sau khi đối chiếu thủ công. Không dùng thông tin thật.
 
-## Chạy thử nhanh V9.8
+## Chạy thử nhanh V10.0
 
 Quản trị viên vào **Tổng quan → Theo dõi đăng ký thí sinh** để xem [cảnh báo theo đợt, cách đọc số lượt và hướng dẫn kiểm thử V9.3](Docs/V9_3_REGISTRATION_WATCH.md).
 

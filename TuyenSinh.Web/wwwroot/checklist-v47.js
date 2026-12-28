@@ -23,3 +23,15 @@ window.focusPracticeUpload = () => {
     input?.focus({preventScroll:true});
     input?.scrollIntoView({block:'center'});
 };
+
+// Escape and the close button share the same unsaved-edit check in Blazor.
+window.tsOpenReviewDesk = dialog => {
+    if (!dialog?.isConnected || dialog.open) return;
+    const cancel = e => {
+        e.preventDefault();
+        dialog.querySelector('.focus-close')?.click();
+    };
+    dialog.addEventListener('cancel',cancel);
+    dialog.addEventListener('close',()=>dialog.removeEventListener('cancel',cancel),{once:true});
+    window.reviewFilesDialog(dialog,true);
+};
