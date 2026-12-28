@@ -1,0 +1,14 @@
+.review-delta,.request-picker { border:1px solid var(--line); border-radius:var(--r-ctl); background:var(--subtle); padding:13px 16px; margin:16px 0; min-width:0; }
+.review-delta summary,.request-picker summary { cursor:pointer; color:var(--seal-text); font-weight:600; }
+.delta-entries { margin-top:12px; }
+.delta-item { display:grid; grid-template-columns:1fr 1fr; row-gap:6px; column-gap:14px; padding:14px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.delta-item small { display:block; color:var(--muted); }
+.request-fields { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto; gap:10px; align-items:end; margin-top:12px; }
+.request-fields label,.request-fields select { width:100%; min-width:0; }
+.request-picker p:empty { display:none; }
+.review-outcome textarea { width:100%; }
+.correction-list p,.review-outcome .saved-note { white-space:pre-line; overflow-wrap:anywhere; }
+@media(max-width:750px){
+   .request-fields,.delta-item { grid-template-columns:minmax(0,1fr); }
+   .request-picker,.review-delta { padding:12px; }
+}

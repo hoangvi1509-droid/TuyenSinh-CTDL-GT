@@ -1,0 +1,22 @@
+/* Use the Blazor .NET 8 reconnection classes, not a parallel connection protocol. */
+#components-reconnect-modal {
+    position:fixed; inset:0; z-index:10001; background:rgba(21,36,30,.55);
+    padding:20px; place-items:center; overflow:auto; display:none;
+}
+#components-reconnect-modal.components-reconnect-show,
+#components-reconnect-modal.components-reconnect-failed,
+#components-reconnect-modal.components-reconnect-rejected { display:grid; }
+#components-reconnect-modal.components-reconnect-hide { display:none; }
+.connection-card { background:white; color:var(--ink,#25352f); border:1px solid var(--line,#d8ddd4); border-radius:8px; padding:clamp(18px,4vw,30px); width:min(100%,460px); box-shadow:0 12px 38px #0002; }
+.connection-card h2 { margin-top:0; }
+.connection-pending,.connection-failed,.connection-rejected { display:none; }
+.components-reconnect-show .connection-pending,
+.components-reconnect-failed .connection-failed,
+.components-reconnect-rejected .connection-rejected { display:block; }
+#blazor-error-ui { display:none; position:fixed; inset:auto 0 0; z-index:10000; padding:15px 20px; background:#fff1dc; color:#543311; border-top:2px solid #87521b; box-shadow:0 -2px 8px #0001; }
+#blazor-error-ui button { margin:4px 0; }
+.connection-card button,#blazor-error-ui button { min-height:44px; }
+@media(max-width:480px) {
+    .connection-card .actions { display:flex; flex-wrap:wrap; }
+    .connection-card .actions button { flex:1 1 auto; }
+}

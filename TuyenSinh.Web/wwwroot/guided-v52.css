@@ -1,0 +1,44 @@
+/* Inherit the team's theme tokens in both colour modes. */
+.candidate-main .guided-steps ol, .practice-buttons, .candidate-year .year-fields, .candidate-year .year-marks {
+    display:grid; gap:12px; list-style:none; padding:0; margin:12px 0;
+}
+.guided-steps ol, .candidate-year .year-marks { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.guided-steps ol li { margin:0; padding:0; }
+.guided-steps ol button { display:flex; align-items:center; gap:8px; height:100%; width:100%; text-align:left; padding:10px 12px; }
+.guided-steps ol span { border:1px solid currentColor; border-radius:50%; width:26px; line-height:24px; text-align:center; flex:none; }
+.guided-steps ol small { margin-left:auto; }
+.guided-steps ol button[aria-current] { background:var(--seal); color:#fff; }
+.guided-steps .step-hint { margin:10px 0 4px; color:var(--ink); }
+.practice-buttons { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.practice-buttons button { display:grid; gap:4px; padding:16px; text-align:left; line-height:1.5; }
+.practice-buttons strong { font-size:17px; }
+.practice-buttons span { color:var(--ink); font-weight:400; }
+.candidate-year { min-width:0; margin:22px 0; border:1px solid var(--line); border-radius:var(--r-panel); background:var(--subtle); padding:10px 18px; }
+.candidate-year legend { color:var(--seal-text); font-size:18px; font-weight:700; padding:0 8px; }
+.candidate-year .year-fields { grid-template-columns:2fr 1fr 1fr 1.5fr; }
+.candidate-year label, .candidate-year input { min-width:0; width:100%; display:block; }
+.candidate-year .year-marks { padding-top:15px; border-top:1px solid var(--line); font-variant-numeric:tabular-nums; }
+.practice-attach { display:grid; justify-items:start; gap:10px; padding:18px; border-radius:var(--r-panel); background:var(--seal-soft); margin:16px 0; }
+.practice-attach p { margin:0; }
+.upload-progress { width:100%; height:12px; }
+.uploads li.saved span { color:var(--st-ok); font-weight:600; }
+.uploads li.missing span { color:var(--st-warn); font-weight:600; }
+.uploads .secondary { justify-self:start; }
+.document-archive { overflow-wrap:anywhere; }
+.candidate-main .panel[hidden] { display:none!important; }
+@media(max-width:980px){
+    .guided-steps ol { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .candidate-year .year-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:680px){
+    .practice-buttons { grid-template-columns:minmax(0,1fr); }
+    .candidate-year .year-marks, .guided-steps ol { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .guided-steps ol li:last-child { grid-column:1 / -1; }
+    .candidate-main .guided-steps ol { gap:6px; }
+    .guided-steps ol button { padding:8px; font-size:14px; gap:5px; }
+    .guided-steps ol span { width:21px; line-height:19px; }
+    .candidate-year { padding:6px 10px; }
+    .candidate-year .year-fields { grid-template-columns:1fr; }
+    .candidate-main .fields, .candidate-main .form-columns { grid-template-columns:minmax(0,1fr); }
+    .candidate-main :is(label,input,select,.fields,.panel,.document-checklist li) { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+}

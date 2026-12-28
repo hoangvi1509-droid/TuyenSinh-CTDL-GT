@@ -1,0 +1,83 @@
+@using Microsoft.AspNetCore.Components.Forms
+@inject TranscriptAutoFill Reader
+@implements IDisposable
+<details class="ai-preview">
+    <summary>AI đọc học bạ từ ảnh (thử nghiệm)</summary>
+    <p>Chế độ đọc trên máy ở trên vẫn là lựa chọn mặc định. AI có thể gợi ý thêm trường, mã trường, xếp loại và điểm cả năm. Luôn đối chiếu bản gốc.</p>
+    @if(!Reader.CloudAvailable)
+    {
+        <p role="status">AI trực tuyến đang tắt. Dùng tính năng đọc ảnh trên máy hoặc nhập tay.</p>
+    }
+    else
+    {
+        <p class="uncertain">Chỉ dùng ảnh học bạ giả lập. Khi đọc, ảnh được gửi tới dịch vụ AI Anthropic bên ngoài máy chủ; có thể phát sinh chi phí API.</p>
+        <div class="fields inline">
+            <label>Lớp cần gợi ý AI
+                <select value="@grade" @onchange="ChangeGrade" disabled="@busy"><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select>
+            </label>
+            <label>Ảnh mẫu cho AI <InputFile OnChange="SelectFile" accept=".jpg,.jpeg,.png,.webp" disabled="@busy" /></label>
+        </div>
+        <label><input type="checkbox" @bind="consent" disabled="@busy" /> Tôi xác nhận ảnh chỉ chứa dữ liệu giả lập và đồng ý gửi ảnh tới Anthropic.</label>
+        <button type="button" @onclick="Read" disabled="@(busy || !consent || file is null || Rows[grade-10].Period!=SchoolYear.FullYear)">Đọc ảnh bằng AI</button>
+        <p role="status">@status</p>
+        @if(result is not null)
+        {
+            @foreach(var warning in result.Warnings){<p class="uncertain">@warning</p>}
+            @if(result.Fields.Count>0)
+            {
+                <p>Chọn từng ô đã đối chiếu trước khi áp dụng. Mức chắc chắn do AI tự ước lượng, không phải xác suất đã kiểm chứng.</p>
+                <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng gợi ý AI">
+                    <table><thead><tr><th>Chọn</th><th>Thông tin</th><th>Đang có</th><th>AI gợi ý</th><th>Kiểm tra</th></tr></thead><tbody>
+                    @foreach(var f in result.Fields)
+                    {
+                        <tr><td><input type="checkbox" aria-label="@($"Áp dụng gợi ý {f.Label}")" checked="@selected.Contains(f.Key)" @onchange="e => SelectField(f.Key,e)" /></td><td>@f.Label</td><td>@before[f.Key]</td><td>@f.Value</td><td class="@(f.Uncertain ? "uncertain" : "")">@(Math.Round(f.Confidence*100))% · @(f.Reason ?? "Cần đối chiếu")</td></tr>
+                    }
+                    </tbody></table>
+                </div>
+                <button type="button" @onclick="Apply" disabled="@(selected.Count==0 || !consent || busy)">Áp dụng @selected.Count gợi ý đã chọn</button>
+            }
+        }
+    }
+</details>
+@code {
+    [Parameter,EditorRequired] public SchoolYear[] Rows {get;set;}=[];
+    [Parameter] public EventCallback Changed {get;set;}
+    private readonly CancellationTokenSource lifetime=new();
+    private int grade=12;
+    private IBrowserFile? file;
+    private bool busy,consent,disposed;
+    private string status="";
+    private AutoFillResult? result;
+    private SchoolYear? target;
+    private Dictionary<string,string> before=new();
+    private HashSet<string> selected=new();
+    private void Reset(){result=null;target=null;before.Clear();selected.Clear();status="";}
+    private void ChangeGrade(ChangeEventArgs e){if(int.TryParse(e.Value?.ToString(),out int g) && g is >=10 and <=12){grade=g;Reset();}}
+    private void SelectFile(InputFileChangeEventArgs e){Reset();file=e.File;consent=false;if(file.Size is <1 or >TranscriptAutoFill.MaxCloudBytes){file=null;status="Chọn ảnh có kích thước từ 1 byte đến 5 MB.";}}
+    private void SelectField(string key,ChangeEventArgs e){if(e.Value is true)selected.Add(key);else selected.Remove(key);}
+    private async Task Read()
+    {
+        if(busy || !consent || file is null || !Reader.CloudAvailable || Rows[grade-10].Period!=SchoolYear.FullYear)return;
+        Reset();busy=true;
+        var row=Rows[grade-10];var snapshot=row.Copy();int g=grade;
+        try
+        {
+            var r=await Reader.ReadAsync(file,g,true,lifetime.Token);
+            if(disposed)return;
+            if(!ReferenceEquals(row,Rows[g-10]) || row.Period!=SchoolYear.FullYear){status="Phiếu đã thay đổi. Đọc lại ảnh.";return;}
+            before=r.Fields.ToDictionary(f=>f.Key,f=>TranscriptAutoFill.CurrentValue(snapshot,g,f.Key));
+            result=r;target=row;
+            status=$"AI đề xuất {r.Fields.Count} giá trị. Chưa có dữ liệu nào được áp dụng.";
+        }
+        catch(InvalidOperationException e){if(!disposed)status=e.Message;}
+        catch(Exception){if(!disposed)status="Không đọc được ảnh bằng AI. Hãy dùng OCR trên máy hoặc nhập tay.";}
+        finally{busy=false;}
+    }
+    private async Task Apply()
+    {
+        if(busy || !consent || result is null || target is null || !ReferenceEquals(target,Rows[grade-10]))return;
+        try{TranscriptAutoFill.ApplySelected(target,grade,result,before,selected);Reset();consent=false;status="Đã cập nhật phiếu nháp; hãy rà soát lại từng ô.";await Changed.InvokeAsync();}
+        catch(InvalidOperationException e){status=e.Message;}
+    }
+    public void Dispose(){disposed=true;lifetime.Cancel();lifetime.Dispose();}
+}

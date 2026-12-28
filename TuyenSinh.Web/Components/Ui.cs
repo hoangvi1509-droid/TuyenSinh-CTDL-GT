@@ -69,14 +69,14 @@ public static class Ui
     /// <summary>Greeting by time of day (server clock, local time).</summary>
     public static string Greeting()
     {
-        int h = DateTime.Now.Hour;
+        int h = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).Hour;
         return h < 11 ? "Chào buổi sáng" : h < 14 ? "Chào buổi trưa" : h < 18 ? "Chào buổi chiều" : "Chào buổi tối";
     }
 
     /// <summary>Today's date in Vietnamese, e.g. "Thứ Hai, 21/12/2026".</summary>
     public static string Today()
     {
-        var d = DateTime.Now;
+        var d = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7));
         string[] days = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
         return days[(int)d.DayOfWeek] + ", " + d.ToString("dd/MM/yyyy");
     }

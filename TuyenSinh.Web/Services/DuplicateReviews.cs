@@ -1,0 +1,121 @@
+using System.Data.Common;
+using System.Security.Claims;
+using TuyenSinh.Core;
+
+namespace TuyenSinh.Web.Services;
+
+public enum DuplicateDecision { Check=1, Distinct=2, Resolved=3 }
+public sealed record ReviewIdentity(string Id,int Revision,string Name,string Birth,string School,FileStatus Status)
+{
+    public static ReviewIdentity From(Applicant a)=>new(a.Id,a.Revision,a.Name,a.Registration!.BirthDate,a.Registration.School,a.Status);
+}
+public sealed record DuplicatePair(ReviewIdentity Left,ReviewIdentity Right,Similarity Signal,
+    long EventId=0,DuplicateDecision? Decision=null,string? Officer=null)
+{
+    public string Reason=>Signal switch {
+        Similarity.SameNameAndBirth=>"Họ tên sau chuẩn hóa và ngày sinh trùng nhau.",
+        Similarity.NameTypo=>"Cùng ngày sinh và trường lớp 12. Họ tên lệch một ký tự.",
+        _=>"Cùng họ tên và trường lớp 12. Có thể đã đảo ngày và tháng sinh."};
+}
+
+public sealed class DuplicateReviews(SqliteWorkspaceStore store,DemoAccounts accounts)
+{
+    private (string Name,string Session) Authorize(ClaimsPrincipal actor,bool inbox)
+    {
+        accounts.RequireIntake(actor,store.IntakeId);
+        if(inbox)accounts.RequireAdmin(actor);else accounts.RequireStaff(actor);
+        return (actor.Identity!.Name!,actor.FindFirstValue(AdmissionRoles.SessionClaim)!);
+    }
+    public List<DuplicatePair> Read(ClaimsPrincipal actor,string? token)
+    {
+        var a=Authorize(actor,token is null);
+        return store.DuplicateList(a.Name,a.Session,token);
+    }
+    public void Decide(ClaimsPrincipal actor,string? token,DuplicatePair pair,DuplicateDecision choice)
+    {
+        var a=Authorize(actor,token is null);
+        if(!Enum.IsDefined(choice) || (choice==DuplicateDecision.Resolved && token is not null))
+            throw new UnauthorizedAccessException("Chỉ quản trị viên được đóng yêu cầu xác minh.");
+        store.SaveDuplicate(a.Name,a.Session,token,pair,choice);
+    }
+}
+
+public sealed partial class SqliteWorkspaceStore
+{
+    private void EnsureDuplicateChecks(DbConnection c,DbTransaction t)
+    {
+        Execute(c,t,sqlServer?"""
+            IF OBJECT_ID(N'dbo.duplicate_checks',N'U') IS NULL
+                CREATE TABLE dbo.duplicate_checks(
+                    event_id bigint IDENTITY(1,1) PRIMARY KEY,code_a nvarchar(64) NOT NULL,rev_a int NOT NULL,
+                    code_b nvarchar(64) NOT NULL,rev_b int NOT NULL,decision int NOT NULL CHECK(decision BETWEEN 1 AND 3),
+                    officer nvarchar(64) NOT NULL,utc bigint NOT NULL);
+            """:"""
+            CREATE TABLE IF NOT EXISTS duplicate_checks(
+                event_id INTEGER PRIMARY KEY AUTOINCREMENT,code_a TEXT NOT NULL,rev_a INTEGER NOT NULL,
+                code_b TEXT NOT NULL,rev_b INTEGER NOT NULL,decision INTEGER NOT NULL CHECK(decision BETWEEN 1 AND 3),
+                officer TEXT NOT NULL,utc INTEGER NOT NULL);
+            """);
+    }
+    private sealed record PairEvent(long Id,string First,int RevA,string Second,int RevB,DuplicateDecision Choice,string Officer);
+    private static List<PairEvent> LatestEvents(DbConnection c,DbTransaction t,string? id)
+    {
+        string filter=id is null?"":" WHERE code_a=$i OR code_b=$i";
+        using var cmd=Command(c,t,"SELECT event_id,code_a,rev_a,code_b,rev_b,decision,officer FROM duplicate_checks WHERE event_id IN "+
+            "(SELECT MAX(event_id) FROM duplicate_checks"+filter+" GROUP BY code_a,rev_a,code_b,rev_b) ORDER BY event_id DESC",
+            id is null?Array.Empty<(string,object)>():[("$i",id)]);
+        var rows=new List<PairEvent>();
+        using var r=cmd.ExecuteReader();
+        while(r.Read())rows.Add(new(r.GetInt64(0),r.GetString(1),r.GetInt32(2),r.GetString(3),r.GetInt32(4),(DuplicateDecision)r.GetInt32(5),r.GetString(6)));
+        return rows;
+    }
+
+    private static DuplicatePair? ComparePair(Applicant? left,Applicant? right,List<PairEvent> decisions)
+    {
+        if(left is null || right is null || DuplicateScreening.Compare(left,right) is not Similarity signal)return null;
+        var (a,b)=string.CompareOrdinal(left.Id,right.Id)<0?(left,right):(right,left);
+        var prior=decisions.Find(r=>r.First==a.Id && r.RevA==a.Revision && r.Second==b.Id && r.RevB==b.Revision);
+        return new(ReviewIdentity.From(left),ReviewIdentity.From(right),signal,prior?.Id??0,prior?.Choice,prior?.Officer);
+    }
+    internal List<DuplicatePair> DuplicateList(string officer,string session,string? token)
+    {
+        using var c=Open();using var t=BeginStore(c);
+        var ws=ReadWorkspace(c,t).Workspace;
+        var rows=new List<DuplicatePair>();
+        if(token is not null)
+        {
+            var lease=RequireLease(c,t,officer,session,token,reviewClock.GetUtcNow());
+            var left=ws.Find(lease.Hold.ApplicantId);
+            var events=LatestEvents(c,t,lease.Hold.ApplicantId);
+            foreach(var other in ws.All())
+                if(ComparePair(left,other,events) is { } pair)rows.Add(pair);
+        }
+        else
+        {
+            foreach(var item in LatestEvents(c,t,null))
+                if(item.Choice==DuplicateDecision.Check &&
+                    ComparePair(ws.Find(item.First),ws.Find(item.Second),[item]) is { Decision:DuplicateDecision.Check } pair)
+                    rows.Add(pair);
+        }
+        t.Commit();return rows;
+    }
+    internal void SaveDuplicate(string officer,string session,string? token,DuplicatePair pair,DuplicateDecision choice)
+    {
+        using var c=Open();using var t=BeginStore(c);
+        var ws=ReadWorkspace(c,t).Workspace;var now=reviewClock.GetUtcNow();
+        if(token is not null)
+        {
+            var lease=RequireLease(c,t,officer,session,token,now);
+            if(lease.Hold.ApplicantId!=pair.Left.Id || lease.Hold.Revision!=pair.Left.Revision)
+                throw new UnauthorizedAccessException("Cặp hồ sơ không thuộc lượt đang giữ.");
+        }
+        var actual=ComparePair(ws.Find(pair.Left.Id),ws.Find(pair.Right.Id),LatestEvents(c,t,pair.Left.Id));
+        if(actual is null || actual.Left.Revision!=pair.Left.Revision || actual.Right.Revision!=pair.Right.Revision ||
+            actual.EventId!=pair.EventId || actual.Decision==choice || (token is not null && actual.Decision==DuplicateDecision.Check) || (token is null && actual.Decision!=DuplicateDecision.Check))
+            throw new InvalidOperationException("Cặp hồ sơ đã thay đổi. Cập nhật danh sách trước khi ghi.");
+        var (a,b)=string.CompareOrdinal(actual.Left.Id,actual.Right.Id)<0?(actual.Left,actual.Right):(actual.Right,actual.Left);
+        Execute(c,t,"INSERT INTO duplicate_checks(code_a,rev_a,code_b,rev_b,decision,officer,utc) VALUES($a,$x,$b,$y,$d,$o,$u)",
+            ("$a",a.Id),("$x",a.Revision),("$b",b.Id),("$y",b.Revision),("$d",(int)choice),("$o",officer),("$u",now.ToUnixTimeSeconds()));
+        t.Commit();
+    }
+}

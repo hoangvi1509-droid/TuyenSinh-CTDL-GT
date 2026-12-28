@@ -1,63 +1,154 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V5.4
+# Hệ thống quản lý hồ sơ tuyển sinh — V9.8 — Phiên đăng nhập và hỗ trợ khôi phục tài khoản (mô phỏng)
+
+**Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
+
+| Phiên bản | Thao tác chính |
+|---|---|
+| [V8.1](Docs/V8_1.md) | Nộp đồng thời và kiểm tra biên nhận |
+| [V8.2](Docs/V8_2.md) | Lập lịch sao lưu và phục hồi vào kho riêng |
+| [V8.3](Docs/V8_3.md) | Đọc điểm hai học kỳ và cả năm ở bước 3 |
+| [V8.4](Docs/V8_4.md) | Xem vị trí các ô điểm chênh lệch trên ảnh |
+| [V8.5](Docs/V8_5.md) | Mở bảng điều hành trong Thống kê |
+
+[Chạy thử HTTPS trong mạng nội bộ](Docs/V8_0.md)
+
+[Thử tải 10.000 đến 100.000 hồ sơ](Docs/V7_9.md)
+
+[Thẩm định hai cấp theo đợt](Docs/V7_8.md)
+
+[Phân công tự động theo tải và FIFO](Docs/V7_7.md)
+
+[Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
+
+## V9.7 và V9.8
+
+* **Thiết bị đăng nhập** trong trang hồ sơ hiển thị các phiên còn hiệu lực của cùng hồ sơ trong cùng đợt trên máy chủ này. Tên thiết bị được suy ra từ trình duyệt. Có thể kết thúc từng phiên hoặc tất cả phiên khác. Nếu đang nhập phiếu, lưu nháp và đóng biểu mẫu trước.
+* **Mất cả mật khẩu và mã tra cứu**. Quản trị viên đăng nhập vào đúng đợt, mở Tổng quan → Hỗ trợ khôi phục tài khoản. Sau khi đối chiếu trực tiếp với hồ sơ mẫu, nhập tên đăng nhập, căn cước mẫu đã đăng ký và xác nhận. Trao riêng mã hỗ trợ cho đúng người. Đây là diễn tập xác minh thủ công với dữ liệu mẫu.
+* Thí sinh chọn **Quên mật khẩu? → Dùng mã hỗ trợ**. Nhập đúng đợt, tên, mã và mật khẩu mới hai lần. Sau khi thành công, lưu mã tra cứu mới. Mã hỗ trợ không mở được hồ sơ, hết hạn sau 15 phút và bị hủy khi cấp lại hoặc thay mật khẩu thành công.
+* Chỉ dùng cho hồ sơ đã có tài khoản. Kho tự tạo bảng candidate_recovery trên SQLite và SQL Server, chỉ lưu dạng băm của mã hỗ trợ. Không đặt lại kho.
+
+## Tài khoản thí sinh V9.5 và V9.6
+
+* **V9.5** Trong hồ sơ, lưu nháp và đóng phiếu đang nhập trước khi chọn **Đổi mật khẩu**. Nhập mật khẩu hiện tại và nhập mật khẩu mới hai lần.
+* **V9.6** Ở cổng thí sinh, chọn **Quên mật khẩu?**. Chọn đúng đợt, nhập tên đăng nhập, mã tra cứu bí mật 32 ký tự đang có hiệu lực và mật khẩu mới hai lần. Không dùng mã kích hoạt hoặc mã biên nhận.
+* Sau mỗi lần đổi thành công, lưu mã tra cứu mới. Mật khẩu cũ và mã tra cứu cũ hết hiệu lực. Ứng dụng kết thúc các phiên của đúng hồ sơ trên máy chủ đang chạy. Đăng nhập lại bằng mật khẩu mới. Phiếu đã nộp và bản nháp đã lưu được giữ nguyên.
+* Hồ sơ chưa có tài khoản vẫn dùng mã tra cứu cũ. Từ V9.8, quản trị viên có thể hỗ trợ khôi phục sau khi đối chiếu thủ công. Không dùng thông tin thật.
+
+## Chạy thử nhanh V9.8
+
+Quản trị viên vào **Tổng quan → Theo dõi đăng ký thí sinh** để xem [cảnh báo theo đợt, cách đọc số lượt và hướng dẫn kiểm thử V9.3](Docs/V9_3_REGISTRATION_WATCH.md).
+
+Mở `TuyenSinh.sln` bằng Visual Studio, chọn `TuyenSinh.Web` làm dự án khởi động và nhấn Ctrl+F5. Truy cập [hướng dẫn theo vai trò](http://localhost:5217/huong-dan.html) trên máy chạy ứng dụng. Để thử đồng thời hai vai trò, dùng cửa sổ thường cho thí sinh và cửa sổ riêng tư cho cán bộ. Dùng hai phiên khác nhau để tránh thay đổi tài khoản của tab đang thao tác.
+
+0. Quản trị viên nhập danh sách mẫu, cấp mã riêng cho từng thí sinh theo [hướng dẫn V9.2](Docs/V9_2_CONTROLLED_ADMISSION.md). Trên cổng thí sinh, chọn **Đăng ký tài khoản**. Chọn đợt, tự đặt tên đăng nhập (4–32 ký tự, không phân biệt hoa thường trong cùng đợt), nhập mật khẩu thử nghiệm (10–128 ký tự) hai lần và mã kích hoạt. Số điện thoại mẫu lấy từ danh sách đã duyệt. Sau khi xác nhận OTP mô phỏng, lưu mã tra cứu dự phòng. Lần sau dùng tên đăng nhập và mật khẩu với đúng đợt. Hồ sơ cũ vẫn mở bằng **Mở hồ sơ bằng mã tra cứu**. SQLite và SQL Server tự tạo bảng candidate_logins khi khởi động. Không cần đặt lại kho.
+1. Thí sinh chọn bộ A để xem trường hợp khớp hoặc bộ B để thử bốn mục cần xem lại. Nộp phiếu mẫu rồi đính kèm ảnh mẫu tương ứng.
+2. Cán bộ chọn đúng đợt và nhận hồ sơ theo hàng chờ. Mở thẩm định tập trung, đọc chứng từ và kiểm tra gợi ý trước khi ghi kết quả.
+3. Thí sinh cập nhật tiến độ. Sửa và xác thực lại nếu khai sai. Nếu nhận thấy cán bộ đọc nhầm, gửi đề nghị xem lại cho đúng lần thẩm định.
+4. Cán bộ mở **Bổ sung & tiến độ**, xử lý yêu cầu rồi kiểm tra lịch sử. Quản trị theo dõi hàng chờ và in các phiếu ở **Thống kê**.
+
+Giữ cấu hình SQL Server của nhóm hoặc xem [cách cấu hình SQL Server](Docs/V5_1_RC5_WEB_SQL_SERVER.md). Khi chưa cấu hình, web mặc định mở SQLite riêng. Chỉ thử trên dữ liệu mô phỏng. Không đặt lại kho khi nâng phiên bản.
+
+## Chức năng theo phiên bản
+
+[Đề nghị xem lại, phúc tra và lịch sử sửa phiếu](Docs/V7_5.md)
+
+[In phiếu, lưu PDF và tra cứu bằng QR](Docs/V7_4.md)
+
+[Theo dõi hàng chờ và dự báo](Docs/V7_3.md)
+
+[Tra cứu tên gần đúng](Docs/V7_2.md)
+
+[Bàn đối chiếu tập trung](Docs/V7_1.md)
+
+[Đối chiếu tự động và đánh dấu vị trí trên ảnh](Docs/V7_0.md)
+
+[Nộp nhiều chứng từ và kiểm tra trùng](Docs/V6_9.md)
+
+[Kiểm tra chất lượng và loại chứng từ](Docs/V6_8_DOCUMENTS.md)
+
+[Đọc đồng thời, sao lưu và khôi phục SQL Server](Docs/V6_7_RECOVERY.md)
+
+[Tài khoản riêng và mã xác thực điện thoại](Docs/V6_6_OFFICERS.md)
+
+[Sửa theo yêu cầu, xem lại từng thay đổi](Docs/V6_5_CORRECTIONS.md)
+
+[Nhập điểm cả năm từ ảnh](Docs/V6_4_GRADE_PHOTO.md)
+
+[Biên nhận và khôi phục nháp thẩm định](Docs/V6_3_RECOVERY.md)
+
+[Phân quyền và kiểm tra nhật ký theo đợt](Docs/V6_2_ACCESS.md)
+
+[Cảnh báo hồ sơ có thể trùng](Docs/V6_1_DUPLICATES.md)
+
+[Phân công song song theo FIFO](Docs/V6_0_PARALLEL.md)
+
+[Thống kê và tải báo cáo Excel theo đợt](Docs/V5_9_REPORTS.md)
+
+[Quản lý các đợt tuyển sinh](Docs/V5_8_INTAKES.md)
+
+[Chọn tệp và trang PDF làm căn cứ](Docs/V5_7_BASIS.md)
+
+[Mở V5.6 và kiểm tra chứng từ theo từng lỗi](Docs/V5_6_EVIDENCE.md) · Cán bộ và thí sinh xem đúng loại giấy tờ theo phiên bản và thời điểm thẩm định.
+
+[Chạy V5.5 và đối chiếu hai lần thẩm định](Docs/V5_5_RECHECK.md) · Ghi chú theo mục, so sánh lần trước và lần này cho cả hai vai trò.
+
+[Thí sinh xử lý yêu cầu bổ sung](Docs/V5_4_CORRECTIONS.md) · Đến ô cần sửa hoặc chọn loại giấy tờ từ từng dòng sai lệch.
+
+[Đối chiếu hồ sơ, xem ảnh đã nộp và dùng OCR](Docs/V5_3_REVIEW.md) · Thực hành cán bộ với mẫu A khớp và mẫu B có 4 mục cần xử lý.
+
+[Nhập hai hồ sơ thực hành và đính kèm ảnh](Docs/V5_2_CANDIDATE.md) · Phiếu 5 bước, 30 điểm, bộ A/B và kho ảnh mẫu.
+
 Học viện Kỹ thuật và Công nghệ An ninh — bài tập lớn CTDL&GT, 10 thành viên. Sản phẩm mô phỏng độc lập, không phải cổng chính thức. Không nhập dữ liệu cá nhân thật. Mẫu phiếu, số điện thoại, điểm và diện ưu tiên đều giả lập.
 
+## Bàn giao V5.1
+[Hướng dẫn nghiệm thu và bàn giao Final](Docs/V5_1_FINAL_HANDOVER.md) · [Kết quả RC7](Docs/V5_1_RC7_ACCEPTANCE.md) · [Chạy Web SQL Server](Docs/V5_1_RC5_WEB_SQL_SERVER.md). Hai provider SQLite / SQL Server, mặc định SQLite; kiểm thử cả hai trên CI. Không tự chuyển kho thật. Các mục phiên bản bên dưới là lịch sử phát triển.
+
 ## Chạy
-Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (156 phương thức kiểm thử).
+Visual Studio 2022 + workload ASP.NET and web development + .NET 8 SDK. Mở `TuyenSinh.sln`, chọn `TuyenSinh.Web` làm startup project, F5. Hoặc `dotnet run --project TuyenSinh.Web` (launch profile http://localhost:5217). `NGHIEM_THU.cmd` build Release và chạy MSTest (tối thiểu 280 phép kiểm thử, xem kết quả CI của PR hiện hành).
 
-## V5.0 — Giao diện mới, đăng ký thí sinh, tài khoản cán bộ
-- **Giao diện (V9 "Signal"):** màu lấy theo logo Học viện: xanh cobalt cho khung (thanh bên, khung tổng quan), xanh dương tươi cho nút thao tác, điểm nhấn aqua và cam hổ phách; màu trạng thái chỉ dùng cho trạng thái hồ sơ (xanh dương chờ kiểm tra, đỏ cần bổ sung, xanh lá đã kiểm tra, xám đã lưu trữ). Biểu tượng một màu, mã hồ sơ và số liệu dùng font JetBrains Mono. Khung Tổng quan vẽ hàng chờ FIFO thật dưới dạng danh sách liên kết; trang đăng nhập và cổng thí sinh có hình cây AVL tìm khóa 60. Toàn bộ CSS ở `wwwroot/site.css`; chế độ sáng/tối chỉ đổi biến màu (`html[data-theme="dark"]`, tự theo chế độ sáng/tối của thiết bị, nút chuyển trong `theme-toggle.js` để tạm đổi tay). Thuật ngữ CTDL&GT hiện thành nhãn nhỏ cạnh chữ.
-- **Thí sinh tự đăng ký:** trang `/register` (liên kết ở trang đăng nhập). Mỗi tài khoản mới được cấp mã hồ sơ riêng `HS-TS003`, `HS-TS004`… và số điện thoại mô phỏng `0900000003`; không thu số điện thoại thật. Đăng ký xong được đăng nhập ngay.
-- **Tài khoản cán bộ:** cán bộ không tự đăng ký. Quản trị viên vào tab **Tài khoản** để tạo tài khoản cán bộ (có nút tạo mật khẩu ngẫu nhiên), xem danh sách và khóa/mở khóa tài khoản. Tài khoản bị khóa bị đăng xuất ngay; hồ sơ vẫn giữ. Bốn tài khoản mẫu bên dưới không khóa được.
-- **Lưu trữ:** bảng `accounts` trong cùng tệp SQLite, chỉ lưu muối + băm PBKDF2-SHA256 (210.000 vòng), không lưu mật khẩu. "Xóa toàn bộ dữ liệu mẫu" không xóa tài khoản. Tên đăng nhập 3–32 ký tự (chữ thường không dấu, số, `. _ -`); mật khẩu ≥ 8 ký tự, có chữ và số, không chứa tên đăng nhập. Trang đăng ký giới hạn 6 lần gửi / 10 phút, tối đa 500 tài khoản.
-- **Kiểm thử:** thêm `TuyenSinh.Tests/AccountTests.cs` (8 phương thức). `Tools/check_http_v22.py` cập nhật theo nhãn nút mới ("Tải bản sao lưu", "Xóa toàn bộ dữ liệu mẫu").
+## V5.1 RC2 — SQLite fixture import và repository đọc
+Đọc SQLite fixture riêng qua Mode=ReadOnly, nhập quan hệ và staging archive, đối chiếu BLOB SHA-256, OCR, nháp, lịch sử, test rollback nguyên tử và repository theo scope. Web vẫn SQLite. [Hướng dẫn RC2](Docs/V5_1_RC2_SQLITE_IMPORT.md).
 
-## V5.3 — Giao diện chỉ phục vụ tuyển sinh
-Sản phẩm dành cho thí sinh và cán bộ tuyển sinh, nên giao diện không còn nội dung học phần CTDL&GT. Các cấu trúc dữ liệu vẫn chạy bên trong `TuyenSinh.Core` nhưng không hiện ra ngoài.
-- Bỏ tab **Học thuật toán** và **Đo tốc độ** (xóa `LearningLabView.razor`, `ExperimentLabView.razor`, `LabTreeView.razor`, CSS và hàm xuất CSV tương ứng). Đường dẫn cũ `?tab=hoc-thuat-toan`, `?tab=do-toc-do` tự về Tổng quan.
-- Bỏ khung "các bước chuyển trạng thái (đồ thị, BFS)" và bảng "Cấu trúc dữ liệu dùng trong hệ thống".
-- Bỏ mọi nhãn thuật ngữ (FIFO, Hash Table, Binary Search, Trie, Max-Heap, Cây AVL, Merge Sort…). Ô tìm kiếm còn hai cách: "Đúng mã hồ sơ" và "Họ tên hoặc tên gọi".
-- Thay hình cây AVL ở Tổng quan (khi hàng chờ trống) và ở Cổng thí sinh bằng hình hồ sơ đi qua 3 bước: nộp phiếu, kiểm tra, xét tuyển. Khối hàng chờ ghi "Hàng chờ kiểm tra / Kiểm tra tiếp theo" thay cho "FIFO / dequeue()".
-- Chân trang và trang đăng nhập không còn ghi tên môn học; nhật ký ghi "về cuối hàng chờ" thay cho "về cuối FIFO".
-- `TuyenSinh.Core/LearningLab.cs`, `ExperimentLab.cs` và test của chúng vẫn giữ lại để nhóm dùng khi vấn đáp. Hai script cũ `Tools/check_v30.py`, `Tools/check_v31.py` (không chạy trong CI) kiểm các tab đã bỏ nên không còn dùng được.
+## V5.1 RC1 — SQL Server relational sandbox
+Project độc lập `TuyenSinh.SqlSandbox`: EF Core + SQL Server, migration, import fixture từ Core, so sánh điểm/NULL/FIFO/lịch sử và kiểm thử rollback/rowversion. Web tiếp tục SQLite; không tự chuyển dữ liệu. Xem [hướng dẫn SQL Server](Docs/V5_1_SQLSERVER_SANDBOX.md).
 
-## V5.2 — Sửa logic nghiệp vụ cho đúng đề tài
-- **Điểm xét tuyển theo tổ hợp** (`TuyenSinh.Core/AdmissionScoring.cs`): trước đây tổng điểm luôn là Toán + Lý + Hóa lớp 12, bỏ qua tổ hợp thí sinh khai. Nay điểm môn = trung bình điểm cả năm lớp 10, 11, 12; điểm 3 môn = tổng ba môn của tổ hợp đã chọn (A00, A01, B00, C00, D01). Thiếu điểm cả năm của một môn ở một năm thì hồ sơ không xếp hạng (không coi là 0).
-- **Cộng điểm ưu tiên**: khu vực (KV1 +0,75; KV2-NT +0,5; KV2 +0,25; KV3 0) và đối tượng (gia đình liệt sĩ/diện A +2; diện B +1). Khi điểm 3 môn ≥ 22,5 thì điểm ưu tiên giảm dần: [(30 − điểm 3 môn)/7,5] × mức ưu tiên. Điểm xét tuyển = điểm 3 môn + điểm ưu tiên.
-- **Bỏ "Nhóm A/B/C"**: nhóm xếp hạng của phiếu 2026 chính là tổ hợp. Bảng xếp hạng chọn một tổ hợp hoặc "Tất cả tổ hợp"; hiện điểm 3 môn, điểm ưu tiên, điểm xét tuyển. Bằng điểm thì môn đầu của tổ hợp cao hơn đứng trước, sau đó theo mã. Hồ sơ mẫu V1.0 cũ vẫn giữ nhóm cũ.
-- **Server tự tính điểm**: điểm, tổ hợp và trường lớp 12 luôn suy ra từ phiếu, không lấy từ trình duyệt. Tổ hợp và khu vực ưu tiên chọn từ danh sách; phiếu mới có giá trị ngoài danh sách bị từ chối. Khi nạp kho cũ, điểm và tổ hợp được tính lại, không từ chối dữ liệu đã lưu.
-- **Xác thực trước khi gửi OTP bằng mật khẩu thật**: bỏ mật khẩu cố định `Demo@12345` hiện trên trang. Cán bộ nhập mật khẩu tài khoản của chính mình; thí sinh nhập lại mật khẩu đăng nhập ở bước 5. Nhập phiếu mới với mã đã tồn tại bị báo ngay khi lấy OTP.
-- **CTDL dùng đúng vai trò**: Trie tên giữ suốt phiên và cập nhật khi thêm/sửa (có `NameTrie.Remove`), không dựng lại mỗi lần gõ; tìm không phân biệt dấu và theo cả tên gọi ("an" tìm được "Nguyễn Văn An"). Binary Search tra mã và đếm khoảng điểm dùng mảng đã sắp sẵn, chỉ sắp lại khi dữ liệu đổi (sắp một lần, tra nhiều lần).
-- **Kiểm thử**: thêm `TuyenSinh.Tests/AdmissionScoringTests.cs` (8 phương thức) và 1 phương thức trong `AccountTests.cs`; tổng 153. `Tools/acceptance_rc1.py` đạt (Build + MSTest + HTTP/SSR).
+## V5.0 — Thiết kế kiến trúc (chờ duyệt)
+Ứng dụng chạy vẫn là V4.8 RC1; không đổi code/schema/theme. [Kiến trúc](Docs/V5_0_ARCHITECTURE.md) · [ERD](Docs/V5_0_DATABASE.md) · [Use case và quyền](Docs/V5_0_WORKFLOW.md) · [Migration/test](Docs/V5_0_MIGRATION_ACCEPTANCE.md) · [Quyết định cần duyệt](Docs/V5_0_DECISIONS.md) · [Phân công](Docs/V5_0_TEAM.md). Đã chọn SQL Server + EF Core cho sandbox V5.1; quy chế/hạ tầng pilot vẫn chưa duyệt.
 
-## V5.4 — AI chạy ngay trên máy (Ollama)
-Khung **Tự điền từ ảnh học bạ** đọc được ảnh bằng một mô hình AI chạy trên chính máy tính, không cần Internet, không cần API key và ảnh không rời khỏi máy.
-- **Cài đặt**: tải Ollama tại https://ollama.com/download, cài xong mở cửa sổ lệnh và chạy `ollama pull qwen2.5vl:7b` (khoảng 6 GB, nên có từ 16 GB RAM). Máy 8 GB RAM dùng `qwen2.5vl:3b` và khai báo `Ai:LocalModel` như dưới.
-- **Tự nhận**: khi Ollama đang chạy và đã có mô hình, khung tự điền ghi “Ảnh được đọc bằng AI chạy ngay trên máy này”. Không cần sửa code.
-- **Thứ tự dùng**: AI Claude (nếu có API key và người dùng đánh dấu đồng ý) → AI trên máy (Ollama) → Tesseract. AI trên máy lỗi (chưa tải mô hình, thiếu RAM, Ollama tắt) thì Tesseract đọc thay và hiện lý do.
-- **Cấu hình** (user-secrets hoặc biến môi trường, ví dụ `Ai__LocalModel`): `Ai:LocalModel` tên mô hình (mặc định `qwen2.5vl:7b`, đặt `off` để tắt), `Ai:OllamaUrl` (mặc định `http://localhost:11434`).
-- **Cách gọi**: `POST /api/chat` của Ollama với ảnh base64, `format` là cùng JSON schema đã dùng cho Claude, `temperature` 0. Kết quả qua cùng bộ kiểm tra (thang 0–10, xếp loại, lớp, trang học kỳ), ô dưới ngưỡng tin cậy tô đỏ.
-- **Lưu ý**: mô hình nhỏ tự chấm độ tin cậy kém chính xác hơn Claude, nên luôn có thêm lời nhắc so từng ô với ảnh. Máy không có GPU có thể mất 1–3 phút cho mỗi ảnh; lần đọc đầu chậm hơn vì phải nạp mô hình vào RAM.
-- **Kiểm thử**: thêm 3 phương thức trong `AutoFillTests.cs` (máy chủ Ollama giả): đọc đúng, chỉ gọi localhost, có schema; nhận/không nhận mô hình, tắt bằng `off`; lỗi thiếu mô hình và thiếu RAM thành câu dễ hiểu.
+## V4.8 RC1 — Phối hợp thẩm định nhiều cán bộ
+Nhận hồ sơ đầu FIFO, giữ tối đa 5 phút mỗi lần (gia hạn thủ công), nhả để chuyển giao, ghi kết quả và nhật ký phân công nguyên tử trong SQLite. Xem [hướng dẫn V4.8](Docs/V4_8_STAFF_WORKFLOW.md). Cần CI xanh và review trước khi merge.
 
-## V5.3 — Đọc ảnh học bạ bằng Tesseract và AI Claude
-Khung **Tự điền từ ảnh học bạ** trong mục Nhập phiếu chạy được với Tesseract trên máy, không cần API key và không gửi ảnh ra ngoài.
-- **Cài đặt**: chỉ cần cài Tesseract 5. Ứng dụng tìm theo thứ tự `Ocr__Tesseract`, PATH, rồi `C:\Program Files\Tesseract-OCR`. Gói ngôn ngữ `vie` và `eng` (tessdata_fast, giấy phép Apache 2.0) đi kèm trong `TuyenSinh.Web/tessdata`, không cần tải thêm.
-- **Bảng có đường kẻ ô**: chuyển từ `--psm 6` sang `--psm 4`; nhận tiêu đề một dòng (`HK I`, `HKII`, `Học kỳ I`, `Cả năm`, `CN`), ảnh nghiêng nhẹ, tên môn sai một ký tự (Vật lý, Địa lý).
-- **Tô đỏ chặt hơn**: hai ô có cùng điểm thì lấy độ tin cậy thấp nhất, trước đây lấy cao nhất nên có thể che mất ô đáng ngờ.
-- **Giới hạn**: chỉ điền điểm cả năm; ảnh mờ, chữ viết tay hoặc ảnh quá nhỏ có thể thiếu môn. Luôn so lại với ảnh gốc.
-- **Thử nhanh**: chọn `Data/OcrDemo/Bang_KeO_gia_lap.png`, lớp 12. Sinh học trong ảnh là 7,4 nhưng máy đọc thành 1,4 và tô đỏ để người dùng sửa.
-- **AI Claude**: dùng SDK chính thức `Anthropic` 13.25.0 thay cho lời gọi HTTP viết tay (bản cũ gửi `temperature`, API hiện từ chối). Kết quả theo JSON schema; AI đọc thêm tên trường, khu vực, mã tỉnh, mã trường, xếp loại. Cần API key (xem V5.1) và người dùng phải đánh dấu đồng ý cho từng phiên.
-- **AI lỗi thì có Tesseract**: hết tiền, sai key, mất mạng hoặc trả lời dở dang thì tự chuyển sang Tesseract và hiện lý do.
-- **Kiểm thử**: `TuyenSinh.Tests/LocalTesseractTests.cs` (7 phương thức). Phương thức chạy Tesseract thật tự bỏ qua khi máy không cài.
+## V4.7 RC1 — Checklist và hướng dẫn sửa phiếu
+- Kiểm tra nhiều trường cùng lúc, nhóm theo bốn bước nhập phiếu, chỉ rõ trường và cách sửa; nút Sửa/Xem chuyển bước, đưa tiêu điểm về ô tương ứng nếu có.
+- Phân biệt lỗi phải sửa trước bước OTP và lưu ý được bổ sung sau (ví dụ lớp 12 mới có HK I). Chưa kết luận đủ điều kiện hay trúng tuyển. Kiểm tra nghiệp vụ Core và OTP vẫn có hiệu lực.
+- Danh sách chứng từ gợi ý theo ưu tiên, chứng chỉ, tình trạng học bạ; dùng chung quy tắc với kho chứng từ sau khi nộp.
+- Giữ giao diện V5, các tệp CSS/logo, API, SQLite và thuật toán. Chỉ chỉnh BMI xem trước để không làm lỗi phiên khi nhập số quá lớn hoặc quá nhỏ.
+- Xem [phạm vi, kiểm thử và đề xuất phiên bản tiếp theo](Docs/V4_7_CHECKLIST.md).
 
-## V5.1 — Tự điền bảng điểm từ ảnh (AI)
-Trong mục **Quá trình học THPT** của phiếu (trang cán bộ "Nhập phiếu" và bước 3 của thí sinh) có khung **Tự điền từ ảnh học bạ**: chọn lớp, chọn ảnh một trang học bạ (JPG/PNG/WebP), bấm **Đọc ảnh và điền**. Giá trị chỉ được điền vào phiếu nháp; người dùng vẫn phải kiểm tra và nộp bằng OTP như cũ.
-- **Hai chế độ đọc** (`TuyenSinh.Web/Services/TranscriptAutoFill.cs`):
-  - *AI Claude (đám mây)*: chỉ dùng khi đã đặt API key **và** người dùng đánh dấu ô đồng ý gửi ảnh. Ảnh tối đa 5 MB. AI trả về JSON gồm giá trị và độ tin cậy cho từng ô (tên trường, khu vực, mã tỉnh, mã trường, học tập, rèn luyện, 10 môn — chỉ cột *Cả năm*).
-  - *Tesseract trên máy*: khi không có key hoặc không đồng ý. Dùng `GradeTableOcr.ExtractAnnualTable` và độ tin cậy từng chữ của Tesseract; chỉ điền điểm các môn.
-- **Ô tô đỏ** = máy chưa chắc chắn: độ tin cậy dưới 85% (đổi bằng `Ai:ConfidenceThreshold`), xếp loại lạ, điểm có hơn 1 chữ số thập phân (làm tròn lên), ảnh có vẻ là lớp khác lớp đã chọn hoặc là phiếu học kỳ. Di chuột vào ô để xem lý do. Ô sửa xong tự hết đỏ; nút **Đã kiểm tra, bỏ tô màu** xác nhận phần còn lại. Điểm ngoài 0–10 hoặc không phải số bị bỏ qua, không điền.
-- **Cấu hình API key** (không lưu trong mã nguồn): trên Windows mở cmd và chạy `setx ANTHROPIC_API_KEY "sk-ant-..."`, rồi mở lại Visual Studio/terminal. Tùy chọn: `Ai__Model` (mặc định `claude-sonnet-5-5`), `Ai__ConfidenceThreshold` (mặc định `0.85`). Mỗi lần đọc bằng AI tính phí theo tài khoản Anthropic; giới hạn 20 ảnh mỗi lần làm việc và 2 lượt đọc cùng lúc.
-- **Kiểm thử:** `TuyenSinh.Tests/AutoFillTests.cs` (8 phương thức, dùng máy chủ AI giả, không cần mạng).
+## V4.6 RC1 — Lưu nháp và khôi phục hồ sơ
+- Giữ giao diện V5 của nhóm (logo, màu sắc, sáng/tối); tích hợp cơ chế kết nối lại V4.5.1.
+- Bản nháp tự lưu SQLite khi có thay đổi đã truyền tới máy chủ (kiểm tra mỗi 2 giây, lưu khi chuyển bước), khôi phục đúng bước khi tải lại hoặc mở lại bằng mã tra cứu; hết hạn sau 7 ngày kể từ lần lưu cuối.
+- Không lưu OTP, mã bí mật hay chứng từ trong nháp; nộp vẫn cần OTP mẫu. Hủy có xác nhận; nộp thành công xóa nháp trong cùng transaction. ETag ngăn tab khác ghi đè.
+- Thêm bảng `candidate_drafts` có FK và giới hạn 64 KiB mỗi phiếu. Không thay đổi Core, đường dẫn API, bảng cũ. Chỉ dùng dữ liệu giả lập, vẫn chạy cục bộ.
+- Xem [thiết kế, nghiệm thu và đề xuất bản kế tiếp](Docs/V4_6_DRAFTS.md).
+
+## V4.5.1 RC1 — Khôi phục kết nối
+- Blazor/SignalR timeout hai phía 60 giây, keep-alive 15 giây, giữ circuit ngắt kết nối tối đa 5 phút (có giới hạn số circuit). Thử kết nối lại tối đa 20 lượt, cách nhau 3 giây chưa kể thời gian kết nối.
+- Thông báo tiếng Việt, nút thử lại; không tự reload hoặc nộp lại hồ sơ. Cảnh báo trước khi tải lại vì nháp chưa lưu có thể mất. Phiên xác thực 30 phút giữ nguyên.
+- Visual Studio: nếu gặp disconnect khi chạy debug, thử Ctrl+F5 và xem Output (ASP.NET Core Web Server/Debug) vào lúc xảy ra lỗi; không chia sẻ mã bí mật hoặc dữ liệu thật.
+- Xem [hướng dẫn chẩn đoán](Docs/V4_5_1_RECONNECT.md). Giữ nguyên Core, API, cơ sở dữ liệu và quyền.
+
+## V4.5 RC1 — Thí sinh không cần tài khoản
+- Tại `http://localhost:5217/` hoặc `/candidate`, mở đăng ký trực tiếp. Chọn điện thoại mẫu, nhận mã tra cứu bí mật riêng, lưu mã, tiếp tục phiếu 5 bước và OTP mô phỏng. Quay lại bằng mã tra cứu (không cần tên tài khoản, mật khẩu).
+- `/login` chỉ nhận tài khoản cán bộ và quản trị; bàn nghiệp vụ chuyển tới `/staff`. Phiên hồ sơ riêng hết hạn sau 30 phút; mã tra cứu tồn tại trong SQLite cho đến khi reset demo.
+- Thêm bảng `candidate_access` (hash SHA-256 của mã ngẫu nhiên 128 bit), không ghi mã rõ vào snapshot/log, không tạo mã cho dữ liệu cũ. Giữ kho SQLite v22, tắt bản cũ trước khi chạy; reset admin xóa cả mã tra cứu. Không mở Internet, không có SMS thật/cấp lại mã mất.
+- Xem [thiết kế và giới hạn](Docs/V4_5_ACCOUNTLESS.md). Chưa đủ điều kiện triển khai tuyển sinh thật.  
+
+## V4.4 RC1 — Dễ tiếp cận
+- Hướng dẫn theo vai trò ngay tại màn hình đăng nhập, có thể mở trong tab mới từ khu thí sinh/cán bộ mà không rời phiếu đang nhập.
+- Cán bộ có lối tắt theo công việc; tên mục chính dễ hiểu. Thí sinh biết việc cần làm với từng trạng thái, tránh nhầm "đã kiểm tra" với "trúng tuyển".
+- Giữ nguyên chức năng, event handler, phân quyền, API, SQLite và thuật toán. Không mở kết nối Internet.
+- Xem [lộ trình phát triển và tiêu chí nghiệm thu](Docs/ROADMAP.md). RC1 cần CI và kiểm tra tương tác trên desktop/mobile trước khi phát hành.
 
 ## V4.3 — Thiết kế lại giao diện
 Bản chỉ thay đổi UI trên V4.2 RC1; giữ nguyên Core, API, phân quyền, SQLite, OTP, OCR, các kiểm thử C#. Xem `Docs/UI_V4_3.md` và `Results/V4_3_browser.txt`. Chưa nghiệm thu .NET; dùng `NGHIEM_THU_RC1.cmd` để chạy gate tích hợp.
@@ -88,18 +179,15 @@ Giữ nguyên tài khoản, quyền và đường dẫn kho SQLite `v22` của V
 Xem `Docs/PORTAL_V2_3.md`. Kiểm tra tĩnh/SQL và mẫu bố cục Chromium đã chạy; 92 MSTest mới/cũ chưa chạy do thiếu .NET SDK.
 
 ## V2.2 — Đăng nhập và phân quyền (nền tảng được giữ nguyên)
-Mở http://localhost:5217 (tự chuyển sang /login). Bốn tài khoản chỉ phục vụ demo:
+Mở http://localhost:5217 để vào cổng thí sinh (không tài khoản). Cán bộ/quản trị mở http://localhost:5217/login. Hai tài khoản chỉ phục vụ demo:
 
 | Tài khoản | Mật khẩu demo | Vai trò |
 |---|---|---|
-| thisinh01 | ThiSinh01!Demo | Thí sinh, mã HS-TS01, điện thoại 0900000001 |
-| thisinh02 | ThiSinh02!Demo | Thí sinh, mã HS-TS02, điện thoại 0900000002 |
 | canbo | CanBo!Demo22 | Cán bộ tuyển sinh |
+| canbo2 | CanBo2!Demo22 | Cán bộ tuyển sinh thứ hai (mẫu) |
 | admin | QuanTri!Demo22 | Quản trị viên |
 
-Ngoài bốn tài khoản mẫu, thí sinh có thể tự tạo tài khoản tại `/register`; tài khoản cán bộ do quản trị viên tạo trong tab **Tài khoản** (xem V5.0).
-
-Thí sinh đăng nhập, nộp phiếu 2026 với OTP mẫu, tải chứng từ, xem tiến độ/lịch sử riêng, sửa phiếu khi cần bổ sung và nộp lại. Cán bộ sử dụng 9 mục nghiệp vụ cũ để thẩm định FIFO/OCR, quản lý hồ sơ, xếp hạng và thống kê. Quản trị viên có thêm xuất toàn bộ JSON và đặt lại kho (xác nhận trước khi xóa). Không sửa phiếu đã gán tài khoản thí sinh từ cổng cán bộ. Cán bộ có thể tiếp nhận hồ sơ mẫu ngoài hai mã dành riêng.
+Thí sinh mở trang web và dùng mã tra cứu bí mật để quay lại hồ sơ, nộp phiếu 2026 với OTP mẫu, tải chứng từ, xem tiến độ/lịch sử riêng, sửa phiếu khi cần bổ sung và nộp lại. Cán bộ sử dụng 9 mục nghiệp vụ cũ để thẩm định FIFO/OCR, quản lý hồ sơ, xếp hạng và thống kê. Quản trị viên có thêm xuất toàn bộ JSON và đặt lại kho (xác nhận trước khi xóa). Không sửa phiếu do thí sinh nộp từ cổng cán bộ. Cán bộ có thể tiếp nhận hồ sơ mẫu ngoài miền mã WEB- và hai mã lịch sử dành riêng.
 
 **Kho V2.2 là kho SQLite riêng:** `%LOCALAPPDATA%/TuyenSinhBTL/v22/admissions.sqlite3`. Khi chạy lần đầu tạo 36 hồ sơ demo; kho V2.1 không tự di trú, không ghi đè. Chọn `admin` → Bắt đầu phiên trống nếu muốn demo hai thí sinh mà không có hàng đợi mẫu trước. Thoát đăng nhập để đổi tài khoản; dùng các profile/trình duyệt khác nhau nếu demo đồng thời. Nạp lại dữ liệu sau khi tài khoản khác cập nhật.
 
@@ -141,3 +229,28 @@ Xem `Docs/SQLITE_V2_1.md` để biết vị trí DB, giới hạn, hướng dẫ
 
 ## Kiểm tra V2.2
 `python Tools/check_v22.py` kiểm tra tĩnh/fixture/SQLite tham chiếu. `NGHIEM_THU.cmd` chạy build/test .NET. Sau khi chạy web, `python Tools/check_http_v22.py` kiểm tra HTTP/SSR phân quyền, CSRF và đăng xuất (không sửa hồ sơ). Kiểm tra tương tác theo Docs/AUTH_V2_2.md.
+
+
+### V5.1 RC3 — SQL Server native workflow sandbox
+
+Xem [thiết kế và phạm vi RC3](Docs/V5_1_RC3_SQL_WORKFLOW.md). Luồng ghi thử nghiệm giữ FIFO, lease cán bộ và revision/audit nguyên tử; chưa chuyển Web/SQLite sang SQL Server.
+
+
+### V5.1 RC4 — Detailed SQL workflow sandbox
+
+Xem [phiếu chi tiết, nháp, OTP, chứng từ và OCR RC4](Docs/V5_1_RC4_DETAILED_SQL.md). Chưa nối Web, không chuyển kho SQLite.
+
+
+### V5.1 RC5 — SQL Server Web demo
+
+[Hướng dẫn chạy SQL Server với Visual Studio/SSMS](Docs/V5_1_RC5_WEB_SQL_SERVER.md). SQLite mặc định; SQL Server opt-in độc lập, không tự chuyển dữ liệu. Mô hình quan hệ RC4 và Web compatibility store còn riêng.
+
+
+### V5.1 RC6 — Web SQL relational storage
+
+[Xem thiết kế, nâng cấp RC5 và truy vấn SSMS](Docs/V5_1_RC6_RELATIONAL_WEB.md). Các bảng quan hệ dựng lại Core, JSON đối chứng; SQLite mặc định không thay đổi.
+
+
+### V5.1 RC7 — Pre-Final acceptance
+
+[Xem nghiệm thu chuyển dữ liệu, benchmark, OCR và backup/restore](Docs/V5_1_RC7_ACCEPTANCE.md). Chỉ thử nghiệm fixture tự sinh và SQL Server local; không cutover kho đang dùng.

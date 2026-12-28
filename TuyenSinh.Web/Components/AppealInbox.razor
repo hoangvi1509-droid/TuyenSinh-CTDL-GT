@@ -1,0 +1,36 @@
+@inject DemoAccounts Accounts
+
+<section class="panel appeal-inbox">
+    <div class="report-heading"><h2>Yêu cầu xem lại</h2>
+        <button class="secondary" @onclick="Load">Cập nhật yêu cầu</button>
+    </div>
+    @if(error){<p role="alert">Không đọc được yêu cầu. Kiểm tra kết nối và quyền truy cập đợt.</p>}
+    else if(rows.Length==0){<p>Chưa có yêu cầu đang xử lý.</p>}
+    else
+    {
+        <div class="tablewrap"><table>
+            <thead><tr><th>Mã hồ sơ</th><th>Lần thẩm định</th><th>Ngày gửi</th><th>Tiến độ</th><th>Cán bộ</th><th></th></tr></thead>
+            <tbody>@foreach(var row in rows)
+            {
+                <tr><td>@row.Code</td><td>#@row.Round · v@(row.Revision)</td>
+                    <td>@DateTimeOffset.FromUnixTimeSeconds(row.Opened).ToOffset(Intake.Vietnam).ToString("dd/MM HH:mm")</td>
+                    <td>@row.Caption</td><td>@row.Officer</td>
+                    <td><button class="small" @onclick="()=>Selected.InvokeAsync(row.Code)">Xem yêu cầu</button></td></tr>
+            }</tbody>
+        </table></div>
+    }
+</section>
+@code {
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=null!;
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=null!;
+    [Parameter] public EventCallback<string> Selected {get;set;}
+    private ReviewAppeal[] rows=[];
+    private bool error;
+    protected override void OnParametersSet()=>Load();
+    private void Load()
+    {
+        try{rows=Store.AppealInbox(Actor,Accounts);error=false;}
+        catch(Exception ex) when(ex is UnauthorizedAccessException or InvalidOperationException or System.Data.Common.DbException)
+        {rows=[];error=true;}
+    }
+}

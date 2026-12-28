@@ -1,124 +1,513 @@
-@page "/candidate"
+@page "/candidate/ho-so"
 @attribute [Authorize(Roles = AdmissionRoles.Candidate)]
 @inject AuthenticationStateProvider AuthState
 @inject DemoAccounts Accounts
-@inject CandidateWorkspace Portal
+@inject IntakeDirectory Intakes
 @inject IJSRuntime JS
+@implements IAsyncDisposable
 <PageTitle>Cổng thí sinh | Tuyển sinh mô phỏng</PageTitle>
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-<header class="topbar topbar--solo"><div class="topbar__inner">
-    <div class="topbar__brand"><img src="/Picture/Logo_Aca.png" alt="" width="36" height="36" /><span><strong>Cổng thí sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh</small></span></div>
-    <div class="topbar__tools"><span class="user-chip"><span class="avatar" aria-hidden="true">@Ui.Initial(actor.Identity?.Name)</span><span><strong translate="no">@actor.Identity?.Name</strong><small>Thí sinh</small></span></span>@Ui.ThemeToggle("theme-toggle--compact")<a class="topbar__logout" href="/logout" data-enhance-nav="false">@Ui.Icon("logout")<span>Đăng xuất</span></a></div>
-</div></header>
+<header class="topbar topbar--solo"><div class="candidate-bar"><div class="identity"><img src="/Picture/Logo_Aca.png" alt="" width="40" height="40"/><div><strong>Cổng thí sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · Mô phỏng</small></div></div><div class="session-tools"><span class="tag">Phiên hồ sơ · Thí sinh</span>@Ui.ThemeToggle()<a href="/huong-dan.html#thi-sinh" target="_blank" rel="noopener" data-enhance-nav="false">Hướng dẫn (tab mới)</a><a class="topbar__logout" href="/logout" data-enhance-nav="false">@Ui.Icon("logout")<span>Kết thúc phiên</span></a></div></div></header>
 <main id="main-content" tabindex="-1" class="candidate-main">
-    <section class="dash-hero dash-hero--candidate"><div class="dash-hero__copy"><p class="dash-hero__date">@Ui.Icon("graduation")<span>Tài khoản thí sinh · @Ui.Today()</span></p><h1>Hồ sơ dự tuyển của tôi</h1><p>Theo dõi và cập nhật hồ sơ của bạn. Chỉ nhập thông tin giả.</p><div class="actions"><button class="btn-light" @onclick="Refresh" disabled="@formOpen">@Ui.Icon("refresh")<span>Cập nhật tiến độ</span></button></div></div>@Ui.HeroArt</section>
-    @if(!string.IsNullOrWhiteSpace(status) && !formOpen){<p class="notice" role="status">@status</p>}
+    <div class="heading"><div><p class="eyebrow">Hồ sơ cá nhân / Mô phỏng</p><h1>Hồ sơ dự tuyển của tôi</h1><p>Bạn có thể quay lại bằng tài khoản hoặc mã tra cứu bí mật. Chỉ dùng dữ liệu giả lập.</p>@if(!formOpen){<a href="/candidate/sessions" data-enhance-nav="false">Thiết bị đăng nhập</a> <span aria-hidden="true"> · </span> <a href="/candidate/password" data-enhance-nav="false">Đổi mật khẩu</a>}</div>@if(!formOpen){<button class="secondary" @onclick="Refresh">Cập nhật tiến độ</button>}</div>
+    @if(!string.IsNullOrWhiteSpace(status)){<p class="notice" role="status">@status</p>}
     @if(view is not null && identity is not null)
     {
-        <section class="panel portal-progress"><h2>@Ui.Chip("activity","amber","chip--sm")Tiến độ hồ sơ</h2><p>Bấm Cập nhật tiến độ để xem kết quả mới nhất từ cán bộ.</p>
-        <ol class="portal-track" aria-label="Tiến độ hồ sơ">
-            <li class="@(view.Applicant is null ? "current" : "done")" aria-current="@(view.Applicant is null ? "step" : null)">@Ui.Icon("send")<span>1. Nộp phiếu</span></li>
-            <li class="@(view.Applicant?.Status == FileStatus.Pending ? "current" : view.Applicant is null ? "" : "done")" aria-current="@(view.Applicant?.Status == FileStatus.Pending ? "step" : null)">@Ui.Icon("clock")<span>2. Chờ kiểm tra</span></li>
-            <li class="@(view.Applicant?.Status == FileStatus.NeedsCorrection ? "current correction" : "")" aria-current="@(view.Applicant?.Status == FileStatus.NeedsCorrection ? "step" : null)">@Ui.Icon("alert")<span>3. Bổ sung (nếu cần)</span></li>
-            <li class="@(view.Applicant?.Status == FileStatus.Verified ? "current done" : "")" aria-current="@(view.Applicant?.Status == FileStatus.Verified ? "step" : null)">@Ui.Icon("badge-check")<span>4. Đã kiểm tra</span></li>
-        </ol>
-        @if(view.Applicant?.Status == FileStatus.Archived){<p>Hồ sơ đã được lưu trữ và không xử lý tiếp.</p>}
+        @if(intake is not null)
+        {
+            <div class="intake-banner"><strong>@intake.Name · @intake.State(DateTimeOffset.UtcNow)</strong><span>@intake.Schedule</span></div>
+        }
+        @if (!formOpen)
+        {
+        <section class="panel portal-progress"><h2>Tiến độ hồ sơ</h2><p>Chọn Cập nhật tiến độ để xem thay đổi sau khi cán bộ xử lý.</p>
+        @if(view.Receipt is { } receipt)
+        {
+            <p class="notice-receipt" role="status"><strong>Đã tiếp nhận · <span class="receipt-number">@receipt.Code</span></strong>
+                <br/>@receipt.Action · Phiếu v@(receipt.Revision) · @receipt.Time.ToOffset(Intake.Vietnam).ToString("dd/MM/yyyy HH:mm:ss") (giờ Việt Nam)
+                <br/><small>Bạn có thể quay lại bằng tài khoản hoặc mã tra cứu bí mật. Mã biên nhận chỉ dùng để đối chiếu.</small>
+            </p>
+        }
+        @if(view.AwaitingLead)
+        {
+            <p class="notice awaiting-lead">Cán bộ đã đối chiếu. Phiếu đang chờ trưởng ban duyệt. Kết quả sẽ hiển thị sau khi duyệt.</p>
+        }
+        @if(view.Applicant?.Status != FileStatus.Archived)
+        {
+            <ol class="portal-track" aria-label="Tiến độ hồ sơ">
+                <li class="@(view.Applicant is null ? "current" : "done")" aria-current="@(view.Applicant is null ? "step" : null)">Đăng ký</li>
+                <li class="@(view.Applicant?.Status == FileStatus.Pending ? "current" : view.Applicant is null ? "" : "done")" aria-current="@(view.Applicant?.Status == FileStatus.Pending ? "step" : null)">Thẩm định</li>
+                <li class="@(view.Applicant?.Status == FileStatus.NeedsCorrection ? "current correction" : "")" aria-current="@(view.Applicant?.Status == FileStatus.NeedsCorrection ? "step" : null)">Bổ sung nếu cần</li>
+                <li class="@(view.Applicant?.Status == FileStatus.Verified ? "current done" : "")" aria-current="@(view.Applicant?.Status == FileStatus.Verified ? "step" : null)">Đã kiểm tra</li>
+            </ol>
+        }
+        else
+        {
+            <p class="muted">Hồ sơ đã lưu trữ; không tiếp tục quy trình.</p>
+        }
+        @if(view.Applicant is Applicant reviewed && (reviewed.Status is FileStatus.NeedsCorrection or FileStatus.Verified) &&
+            view.Rounds.Count>=2 && view.Rounds[^1].Revision==reviewed.Revision)
+        {
+            <ReviewDelta ApplicantId="@reviewed.Id" Previous="@(view.Rounds[^2])" Current="@(view.Rounds[^1].Items)" />
+        }
         @if(view.Applicant?.Status == FileStatus.NeedsCorrection && view.Rounds.Count > 0)
         {
-            var latest = view.Rounds[^1];
-            <div class="portal-alert"><strong>Bạn cần bổ sung @latest.IssueCount mục</strong><p>@latest.Note</p><ul class="review-issues">@foreach(var issue in latest.Items){if(!issue.Matches){<li>@issue.Field — trên phiếu: @issue.Declared; trên giấy tờ: @issue.Evidence</li>}}</ul></div>
+            <CorrectionList Round="@(view.Rounds[^1])" Edit="OpenCorrection" Attach="OpenUpload"
+                ViewFile="@(item=>fileDialog.Open(ReviewFileRequest.Saved(view.Rounds[^1],view.Version,item)))"/>
         }
         </section>
-        <section class="panel"><h2>@Ui.Chip("folder","blue","chip--sm")Mã hồ sơ: @identity.ApplicantId</h2><p>Số điện thoại: @identity.Phone</p>
+        <section class="panel"><h2>Mã phiếu: @identity.ApplicantId</h2><p>Số điện thoại mẫu: @identity.Phone</p>
         @if(view.Applicant is Applicant a)
         {
-            <div class="review-stage"><span>Nộp lần @(a.Revision)</span><strong class="@Ui.Tag(a.Status)">@Labels.Status(a.Status)</strong><span>Thứ tự chờ: @(view.QueuePosition?.ToString() ?? "—")</span></div>
-            <dl class="facts"><dt>Họ tên</dt><dd>@a.Name</dd><dt>Trường THPT</dt><dd>@a.Registration?.School</dd><dt>Tổ hợp</dt><dd>@a.Group</dd><dt>Điểm xét tuyển (tạm tính)</dt><dd>@(a.HasRankingScores ? $"{a.SubjectTotal:0.00} + ưu tiên {a.PriorityBonus:0.00} = {a.Total:0.00}" : "Chưa đủ điểm cả năm của ba môn tổ hợp")</dd></dl><p class="muted">Điểm ưu tiên chỉ được tính khi cán bộ xác nhận giấy tờ. Hồ sơ chỉ vào bảng xếp hạng sau khi được kiểm tra.</p>
-            @if(a.Status==FileStatus.NeedsCorrection){<button @onclick="BeginEdit" disabled="@formOpen">Sửa phiếu</button>}
-            else if(a.Status==FileStatus.Pending){<p>Hồ sơ đang chờ cán bộ kiểm tra. Bạn có thể tải thêm giấy tờ ở phần bên dưới.</p>}
-            else if(a.Status==FileStatus.Verified){<p>Hồ sơ đã được kiểm tra. Đây chưa phải kết quả trúng tuyển.</p>}
+            <div class="review-stage"><span>Phiếu v@(a.Revision)</span><strong>@Labels.Status(a.Status)</strong><span>Vị trí trong hàng chờ: @(view.QueuePosition?.ToString() ?? "—")</span></div>
+            <dl class="facts"><dt>Họ tên</dt><dd>@a.Name</dd><dt>Trường THPT</dt><dd>@a.Registration?.School</dd><dt>Điểm mẫu</dt><dd>@(a.RankingTotal?.ToString("0.0") ?? "Chưa đủ điểm")</dd></dl>
+            @if(a.Status==FileStatus.NeedsCorrection){<p><strong>Việc cần làm:</strong> Xem các mục sai lệch ở trên. Chỉnh phiếu nếu khai sai hoặc thêm chứng từ và gửi yêu cầu thẩm định lại ở phía dưới.</p><button @onclick="BeginEdit" disabled="@formOpen">Chỉnh phiếu và xác thực lại</button>}
+            else if(a.Status==FileStatus.Pending){<p><strong>Việc cần làm:</strong> Kiểm tra chứng từ đính kèm bên dưới và chờ cán bộ thẩm định. Cập nhật tiến độ để xem kết quả.</p>}
+            else if(a.Status==FileStatus.Verified){<p><strong>Việc cần làm:</strong> Xem lịch sử thẩm định bên dưới. Đã kiểm tra dữ liệu mô phỏng, không phải kết luận trúng tuyển.</p>}
             else{<p>Hồ sơ đã lưu trữ.</p>}
         }
-        else{<p>Bạn chưa nộp phiếu đăng ký.</p><button @onclick="BeginNew" disabled="@formOpen">Bắt đầu điền phiếu</button>}
+        else if(intake is not null && !intake.Accepts(DateTimeOffset.UtcNow)){<p>Đợt này hiện không nhận phiếu mới. Bạn vẫn có thể tra cứu hồ sơ đã nộp.</p>}
+        else{<p><strong>Việc cần làm:</strong> Bạn chưa nộp phiếu. Bắt đầu nhập phiếu gồm 5 bước, kiểm tra thông tin rồi xác thực OTP mẫu để nộp.</p><button @onclick="BeginNew" disabled="@formOpen">Bắt đầu đăng ký</button>}
         </section>
+        }
         @if(formOpen)
         {
-            <div data-guard-form>
-            <section class="panel wizard-header"><h2 tabindex="-1" @ref="stepHeading">Phiếu đăng ký · Bước @step/5</h2><p>@StepNames[step-1]</p><progress max="5" value="@step" aria-label="Bước nhập phiếu"></progress><ol class="wizard-track">@for(int i=1;i<=5;i++){<li class="@(step==i?"current":step>i?"done":"")" aria-current="@(step==i?"step":null)">@i · @StepNames[i-1]</li>}</ol><p class="muted">Thông tin đã nhập được giữ khi chuyển bước, nhưng sẽ mất nếu bấm Hủy hoặc tải lại trang.</p></section>
-            <section class="panel" hidden="@(step != 1)"><h2>@Ui.Chip("user","teal","chip--sm")@(view.Applicant is null?"Thông tin cá nhân":"Sửa phiếu")</h2><div class="fields form-columns"><label>Mã hồ sơ<input value="@identity.ApplicantId" readonly /></label><label>Họ tên<input @bind="name" maxlength="100" /></label><label>Ngày sinh (năm-tháng-ngày)<input @bind="birth" placeholder="2008-01-01" /></label><label>Diện ưu tiên<select @bind="priority">@foreach(var p in RegistrationRules.Priorities){<option value="@p">@p</option>}</select></label><label>Số điện thoại<input value="@identity.Phone" readonly /></label></div>
-            @if(view.Applicant is null){<div class="actions"><button class="secondary" @onclick="FillSample">Điền nhanh phiếu mẫu</button><button class="secondary" @onclick="FillIncomplete">Điền mẫu: lớp 12 mới có điểm HK I</button></div>}</section>
-            <ExamFormFields Form="exam" VisibleStep="step" />
-            <section class="panel" hidden="@(step != 5)"><h2>@Ui.Chip("key","orange","chip--sm")Kiểm tra lại và nộp phiếu</h2><dl class="facts"><dt>Họ tên</dt><dd>@name</dd><dt>Ngày sinh</dt><dd>@birth</dd><dt>Ngành</dt><dd>@exam.Major</dd><dt>Tổ hợp</dt><dd>@exam.Combination</dd><dt>Trường lớp 12</dt><dd>@exam.Years[2].School</dd><dt>Điểm lớp 12</dt><dd>@exam.Years[2].Period</dd><dt>Ưu tiên</dt><dd>@priority</dd><dt>Điểm xét tuyển dự kiến</dt><dd>@DraftScore()</dd></dl><p>Để nộp phiếu: nhập lại mật khẩu đăng nhập của bạn, nhận mã OTP rồi nhập vào ô bên dưới. Hệ thống không gửi tin nhắn thật; mã sẽ hiện ngay trên trang.</p><div class="fields"><label>Mật khẩu tài khoản<input type="password" @bind="password" autocomplete="current-password" /></label><button @onclick="RequestOtp">Kiểm tra mật khẩu và nhận mã OTP</button>
-            @if(!string.IsNullOrEmpty(sms)){<div class="demo-sms"><strong>Tin nhắn (mô phỏng)</strong><p>@sms</p><small>Mã có hiệu lực 3 phút. Nhập sai quá 5 lần phải lấy mã mới. Có thể gửi lại sau 30 giây.</small></div>}
-            <label>Mã OTP<input @bind="code" maxlength="6" inputmode="numeric" autocomplete="one-time-code" /></label><button class="secondary" @onclick="ConfirmOtp">Xác nhận mã</button><p role="status">@(DraftVerified()?"Đã xác nhận. Bạn có thể nộp phiếu.":"Chưa xác nhận mã OTP.")</p><div class="actions"><button @onclick="Submit" disabled="@(!DraftVerified())">Nộp phiếu</button></div></div></section>
-            @if(!string.IsNullOrWhiteSpace(status)){<p class="wizard-feedback" role="status">@status</p>}
-            <div class="wizard-actions panel"><button class="secondary" @onclick="PreviousStep" disabled="@(step==1)">Quay lại</button><span>Bước @step / 5</span>@if(step < 5){<button @onclick="NextStep">Tiếp tục</button>}@if(askCancel){<span>Bỏ toàn bộ thông tin đã nhập?</span><button class="danger" @onclick="CancelForm">Bỏ phiếu</button><button class="secondary" @onclick="KeepForm">Tiếp tục điền</button>}else{<button class="secondary" @onclick="AskCancel">Hủy, không nộp</button>}</div>
-            </div>
+            var checklist=CandidateFormChecklist.Inspect(CurrentDraft(),identity.Phone);
+            var corrections=CurrentCorrections();
+            int blocking=checklist.Count(x=>x.BlocksReview);
+            int reminders=checklist.Count-blocking;
+            <section class="panel wizard-header guided-steps">
+                <h2 tabindex="-1" @ref="stepHeading">Phiếu đăng ký · Bước @step/5</h2>
+                <ol aria-label="Chuyển bước nhập phiếu">
+                    @for(int i=1;i<=5;i++)
+                    {
+                        int target=i;
+                        bool ready=target<5 && !checklist.Any(x=>x.Step==target&&x.BlocksReview);
+                        <li>
+                            <button type="button" class="@(target==step?"":"secondary")" aria-current="@(target==step?"step":null)"
+                                @onclick="()=>MoveTo(target)">
+                                <span>@target</span> @StepNames[target-1]
+                                @if(ready){<small aria-label="Đủ thông tin">✓</small>}
+                            </button>
+                        </li>
+                    }
+                </ol>
+                <p class="step-hint">@Tips[step-1]</p>
+                <small class="muted" role="status">@draftStatus</small>
+            </section>
+            @if(corrections.Count>0)
+            {
+                <details class="panel correction-reminder">
+                    <summary>Đối chiếu với lần thẩm định trước · @(view.Rounds[^1].IssueCount) mục cần xem</summary>
+                    <CorrectionList Round="@(view.Rounds[^1])" Editing="true" Edit="OpenCorrection"
+                        ViewFile="@(item=>fileDialog.Open(ReviewFileRequest.Saved(view.Rounds[^1],view.Version,item)))" />
+                </details>
+                <CorrectionDesk Round="@(view.Rounds[^1])" Rows="corrections" Step="step" Active="activeCorrection"
+                    Edit="OpenCorrection" Restore="RestorePoint"
+                    ViewFile="@(item=>fileDialog.Open(ReviewFileRequest.Saved(view.Rounds[^1],view.Version,item)))" />
+            }
+            @if(step==1 && view.Applicant is null)
+            {
+                <section class="panel practice-choice">
+                    <h2>Thử với hồ sơ mẫu</h2>
+                    <p>Chọn một phiếu để điền đủ 30 điểm, thông tin ưu tiên và IELTS. Bạn vẫn cần xác nhận ở bước 4 và nhập OTP ở bước 5.</p>
+                    <div class="practice-buttons">
+                        <button type="button" class="secondary" @onclick="()=>UsePractice(PracticeCase.MinhAnh)">
+                            <strong>A · Nguyễn Minh Anh</strong><span>8 ảnh chứng từ khớp phiếu</span>
+                        </button>
+                        <button type="button" class="secondary" @onclick="()=>UsePractice(PracticeCase.NgocLinh)">
+                            <strong>B · Trần Ngọc Linh</strong><span>7 ảnh, 4 mục cần đối chiếu lại</span>
+                        </button>
+                    </div>
+                </section>
+            }
+            <section class="panel" hidden="@(step != 1)"><h2>@(view.Applicant is null?"Nhập phiếu dự tuyển":"Chỉnh sửa phiếu")</h2><div class="fields form-columns"><label>Mã phiếu<input value="@identity.ApplicantId" readonly /></label><label>Họ tên mẫu<input placeholder="VD: Nguyễn Minh Anh" autocomplete="off" @bind="name" @bind:event="oninput" maxlength="100" /></label><label>Ngày sinh (yyyy-MM-dd)<input placeholder="2008-01-01" @bind="birth" @bind:event="oninput" maxlength="32" /></label><label>Nhóm xếp hạng mô phỏng<select @bind="group">@foreach(var g in Labels.Groups){<option value="@g">@g</option>}</select></label><label>Ưu tiên khai báo<select aria-label="Ưu tiên khai báo" @bind="priority">@foreach(var p in RegistrationRules.Priorities){<option value="@p">@p</option>}</select></label><label>Điện thoại mẫu<input value="@identity.Phone" readonly /></label></div>
+            @if(view.Applicant is null){<div class="actions"><button class="secondary" @onclick="FillSample">Điền mẫu</button><button class="secondary" @onclick="FillIncomplete">Mẫu thiếu điểm cả năm lớp 12</button></div>}</section>
+            <ExamFormFields Form="exam" IdentityLocked="@(approvedIdentity is not null)" VisibleStep="step" MarksChanged="AfterPhoto" Corrections="corrections" ScoreEdited="AfterScoreEdit" />
+            <section class="panel" hidden="@(step != 5)"><h2>Rà soát và xác thực trước khi nộp</h2><dl class="facts"><dt>Họ tên</dt><dd>@name</dd><dt>Ngày sinh</dt><dd>@birth</dd><dt>Ngành</dt><dd>@exam.Major</dd><dt>Trường lớp 12</dt><dd>@exam.Years[2].School</dd><dt>Điểm cả năm lớp 12</dt><dd>@exam.Years[2].Period</dd><dt>Ưu tiên</dt><dd>@priority</dd><dt>Ngoại ngữ</dt><dd>@exam.LanguageCertificate @exam.IeltsBand</dd></dl><p>Phiên hồ sơ đã được cấp bằng mã tra cứu bí mật. Xác thực nội dung phiếu bằng OTP điện thoại mô phỏng, không gửi SMS thật; không phải xác minh chủ số điện thoại thật.</p><div class="fields"><button @onclick="RequestOtp">Gửi OTP mẫu</button>
+            @if(!string.IsNullOrEmpty(sms)){<div class="demo-sms"><strong>Hộp SMS giả lập</strong><p>@sms</p><small>Hiệu lực 3 phút, tối đa 5 lần sai, gửi lại sau 30 giây.</small></div>}
+            <label>Mã OTP<input @bind="code" maxlength="6" inputmode="numeric" autocomplete="off" /></label><button class="secondary" @onclick="ConfirmOtp">Xác nhận OTP</button><p>@(DraftVerified()?"Đã xác thực":"Chưa xác thực hoặc hết hạn")</p><div class="actions"><button @onclick="Submit" disabled="@(!DraftVerified())">Nộp phiếu để thẩm định</button></div></div></section>
+            @if(showChecklistAll||step==5||checklist.Any(x=>x.Step==step))
+            {
+            <section class="panel" aria-labelledby="candidate-checklist-heading">
+                <h2 id="candidate-checklist-heading" tabindex="-1">Kiểm tra phiếu trước khi nộp</h2>
+                @if(step==5 || showChecklistAll)
+                {
+                    <p><strong>@(blocking==0?"Không còn lỗi nhập liệu phát hiện được":$"Còn {blocking} mục cần sửa")</strong> · @reminders lưu ý bổ sung.</p>
+                }
+                @if(showChecklistAll && blocking>0){<p class="muted">Bạn có thể tiếp tục nhập. Chọn Sửa để đến đúng ô trước khi gửi OTP.</p>}
+                @for(int n=1;n<=4;n++)
+                {
+                    int targetStep=n;
+                    if(step!=5 && !showChecklistAll && n!=step)continue;
+                    var rows=checklist.Where(x=>x.Step==targetStep).ToList();
+                    int errors=rows.Count(x=>x.BlocksReview);
+                    int notes=rows.Count-errors;
+                    <details class="review-round" open="@(step==targetStep||showChecklistAll)">
+                        <summary>Bước @targetStep · @StepNames[targetStep-1] · @(errors==0?"Không có lỗi":$"{errors} lỗi")@(notes>0?$" · {notes} lưu ý":"")</summary>
+                        @if(rows.Count==0){<p class="muted">Không phát hiện lỗi nhập liệu ở bước này.</p>}
+                        else
+                        {
+                            <ul class="review-issues">
+                                @foreach(var item in rows)
+                                {
+                                    <li>
+                                        <strong>@(item.BlocksReview?"Cần sửa":"Lưu ý"): @item.Field</strong> — @item.Message
+                                        <button type="button" class="small secondary" @onclick="()=>GoToIssue(item)">@(item.BlocksReview?"Sửa":"Xem") @item.Field</button>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </details>
+                }
+                @if(step==5){
+                <details class="review-round" open>
+                    <summary>Chứng từ nên chuẩn bị sau khi nộp phiếu</summary>
+                    <p class="muted">Danh sách gợi ý theo thông tin đang khai, không phải kết luận thiếu hay đủ giấy tờ. Tải chứng từ mẫu vào kho theo phiên bản phiếu sau khi nộp.</p>
+                    <ul class="document-checklist">
+                        @foreach(var suggestion in PortalChecklist.Suggest(priority,exam))
+                        {
+                            <li><strong>@suggestion.Kind</strong><small>@suggestion.Note</small></li>
+                        }
+                    </ul>
+                </details>
+                }
+            </section>
+            }
+            @if(!string.IsNullOrWhiteSpace(status)){<p class="wizard-feedback">@status</p>}
+            <div class="wizard-actions panel"><button class="secondary" @onclick="PreviousStep" disabled="@(step==1)">Quay lại</button><span>Bước @step / 5</span>@if(step < 5){<button @onclick="NextStep">Tiếp tục</button>}<button class="secondary" @onclick="CancelForm">Hủy phiếu nháp</button></div>
         }
         @if(!formOpen && view.Applicant is Applicant selected)
         {
-            <DocumentArchive Applicant="selected" Version="view.Version" CandidateMode="true" @key="selected.Id" />
+            @if(selected.Registration?.Form2026 is not null && selected.Status!=FileStatus.Archived)
+            {
+                <section class="panel"><h2>Phiếu đã nộp</h2><PrintLink File="selected" Scope="Store.IntakeId" />
+                <p class="muted">Mở bản in A4 trong thẻ mới. Chọn “Lưu dưới dạng PDF” trong hộp thoại in.</p></section>
+            }
+            @if(selected.Registration is not null)
+            {
+                <AppealPanel Store="Store" Actor="actor" File="selected" Last="@(view.Rounds.LastOrDefault())" Candidate="true" @key="(selected.Id,selected.Revision)" />
+            }
+            <DocumentArchive Store="Store" @ref="archive" Applicant="selected" Version="view.Version" CandidateMode="true" @key="selected.Id" />
             @if(selected.Status==FileStatus.NeedsCorrection)
             {
-                <section class="panel"><h2>@Ui.Chip("send","orange","chip--sm")Nộp bổ sung</h2><p>Tải giấy tờ lên ở phần Giấy tờ đính kèm phía trên, ghi rõ bạn đã bổ sung gì rồi bấm gửi. Cán bộ sẽ kiểm tra lại hồ sơ.</p><label>Bạn đã bổ sung gì?<textarea rows="3" maxlength="500" @bind="note"></textarea></label><button @onclick="Supplement">Gửi để kiểm tra lại</button></section>
+                <section class="panel"><h2>Nộp bổ sung chứng từ</h2><p>Đính kèm chứng từ ở kho trên trước. Ghi nội dung bổ sung và gửi để cán bộ thẩm định lại, không tự xác nhận giấy tờ.</p><label>Nội dung bổ sung<textarea rows="3" maxlength="500" @bind="note" @bind:event="oninput"></textarea></label><button disabled="@string.IsNullOrWhiteSpace(note)" @onclick="Supplement">Gửi yêu cầu thẩm định lại</button></section>
             }
-            <section class="panel"><h2>@Ui.Chip("history","rose","chip--sm")Lịch sử kiểm tra</h2>
-                @if(view.Rounds.Count==0){<p>Hồ sơ chưa được kiểm tra lần nào.</p>}
-                @foreach(var round in view.Rounds){<details class="review-round" @key="round.Sequence"><summary>Nộp lần @(round.Revision) · @Labels.Status(round.Outcome) · @round.IssueCount mục cần xử lý</summary><p>@round.Note</p><div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Thông tin</th><th>Trên phiếu</th><th>Trên giấy tờ</th><th>Kết quả</th></tr></thead><tbody>@foreach(var item in round.Items){<tr class="@(item.Matches?"":"ocr-difference")"><td>@item.Field</td><td>@item.Declared</td><td>@item.Evidence</td><td>@(item.Matches?"Khớp / đủ":"Cần xử lý")</td></tr>}</tbody></table></div></details>}
+            <section class="panel"><h2>Lịch sử thẩm định của tôi</h2>
+                @if(view.Rounds.Count==0){<p>Chưa có lần thẩm định.</p>}
+                @foreach(var round in view.Rounds){<details class="review-round" @key="round.Sequence"><summary>Phiếu v@(round.Revision) · @Labels.Status(round.Outcome) · @round.IssueCount mục cần xử lý</summary><p>@round.Note</p><div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Trường</th><th>Phiếu khai</th><th>Giấy tờ</th><th>Kết quả</th></tr></thead><tbody>@foreach(var item in round.Items){<tr class="@(item.Matches?"":"ocr-difference")"><td>@item.Caption</td><td>@item.Declared</td><td>@item.Evidence
+                        @if(CorrectionGuide.Documents(item).Length>0)
+                        {
+                            <button class="small secondary evidence-link" type="button" data-field-id="@item.FieldId"
+                                aria-label="@($"Xem tệp · {item.Caption}")"
+                                @onclick="()=>fileDialog.Open(ReviewFileRequest.Saved(round,view.Version,item))">Xem tệp</button>
+                        }
+                    </td><td>@(item.Matches?"Khớp / đủ":"Cần xử lý")</td></tr>}</tbody></table></div></details>}
             </section>
-            <section class="panel"><h2>@Ui.Chip("clock","sky","chip--sm")Hoạt động của hồ sơ</h2><div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Thời gian</th><th>Hoạt động</th></tr></thead><tbody>@foreach(var entry in view.Timeline){<tr><td>@entry.Time.ToString("dd/MM/yyyy HH:mm:ss")</td><td>@entry.Action</td></tr>}</tbody></table></div></section>
+            <section class="panel"><h2>Nhật ký hồ sơ của tôi</h2><div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Thời gian</th><th>Hoạt động</th></tr></thead><tbody>@foreach(var entry in view.Timeline){<tr><td>@entry.Time.ToString("dd/MM/yyyy HH:mm:ss")</td><td>@entry.Action</td></tr>}</tbody></table></div></section>
         }
     }
-</main><footer class="app-footer"><div class="app-footer__inner"><p>Học viện Kỹ thuật và Công nghệ An ninh · Cổng thí sinh. Bản mô phỏng, chỉ nhập dữ liệu giả.</p></div></footer>
+<ReviewFileDialog Store="Store" @ref="fileDialog" />
+</main><footer>Đề tài CTDL&amp;GT · Cổng thí sinh mô phỏng · Không nhập dữ liệu cá nhân thật</footer>
 @code {
+    private SqliteWorkspaceStore Store=default!;
+    private Intake? intake;
+    private CandidateWorkspace Portal=default!;
+    private void RefreshIntake()=>intake=Store.CurrentIntake();
+    private ReviewFileDialog fileDialog=default!;
+    private DocumentArchive? archive;
+    private ElementReference stepHeading;
+    private bool UploadPending()
+    {
+        if(formOpen || archive?.HasPendingUpload!=true)return false;
+        status="Bạn có tệp chưa lưu. Hãy lưu hoặc bỏ tệp đã chọn trước khi tiếp tục.";
+        return true;
+    }
+    private CheckItem? activeCorrection;
+    private List<CorrectionRow> CurrentCorrections()
+    {
+        if(!formOpen || view?.Applicant is not {Status:FileStatus.NeedsCorrection} a || view.Rounds.Count==0 ||
+            view.Rounds[^1].ApplicantId!=a.Id || view.Rounds[^1].Revision!=a.Revision || draftRevision!=a.Revision)return [];
+        return CorrectionProgress.Compare(view.Rounds[^1],a,CurrentDraft());
+    }
+    private void OpenCorrection(CheckItem item)
+    {
+        if(view?.Applicant?.Status!=FileStatus.NeedsCorrection || item.Matches || view.Rounds.Count==0 ||
+            !view.Rounds[^1].Items.Contains(item) || CorrectionGuide.For(item.Field).Step==0)return;
+        if(!formOpen)BeginEdit();
+        var row=CurrentCorrections().Find(r=>r.Item==item);
+        if(row is null)return;
+        activeCorrection=item;
+        GoToIssue(new(row.Target.Step,row.Target.Field,""));
+    }
+    private void AfterScoreEdit()
+    {
+        if(activeCorrection is not null || view?.Applicant?.Status==FileStatus.NeedsCorrection)
+        {
+            ClearOtp();
+            exam.Declaration=false;
+            PersistDraft();
+        }
+    }
+    private void RestorePoint(CorrectionRow row)
+    {
+        if(!formOpen || step==5 || view?.Applicant is not Applicant a || !CurrentCorrections().Contains(row) ||
+            !Accounts.IsActive(actor) || !CorrectionProgress.RestoreNumber(view.Rounds[^1],a,CurrentDraft(),row))
+        {
+            status="Dữ liệu đã thay đổi. Xem lại ô điểm trước khi khôi phục.";
+            return;
+        }
+        ClearOtp();
+        status=PersistDraft()?"Đã khôi phục điểm theo phiếu trước. Kiểm tra và xác nhận lại ở bước 4.":draftStatus;
+    }
+    private async Task OpenUpload(string kind)
+    {
+        if(formOpen || view?.Applicant?.Status!=FileStatus.NeedsCorrection || archive is null || UploadPending())return;
+        status="";
+        await archive.OpenCandidateUpload(kind);
+    }
+    private bool revealStep;
+    private static readonly string[] Tips =
+    [
+        "Nhập họ tên và ngày sinh như trên học bạ. Số điện thoại đã gắn với phiên này.",
+        "Dùng mã căn cước bắt đầu bằng CC-MAU-. Chỉ điền phần nhập ngũ hoặc T11 nếu có.",
+        "Mỗi lớp có một bảng riêng. Nhập điểm cả năm từ 0 đến 10. Môn chưa có điểm để trống.",
+        "Kiểm tra ngành, tổ hợp và chứng chỉ, sau đó tích ô xác nhận cuối phiếu.",
+        "Đọc lại thông tin, gửi OTP mẫu rồi nhập 6 số trên màn hình. Quay lại sửa phiếu sẽ hủy OTP."
+    ];
+    private string StorageLabel => Store?.Provider == "SqlServer" ? "SQL Server" : "SQLite";
     private ClaimsPrincipal actor=new(new ClaimsIdentity());
     private CandidateIdentity? identity;
+    private string? approvedIdentity;
     private CandidateView? view;
     private Exam2026 exam=new();
     private DemoPhoneVerification otp=new();
     private string? otpDraft;
     private bool formOpen;
     private int step=1;
-    private static readonly string[] StepNames=["Thông tin cá nhân","Sơ tuyển và giấy tờ tùy thân","Quá trình học THPT","Đăng ký ngành và cam đoan","Kiểm tra lại và nộp"];
-    private void PreviousStep(){if(!formOpen||step<=1)return;if(step==5){otp=new();otpDraft=null;sms=code="";}step--;status="";focusStep=true;}
-    private ElementReference stepHeading; private bool focusStep, askCancel, interactive;
-    private void AskCancel()=>askCancel=true; private void KeepForm()=>askCancel=false;
+    private string? draftTag, savedDraftJson, observedDraftJson;
+    private string? focusField;
+    private bool focusPending,showChecklistAll;
+    private int draftRevision;
+    private string draftStatus="Phiếu nháp tự lưu sau khi nhập xong ô. Chỉ dùng dữ liệu mẫu.";
+    private readonly CancellationTokenSource draftStop=new();
+    private Task? draftLoop;
+    private bool disposed;
+    private static readonly string[] StepNames=["Thông tin cá nhân","Sơ tuyển & định danh","Quá trình học THPT","Dự tuyển & cam đoan","Rà soát & OTP"];
+    private void AfterPhoto()
+    {
+        ClearOtp();exam.Declaration=false;
+        status=PersistDraft()?"Đã cập nhật điểm. Kiểm tra lại và xác nhận phiếu ở bước 4.":draftStatus;
+    }
+    private void ClearOtp(){otp=new();otpDraft=null;sms=code="";}
+    private void FocusAfterRender(string? field=null){focusField=field;focusPending=true;}
+    private bool ReviewReady()
+    {
+        var own=Accounts.RequireCandidate(actor);
+        var issues=CandidateFormChecklist.Inspect(CurrentDraft(),own.Phone);
+        int errors=issues.Count(x=>x.BlocksReview);
+        if(errors>0)
+        {
+            showChecklistAll=true;
+            status=$"Chưa thể xác thực: còn {errors} mục cần sửa. Chọn Sửa ở danh sách kiểm tra để đến đúng bước.";
+            FocusAfterRender();PersistDraft();return false;
+        }
+        // Checklist assists navigation; existing domain validation remains authoritative.
+        RegistrationRules.Validate(new RegistrationDetails(birth,exam.Years[2].School,own.Phone,priority,exam));
+        if(string.IsNullOrWhiteSpace(name)||name.Trim().Length>100)throw new ArgumentException("Nhập họ tên mẫu hợp lệ.");
+        return true;
+    }
+    private void GoToIssue(FormChecklistItem item)
+    {
+        if(!formOpen||item.Step is <1 or >4)return;
+        try
+        {
+            Accounts.RequireCandidate(actor);
+            if(step==5)ClearOtp();
+            step=item.Step;showChecklistAll=false;status="";PersistDraft();FocusAfterRender(item.Field);
+        }
+        catch(Exception e){status=e.Message;}
+    }
+    private void PreviousStep()=>MoveTo(step-1);
+    private void NextStep()=>MoveTo(step+1);
+    private void MoveTo(int target)
+    {
+        if(!formOpen || target is <1 or >5 || target==step)return;
+        try
+        {
+            Accounts.RequireCandidate(actor);
+            if(target==5&&!ReviewReady())return;
+            if(step==5)ClearOtp();
+            step=target;
+            showChecklistAll=false;
+            status="";
+            PersistDraft();
+            revealStep=true;
+        }
+        catch(Exception e){status=e.Message;showChecklistAll=true;FocusAfterRender();}
+    }
+
+    private async Task UsePractice(PracticeCase sample)
+    {
+        if(identity is null || !formOpen || step!=1 || view?.Applicant is not null)return;
+        try
+        {
+            var before=SqliteWorkspaceStore.SerializeDraft(CurrentDraft());
+            var blank=new CandidateDraft("","","Nhóm A",RegistrationRules.NoPriority,new Exam2026{Identity=approvedIdentity??""},1);
+            if(before!=SqliteWorkspaceStore.SerializeDraft(blank) &&
+               !await JS.InvokeAsync<bool>("confirm","Thay nội dung phiếu đang nhập bằng hồ sơ mẫu?"))return;
+            if(!formOpen || step!=1 || view?.Applicant is not null ||
+                before!=SqliteWorkspaceStore.SerializeDraft(CurrentDraft()))return;
+            var own=Accounts.RequireCandidate(actor);
+            var draft=PracticeProfiles.Create(sample,own.ApplicantId);
+            if(approvedIdentity is not null)draft.Exam.Identity=approvedIdentity;
+            ClearOtp();
+            (name,birth,group,priority,exam)=(draft.Name,draft.Birth,draft.Group,draft.Priority,draft.Exam);
+            showChecklistAll=false;
+            status=PersistDraft() ? $"Đã điền {name}. Kiểm tra phiếu, chọn bước 4 để xác nhận." : draftStatus;
+        }
+        catch(JSDisconnectedException){}
+        catch(Exception e){status=e.Message;}
+    }
+
+    private string status="", name="",birth="",group="Nhóm A",priority=RegistrationRules.NoPriority,sms="",code="",note="";
+    protected override async Task OnInitializedAsync()
+    {
+        actor=(await AuthState.GetAuthenticationStateAsync()).User;
+        try
+        {
+            Store=Intakes.For(actor);Portal=new(Store,Accounts);
+            Refresh();
+        }
+        catch(Exception){status="Không mở được đợt tuyển sinh. Hãy đăng nhập lại.";}
+    }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if(firstRender)interactive=true;
-        // Move focus to the new step's heading so keyboard and screen-reader users start at the top of the step.
-        if(focusStep&&formOpen){focusStep=false;try{await stepHeading.FocusAsync();}catch(Exception e) when(e is JSException or InvalidOperationException){}}
+        if(firstRender)draftLoop=AutosaveAsync(draftStop.Token);
+        if(revealStep && formOpen)
+        {
+            revealStep=false;
+            try{await stepHeading.FocusAsync();}
+            catch(JSDisconnectedException){}
+            catch(JSException){}
+        }
+        if(focusPending)
+        {
+            focusPending=false;
+            try{await JS.InvokeVoidAsync("focusCandidateChecklistField",focusField);}
+            catch(JSDisconnectedException){}
+            catch(JSException){}
+        }
     }
-    private void ClearGuard(){if(!interactive)return;_=JS.InvokeVoidAsync("clearUnsavedGuard").AsTask().ContinueWith(_=>{},TaskScheduler.Default);}
-    private void NextStep(){if(!formOpen||step>=5)return;try{Accounts.RequireCandidate(actor);if(step==4){if(string.IsNullOrWhiteSpace(name)||name.Trim().Length>100)throw new ArgumentException("Hãy nhập họ tên (tối đa 100 ký tự) ở bước 1.");var own=Accounts.RequireCandidate(actor);RegistrationRules.ValidateNew(new RegistrationDetails(birth,exam.Years[2].School,own.Phone,priority,exam));}step++;status="";focusStep=true;}catch(Exception e){status=e.Message;}}
-
-    private string status="", name="",birth="",password="",priority=RegistrationRules.NoPriority,sms="",code="",note="";
-    protected override async Task OnInitializedAsync(){actor=(await AuthState.GetAuthenticationStateAsync()).User;Refresh();}
-    private void Refresh(){try{identity=Accounts.RequireCandidate(actor);view=Portal.Load(actor);CancelForm();status="Đã cập nhật tiến độ.";}catch(Exception e){view=null;status=e.Message;}}
-    private void CancelForm(){formOpen=false;askCancel=false;step=1;otp=new();otpDraft=null;sms=code=password="";ClearGuard();}
-    private void BeginNew(){if(view?.Applicant is not null)return;if(!Accounts.IsActive(actor)){status="Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";return;}exam=new();name=birth="";priority=RegistrationRules.NoPriority;CancelForm();formOpen=true;}
-    private void BeginEdit(){if(view?.Applicant is not Applicant a || a.Status!=FileStatus.NeedsCorrection || a.Registration is not RegistrationDetails d)return;if(!Accounts.IsActive(actor)){status="Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";return;}name=a.Name;birth=d.BirthDate;priority=d.Priority;exam=d.Form2026?.Copy()??new();CancelForm();formOpen=true;}
-    private void FillSample(){if(identity is null||view?.Applicant is not null)return;name="Thí sinh giả lập "+identity.ApplicantId;birth="2008-01-01";exam=Exam2026.Sample();exam.Identity="CC-MAU-"+identity.ApplicantId;exam.ExamNumber="SBD-MAU-"+identity.ApplicantId;priority=RegistrationRules.NoPriority;}
+    private async Task AutosaveAsync(CancellationToken token)
+    {
+        using var timer=new PeriodicTimer(TimeSpan.FromSeconds(2));
+        try
+        {
+            while(await timer.WaitForNextTickAsync(token))
+                await InvokeAsync(()=>
+                {
+                    if(disposed||!formOpen)return;
+                    string before=draftStatus;string? prior=observedDraftJson;PersistDraft();
+                    if(before!=draftStatus||prior!=observedDraftJson)StateHasChanged();
+                });
+        }
+        catch(OperationCanceledException) when(token.IsCancellationRequested){}
+        catch(ObjectDisposedException) when(disposed){}
+        catch(InvalidOperationException) when(disposed){}
+    }
+    public async ValueTask DisposeAsync()
+    {
+        disposed=true;draftStop.Cancel();
+        if(draftLoop is not null)await draftLoop;
+        draftStop.Dispose();
+    }
+    private CandidateDraft CurrentDraft()=>new(name,birth,group,priority,exam,step);
+    private bool PersistDraft()
+    {
+        if(!formOpen)return false;
+        try
+        {
+            var data=CurrentDraft();
+            string json=SqliteWorkspaceStore.SerializeDraft(data);observedDraftJson=json;
+            if(json==savedDraftJson)return true;
+            var saved=Portal.SaveDraft(actor,draftRevision,data,draftTag);
+            draftTag=saved.Tag;savedDraftJson=json;
+            draftStatus="Đã lưu nháp lúc "+saved.SavedUtc.ToLocalTime().ToString("HH:mm:ss")+". Bạn có thể đăng nhập lại trong 7 ngày để mở nháp. OTP không được lưu.";
+            return true;
+        }
+        catch(UnauthorizedAccessException){draftStatus="Chưa lưu nháp: phiên hết hạn. Hãy đăng nhập lại.";}
+        catch(InvalidOperationException e){draftStatus="Chưa lưu nháp: "+e.Message;}
+        catch(ArgumentException e){draftStatus="Chưa lưu nháp: "+e.Message;}
+        catch(Microsoft.Data.Sqlite.SqliteException){draftStatus="Chưa lưu nháp: kho đang bận. Hệ thống sẽ thử lại.";}
+        catch(System.Text.Json.JsonException){draftStatus="Chưa lưu nháp: dữ liệu không hợp lệ.";}
+        return false;
+    }
+    private void Refresh()
+    {
+        if(UploadPending())return;
+        try
+        {
+            RefreshIntake();identity=Accounts.RequireCandidate(actor);approvedIdentity=Portal.ApprovedIdentity(actor);view=Portal.Load(actor);ResetForm();
+            var saved=Portal.LoadDraft(actor);
+            if(saved is not null)
+            {
+                if(saved.BaseRevision!=(view.Applicant?.Revision??0))throw new InvalidOperationException("Hồ sơ vừa thay đổi. Tải lại trang.");
+                var d=saved.Data;name=d.Name;birth=d.Birth;group=d.Group;priority=d.Priority;exam=d.Exam;step=d.Step;
+                draftRevision=saved.BaseRevision;draftTag=saved.Tag;observedDraftJson=savedDraftJson=SqliteWorkspaceStore.SerializeDraft(d);formOpen=true;
+                draftStatus="Đã khôi phục phiếu nháp. Xác thực OTP lại trước khi nộp.";
+                status=$"Đã khôi phục phiếu nháp từ {StorageLabel}.";
+            }
+            else status="Đã nạp tiến độ.";
+        }
+        catch(Exception e){view=null;status=e.Message;}
+    }
+    private void ResetForm()
+    {
+        formOpen=false;step=1;activeCorrection=null;ClearOtp();
+        draftTag=savedDraftJson=observedDraftJson=null;draftRevision=0;
+        revealStep=focusPending=showChecklistAll=false;focusField=null;
+        draftStatus="Phiếu nháp tự lưu sau khi nhập xong ô. Chỉ dùng dữ liệu mẫu.";
+    }
+    private async Task CancelForm()
+    {
+        try
+        {
+            if(!await JS.InvokeAsync<bool>("confirm","Hủy và xóa phiếu nháp đã lưu?"))return;
+            Portal.DeleteDraft(actor,draftTag);ResetForm();status="Đã xóa phiếu nháp.";
+        }
+        catch(JSDisconnectedException){}
+        catch(Exception e){status="Chưa xóa phiếu nháp: "+e.Message;}
+    }
+    private void BeginNew()
+    {
+        if(view?.Applicant is not null)return;
+        if(!Accounts.IsActive(actor)){status="Phiên hết hạn. Hãy đăng nhập lại.";return;}
+        ResetForm();exam=new(){Identity=approvedIdentity??""};name=birth="";group="Nhóm A";priority=RegistrationRules.NoPriority;formOpen=true;status="";revealStep=true;PersistDraft();
+    }
+    private void BeginEdit()
+    {
+        if(formOpen || UploadPending())return;
+        if(view?.Applicant is not Applicant a || a.Status!=FileStatus.NeedsCorrection || a.Registration is not RegistrationDetails d)return;
+        if(!Accounts.IsActive(actor)){status="Phiên hết hạn. Hãy đăng nhập lại.";return;}
+        ResetForm();name=a.Name;birth=d.BirthDate;group=a.Group;priority=d.Priority;exam=d.Form2026?.Copy()??new();
+        // A revised declaration needs fresh confirmation. Keep the original application unchanged.
+        exam.Declaration=false;
+        draftRevision=a.Revision;formOpen=true;status="";revealStep=true;PersistDraft();
+    }
+    private void FillSample(){if(identity is null||view?.Applicant is not null)return;name="Thí sinh giả lập "+identity.ApplicantId;birth="2008-01-01";exam=Exam2026.Sample();exam.Identity=approvedIdentity??("CC-MAU-"+identity.ApplicantId);exam.ExamNumber="SBD-MAU-"+identity.ApplicantId;priority=RegistrationRules.NoPriority;}
     private void FillIncomplete(){FillSample();var y=exam.Years[2];y.Period=SchoolYear.FirstSemester;y.Academic=y.Conduct="";Array.Clear(y.Marks,0,y.Marks.Length);}
     private Applicant RegistrationDraft()
     {
         var own=Accounts.RequireCandidate(actor);
         var details=new RegistrationDetails(birth,exam.Years[2].School,own.Phone,priority,exam.Copy());
-        // Group and scores are derived from the form on the server (combination, 3-year averages).
-        return new Applicant(own.ApplicantId,name,exam.Combination,0,0,0,false,Registration:details);
+        var y=exam.Years[2];
+        return new Applicant(own.ApplicantId,name,group,y.Marks[0]??0,y.Marks[1]??0,y.Marks[2]??0,false,Registration:details);
     }
     private static string DraftKey(Applicant a)=>System.Text.Json.JsonSerializer.Serialize(a);
     private bool DraftVerified(){try{return identity is not null && otp.IsVerified(identity.ApplicantId,identity.Phone)&&otpDraft==DraftKey(RegistrationDraft());}catch(ArgumentException){return false;}catch(UnauthorizedAccessException){return false;}}
-    private void RequestOtp(){if(!formOpen||step!=5)return;try{var own=Accounts.RequireCandidate(actor);var draft=RegistrationDraft();RegistrationRules.ValidateNew(draft.Registration!);if(string.IsNullOrWhiteSpace(draft.Name)||draft.Name.Trim().Length>100)throw new ArgumentException("Hãy nhập họ tên hợp lệ.");if(!Accounts.VerifyPassword(actor,password))throw new InvalidOperationException("Sai mật khẩu tài khoản.");sms=otp.Issue(own.ApplicantId,own.Phone);otpDraft=DraftKey(draft);code="";status="Đã gửi mã OTP. Mã hiện trong ô tin nhắn.";}catch(Exception e){status=e.Message;}finally{password="";}}
-    private string DraftScore()
-    {
-        if(AdmissionScoring.Find(exam.Combination) is null)return "Chưa chọn tổ hợp";
-        if(!AdmissionScoring.HasAllScores(exam))return "Chưa đủ điểm cả năm của ba môn tổ hợp, chưa xếp hạng được";
-        var s=AdmissionScoring.SubjectScores(exam);decimal sum=s[0]!.Value+s[1]!.Value+s[2]!.Value;
-        decimal bonus=AdmissionScoring.Bonus(sum,new RegistrationDetails(birth,exam.Years[2].School,identity?.Phone??"",priority,exam));
-        return $"{sum:0.00} + ưu tiên {bonus:0.00} = {sum+bonus:0.00} (ưu tiên đối tượng chỉ tính khi giấy tờ được xác nhận)";
-    }
-    private void ConfirmOtp(){if(!formOpen||step!=5)return;try{var own=Accounts.RequireCandidate(actor);bool ok=otp.Confirm(code,own.ApplicantId,own.Phone);code="";if(ok)sms="";status=ok?"Mã OTP đúng. Bạn có thể nộp phiếu.":"Mã OTP sai hoặc đã hết hạn. Hãy kiểm tra lại hoặc lấy mã mới.";}catch(Exception e){status=e.Message;}}
-    private void Submit(){if(view is null||!formOpen||step!=5)return;try{var a=RegistrationDraft();if(!DraftVerified())throw new InvalidOperationException("Phiếu đã thay đổi hoặc mã OTP đã hết hạn. Hãy lấy mã mới.");view=Portal.Submit(actor,view.Version,a,otp);CancelForm();status="Đã nộp phiếu. Hồ sơ đang chờ cán bộ kiểm tra.";}catch(Exception e){status=e.Message;}}
-    private void Supplement(){if(view is null)return;try{view=Portal.Supplement(actor,view.Version,note);note="";CancelForm();status="Đã gửi bổ sung. Hồ sơ sẽ được kiểm tra lại.";}catch(Exception e){status=e.Message;}}
+    private void RequestOtp(){if(!formOpen||step!=5)return;try{if(!ReviewReady())return;var own=Accounts.RequireCandidate(actor);var draft=RegistrationDraft();sms=otp.Issue("Demo@12345",own.ApplicantId,own.Phone);otpDraft=DraftKey(draft);code="";status="Đã tạo OTP điện thoại mô phỏng.";}catch(Exception e){status=e.Message;}}
+    private void ConfirmOtp(){if(!formOpen||step!=5)return;try{var own=Accounts.RequireCandidate(actor);bool ok=otp.Confirm(code,own.ApplicantId,own.Phone);code="";if(ok)sms="";status=ok?"OTP hợp lệ.":"OTP sai, hết hạn hoặc quá số lần thử.";}catch(Exception e){status=e.Message;}}
+    private Guid submitKey=Guid.NewGuid(),supplementKey=Guid.NewGuid();
+    private void Submit(){if(view is null||!formOpen||step!=5)return;try{if(!ReviewReady())return;var a=RegistrationDraft();if(!DraftVerified())throw new InvalidOperationException("Phiếu đã thay đổi hoặc OTP hết hiệu lực. Xác thực lại nội dung mới.");if(!PersistDraft())throw new InvalidOperationException("Không thể lưu phiếu nháp hiện tại. Kiểm tra thông báo trên phiếu.");var latest=Portal.Load(actor);if((latest.Applicant?.Revision??0)!=draftRevision||latest.Applicant?.Status!=view.Applicant?.Status)throw new InvalidOperationException("Trạng thái hồ sơ đã thay đổi. Tải lại trang.");view=Portal.Submit(actor,latest.Version,a,otp,draftTag,submitKey,firstSubmission:draftRevision==0);submitKey=Guid.NewGuid();ResetForm();status=$"Đã lưu phiếu vào {StorageLabel} và đưa vào cuối FIFO.";}catch(Exception e){status=e.Message;}}
+    private void Supplement(){if(view is null || UploadPending())return;try{view=Portal.Supplement(actor,view.Version,note,supplementKey);supplementKey=Guid.NewGuid();note="";ResetForm();status="Đã ghi nhận bổ sung và đưa lại vào FIFO.";}catch(Exception e){status=e.Message;}}
 }

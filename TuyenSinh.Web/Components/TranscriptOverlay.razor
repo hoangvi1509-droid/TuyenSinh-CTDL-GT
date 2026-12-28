@@ -1,0 +1,94 @@
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Forms
+@inject LocalOcrService Ocr
+@inject IJSRuntime JS
+@implements IDisposable
+
+<section class="grade-overlay" aria-label="Vị trí điểm cần đối chiếu">
+    <h4>Điểm cần xem trên bản gốc · Trang @Page</h4>
+    @if(Map is null || Map.Compared==0)
+    {
+        <p>Chưa đủ tọa độ hoặc chưa có điểm khai tương ứng. Mở bản gốc và kiểm tra thủ công.</p>
+    }
+    else if(Map.Differences.Count==0)
+    {
+        <p>Chưa thấy chênh lệch trong @Map.Compared ô so được. Các ô khác vẫn cần kiểm tra.</p>
+    }
+    else
+    {
+        <p>Có @Map.Differences.Count ô khác phiếu trong @Map.Compared ô so được. Chọn một dòng để phóng to. Khung số chỉ là gợi ý từ OCR.</p>
+        <canvas @ref="overview" hidden="@(!ready)" aria-label="Trang gốc với các ô chênh lệch được đánh số"></canvas>
+        <canvas @ref="detail" hidden="@(!ready)" aria-label="Phóng to ô đang kiểm tra"></canvas>
+        <p role="status">@status</p>
+        @for(int i=0;i<Map.Differences.Count;i++)
+        {
+            int index=i;
+            var gap=Map.Differences[i];
+            <button type="button" class="secondary grade-gap" disabled="@(!ready)" aria-pressed="@(index==selected?"true":"false")"
+                    @onclick="()=>Focus(index)">
+                <strong>@(i+1). @Exam2026.Subjects[gap.Cell.Subject] · @gap.Cell.Label</strong>
+                <span>Phiếu @Score(gap.Declared) · Ảnh @Score(gap.Cell.Mark)</span>
+            </button>
+        }
+    }
+</section>
+
+@code {
+    [Parameter] public GradeMap? Map {get;set;}
+    [Parameter] public DocumentContent? Stored {get;set;}
+    [Parameter] public IBrowserFile? Local {get;set;}
+    [Parameter] public ElementReference SourceRoot {get;set;}
+    [Parameter] public int Page {get;set;}
+    private readonly CancellationTokenSource lifetime=new();
+    private ElementReference overview,detail;
+    private bool ready,disposed;
+    private int selected=-1;
+    private string status="Đang kiểm tra kích thước trang gốc…";
+    private const string Fallback="Không thể xác nhận vị trí trên ảnh này. Xem trực tiếp bản gốc.";
+    private static string Score(decimal n)=>n.ToString("0.0",CultureInfo.GetCultureInfo("vi-VN"));
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if(!first || Map is null || Map.Differences.Count==0)return;
+        try
+        {
+            Ocr.Trace("overlay-start");
+            var boxes=Map.Differences.Select(d=>new SourceBox(d.Cell.X,d.Cell.Y,d.Cell.Width,d.Cell.Height)).ToArray();
+            if(Stored is null && Local is not null && !Local.Name.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase))
+            {
+                // The same image is already present in the browser file input. Avoid another upload and download.
+                ready=await JS.InvokeAsync<bool>("tsMarkLocalSheet",lifetime.Token,overview,SourceRoot,
+                    Local.Name,Local.Size,Map.Width,Map.Height,boxes);
+            }
+            else
+            {
+                byte[] image=Stored is not null ? await Ocr.PageImage(Stored,Page,lifetime.Token)
+                    : await Ocr.LocalPageImage(Local!,Page,lifetime.Token);
+                if(disposed)return;
+                using var content=new DotNetStreamReference(new MemoryStream(image,writable:false));
+                ready=await JS.InvokeAsync<bool>("tsMarkSheet",lifetime.Token,overview,content,Map.Width,Map.Height,boxes);
+            }
+            Ocr.Trace(ready?"overlay-ready":"overlay-fallback");
+            if(ready && !disposed)await Focus(0);
+            else status=Fallback;
+        }
+        catch(Exception){Ocr.Trace("overlay-error");ready=false;status=Fallback;}
+        if(!disposed)StateHasChanged();
+    }
+    private async Task Focus(int index)
+    {
+        if(!ready || disposed || Map is null || index<0 || index>=Map.Differences.Count)return;
+        try
+        {
+            if(await JS.InvokeAsync<bool>("tsMarkDetail",lifetime.Token,overview,detail,index))
+            {
+                selected=index;
+                var gap=Map.Differences[index];
+                status=$"Ô {index+1} · {Exam2026.Subjects[gap.Cell.Subject]} · {gap.Cell.Label} · Phiếu {Score(gap.Declared)} · Ảnh {Score(gap.Cell.Mark)}";
+                return;
+            }
+        }
+        catch(Exception){}
+        ready=false;status=Fallback;
+    }
+    public void Dispose(){disposed=true;lifetime.Cancel();lifetime.Dispose();}
+}

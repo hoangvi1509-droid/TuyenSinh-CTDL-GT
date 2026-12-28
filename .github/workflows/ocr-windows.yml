@@ -1,0 +1,50 @@
+name: Windows OCR smoke
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ocr-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-jpeg:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install native OCR
+        shell: pwsh
+        run: |
+          choco install tesseract -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "Tesseract install failed" }
+          $exe=Join-Path $env:ProgramFiles 'Tesseract-OCR\tesseract.exe'
+          if (!(Test-Path $exe)) { $exe=(Get-Command tesseract.exe -ErrorAction Stop).Source }
+          $lang=Join-Path $env:RUNNER_TEMP 'tessdata'
+          New-Item -ItemType Directory -Force $lang | Out-Null
+          foreach ($name in @('eng','vie')) {
+            Invoke-WebRequest "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/$name.traineddata" -OutFile (Join-Path $lang "$name.traineddata")
+          }
+          "Ocr__Tesseract=$exe" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "TESSDATA_PREFIX=$lang" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          & $exe --version
+      - name: Make JPEG from synthetic sample
+        shell: pwsh
+        run: |
+          pip install pillow
+          python -c "from PIL import Image; Image.open('Data/OcrDemo/Bang_CaNam_gia_lap.png').convert('RGB').save('ocr-sample.jpg', quality=100, subsampling=0)"
+      - name: Windows C# OCR and JPEG regression
+        shell: pwsh
+        run: |
+          & $env:Ocr__Tesseract --list-langs
+          dotnet run --project Tools/OcrWindowsSmoke/OcrWindowsSmoke.csproj -c Release -- ocr-sample.jpg
+          if ($LASTEXITCODE -ne 0) { throw "Windows OCR regression failed" }

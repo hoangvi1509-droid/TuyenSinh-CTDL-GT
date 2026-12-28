@@ -1,0 +1,146 @@
+@implements IDisposable
+@inject LocalOcrService Ocr
+@inject DemoAccounts Accounts
+@inject IJSRuntime JS
+
+<section class="panel bundle-review">
+    <h2>Đối chiếu tự động</h2>
+    <p>Đọc các tệp của phiếu v@(Applicant.Revision) trên máy chủ cục bộ. Kiểm tra kết quả với bản gốc trước khi ghi thẩm định.</p>
+    <div class="actions">
+        <FocusedReview @ref="desk" Store="Store" Actor="Actor" Applicant="Applicant" Evidence="Evidence" OnApplied="OnApplied" Version="Version" Token="@Token" />
+        <button class="scan-bundle" disabled="@(busy || drawing)" @onclick="Scan">@(busy?"Đang đọc…":"Đối chiếu toàn bộ chứng từ")</button>
+        @if(busy){<button class="secondary" @onclick="()=>scan?.Cancel()">Dừng đọc</button>}
+    </div>
+    <p class="scan-progress" aria-live="polite">@status</p>
+    @if(warnings.Count>0)
+    {
+        <details class="bundle-warnings"><summary>@warnings.Count ghi chú về tệp cần xem</summary>
+            <ul>@foreach(var warning in warnings){<li>@warning</li>}</ul>
+        </details>
+    }
+    @if(rows.Count>0 && !busy)
+    {
+        <p class="scan-count"><strong>@rows.Count(r=>r.State=="difference") lệch</strong> · @rows.Count(r=>r.State=="conflict") mâu thuẫn · @rows.Count(r=>r.State=="match") khớp · @rows.Count(r=>r.State=="manual") cần kiểm tra</p>
+        <label class="check"><input type="checkbox" @bind="all" /> Hiện cả mục khớp và mục cần kiểm tra thủ công</label>
+        <div class="bundle-compare">
+            <div class="scan-rows" tabindex="0" aria-label="Kết quả đọc theo mục">
+                @foreach(var row in rows.Where(r=>all || r.State is "difference" or "conflict"))
+                {
+                    <article data-scan-field="@row.Check.FieldId" data-state="@row.State">
+                        <strong>@row.Check.Caption</strong> · @StateName(row.State)
+                        <p>@(row.Check.FieldId is "family.name" or "family.reference"?"Giấy chứng nhận":"Phiếu") <b>@row.Check.Declared</b> · Đối chiếu <b>@row.Check.Evidence</b></p>
+                        @foreach(var source in row.Sources)
+                        {
+                            <button class="secondary small scan-locate" disabled="@drawing" @onclick="()=>Show(source)">Xem @source.Value · Tệp #@source.File · Trang @source.Page</button>
+                        }
+                    </article>
+                }
+                @if(!all && !rows.Any(r=>r.State is "difference" or "conflict")){<p>Chưa thấy chênh lệch ở phần đọc được. Mở các mục còn lại để kiểm tra.</p>}
+            </div>
+            <div class="scan-picture">
+                <p class="scan-caption" aria-live="polite">@caption</p>
+                @if(shown && highlighted is { } point)
+                {
+                    <button class="small secondary transfer-focus" @onclick="()=>desk.Open(point)">Mở ô này trong bàn đối chiếu</button>
+                }
+                <canvas @ref="canvas" hidden="@(!shown)" aria-label="Ảnh chứng từ gốc có đánh dấu vị trí đọc"></canvas>
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=default!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=default!;
+    [Parameter,EditorRequired] public Applicant Applicant {get;set;}=default!;
+    [Parameter] public long Version {get;set;}
+    [Parameter] public string Token {get;set;}="";
+    [Parameter,EditorRequired] public ExtendedEvidence Evidence {get;set;}=default!;
+    [Parameter] public EventCallback OnApplied {get;set;}
+    private FocusedReview desk=default!;
+    private DetectedField? highlighted;
+    private CancellationTokenSource? scan;
+    private readonly CancellationTokenSource lifetime=new();
+    private bool busy,drawing,shown,all;
+    private ElementReference canvas;
+    private List<ScanFinding> rows=[];
+    private List<string> warnings=[];
+    private string status="",caption="";
+    private static string StateName(string state)=>state switch{"difference"=>"Có chênh lệch","match"=>"Khớp","conflict"=>"Nhiều giá trị",_=>"Cần kiểm tra"};
+    private void Guard()
+    {
+        lifetime.Token.ThrowIfCancellationRequested();
+        var view=new StaffReviewWorkflow(Store,Accounts).Load(Actor,Token);
+        if(!view.OwnsHold || view.Hold?.ApplicantId!=Applicant.Id || view.Hold.Revision!=Applicant.Revision)
+            throw new UnauthorizedAccessException();
+    }
+    private async Task Scan()
+    {
+        if(busy || drawing)return;
+        using var run=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        scan=run;busy=true;shown=false;rows.Clear();warnings.Clear();all=false;
+        try
+        {
+            Guard();
+            var docs=Store.Documents(Version,Applicant.Id).Where(d=>d.Revision==Applicant.Revision).ToList();
+            var found=new List<DetectedField>();
+            foreach(var doc in docs)
+            {
+                run.Token.ThrowIfCancellationRequested();Guard();
+                var file=Store.GetDocument(Version,Applicant.Id,doc.Id);
+                if(file.Info.Revision!=Applicant.Revision)throw new UnauthorizedAccessException();
+                int? count;
+                try{count=await Ocr.StoredPageCount(file,run.Token);}
+                catch(InvalidOperationException){count=null;}
+                if(count is null || count>30)warnings.Add($"Tệp #{doc.Id} · chỉ đọc {(count is null?"trang đầu":"30 trang đầu")}. Kiểm tra phần còn lại.");
+                for(int page=1;page<=Math.Min(30,count??1);page++)
+                {
+                    run.Token.ThrowIfCancellationRequested();Guard();
+                    status=$"Tệp #{doc.Id} · {doc.Kind} · Trang {page}/{count?.ToString()??"?"}";StateHasChanged();
+                    try
+                    {
+                        var data=await Ocr.ReadStoredAsync(file,page,run.Token);
+                        var proposed=DocumentPreflight.Inspect(new(null,[data.Text])).Kind;
+                        if(proposed is not null && proposed!=doc.Kind)
+                        {
+                            warnings.Add($"Tệp #{doc.Id}, trang {page} có thể là {proposed}. Kiểm tra lại loại trước khi so sánh.");continue;
+                        }
+                        var fields=AutomaticReview.Extract(doc.Kind,doc.Id,page,data);
+                        if(fields.Count==0)warnings.Add($"Tệp #{doc.Id}, trang {page} · cần đọc thủ công.");
+                        found.AddRange(fields);
+                    }
+                    catch(InvalidOperationException){warnings.Add($"Tệp #{doc.Id}, trang {page} · chưa đọc được. Kiểm tra ảnh và công cụ OCR.");}
+                }
+            }
+            run.Token.ThrowIfCancellationRequested();Guard();
+            var current=Store.Documents(Version,Applicant.Id).Where(d=>d.Revision==Applicant.Revision).ToList();
+            if(!docs.SequenceEqual(current)){status="Danh sách tệp vừa thay đổi. Đọc lại trước khi đối chiếu.";return;}
+            rows=AutomaticReview.Compare(Applicant,found);
+            status=$"Đã rà soát {docs.Count} tệp · {found.Count} giá trị nhận dạng. Chưa thay đổi phiếu hay ghi kết quả.";
+            caption="Chọn giá trị trong danh sách để mở ảnh và vị trí đọc.";
+        }
+        catch(OperationCanceledException){status="Đã dừng. Không dùng kết quả đọc dở.";}
+        catch(Exception){status="Chưa hoàn thành. Kiểm tra quyền giữ hồ sơ và tải lại danh sách.";}
+        finally{busy=false;scan=null;}
+    }
+    private async Task Show(DetectedField field)
+    {
+        if(busy || drawing || !rows.Any(r=>r.Sources.Contains(field)))return;
+        drawing=true;shown=false;
+        try
+        {
+            Guard();
+            var file=Store.GetDocument(Version,Applicant.Id,field.File);
+            if(file.Info.Revision!=Applicant.Revision)throw new UnauthorizedAccessException();
+            byte[] image=await Ocr.PageImage(file,field.Page,lifetime.Token);
+            Guard();
+            using var content=new DotNetStreamReference(new MemoryStream(image,false));
+            int result=await JS.InvokeAsync<int>("tsShowRegion",canvas,content,field.Box);
+            highlighted=field;shown=result>0;
+            caption=$"{file.Info.Kind} · Trang {field.Page} · "+(result==2?"Khung đỏ là vị trí đọc.":result==1?"Chưa định vị được. Xem cả trang.":"Không mở được ảnh.");
+        }
+        catch(Exception){caption="Kiểm tra phiên thẩm định và tệp gốc.";}
+        finally{drawing=false;}
+    }
+    public void Dispose(){lifetime.Cancel();lifetime.Dispose();}
+}

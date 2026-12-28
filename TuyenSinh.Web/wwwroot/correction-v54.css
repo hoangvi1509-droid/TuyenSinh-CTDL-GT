@@ -1,0 +1,19 @@
+.candidate-main .correction-list { background:var(--subtle); border:1px solid var(--line); color:var(--ink); padding:16px; border-radius:var(--r-panel); }
+.correction-list .review-issues { display:grid; list-style:none; padding:0; gap:12px; margin:10px 0 0; }
+.correction-list .review-issues li { background:var(--paper); border:1px solid var(--line); padding:16px; border-radius:var(--r-ctl); margin:0; }
+.correction-list .review-issues li>strong { color:var(--st-fix); }
+.correction-list .actions { flex-wrap:wrap; gap:10px; margin:6px 0; }
+.correction-list .actions button { text-align:left; white-space:normal; height:auto; min-height:42px; }
+.correction-values { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0; }
+.correction-values span { color:var(--muted); font-size:14px; }
+.correction-values b { color:var(--ink); display:block; font-size:16px; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.correction-reminder { margin:14px 0; }
+.correction-reminder summary { cursor:pointer; font-weight:600; color:var(--seal-text); padding:8px 0; }
+@media(min-width:900px) {
+  .correction-list .review-issues { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:520px) {
+  .candidate-main .correction-list { padding:10px; }
+  .correction-list .review-issues li { padding:12px; }
+  .correction-list .actions button { max-width:100%; width:100%; }
+}

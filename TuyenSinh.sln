@@ -8,6 +8,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TuyenSinh.Web", "TuyenSinh.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TuyenSinh.Tests", "TuyenSinh.Tests\TuyenSinh.Tests.csproj", "{6013B18E-EA71-459E-84EE-5E7D6A96C542}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TuyenSinh.SqlSandbox", "TuyenSinh.SqlSandbox\TuyenSinh.SqlSandbox.csproj", "{214B21ED-4ECA-49DB-86A9-59DF8294D3FF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -26,5 +28,9 @@ Global
 		{6013B18E-EA71-459E-84EE-5E7D6A96C542}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6013B18E-EA71-459E-84EE-5E7D6A96C542}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6013B18E-EA71-459E-84EE-5E7D6A96C542}.Release|Any CPU.Build.0 = Release|Any CPU
+		{214B21ED-4ECA-49DB-86A9-59DF8294D3FF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{214B21ED-4ECA-49DB-86A9-59DF8294D3FF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{214B21ED-4ECA-49DB-86A9-59DF8294D3FF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{214B21ED-4ECA-49DB-86A9-59DF8294D3FF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

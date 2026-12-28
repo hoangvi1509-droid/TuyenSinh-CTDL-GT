@@ -1,0 +1,10 @@
+.intake-banner { padding:14px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px 18px; background:var(--seal-soft); color:var(--seal-text); border-radius:var(--r-ctl); margin-bottom:16px; overflow-wrap:anywhere; }
+.intake-banner span { font-size:.9rem; color:var(--ink); }
+.intake-manager>summary { font-size:1.12rem; font-weight:650; color:var(--seal-text); cursor:pointer; }
+.intake-editor { display:grid; grid-template-columns:1fr 1fr 1fr auto auto; align-items:end; gap:12px; padding:16px; background:var(--subtle); border-radius:var(--r-ctl); }
+.intake-editor label,.intake-editor input { width:100%; min-width:0; }
+.intake-manager .actions { flex-wrap:wrap; margin:12px 0; }
+.intake-manager td { overflow-wrap:anywhere; white-space:normal; }
+.intake-manager p[role=status] { color:var(--seal-text); font-weight:600; }
+@media(max-width:1050px){ .intake-editor {grid-template-columns:minmax(0,1fr) minmax(0,1fr);} }
+@media(max-width:650px){ .intake-editor {grid-template-columns:minmax(0,1fr);} }
