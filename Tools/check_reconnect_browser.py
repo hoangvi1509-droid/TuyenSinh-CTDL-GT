@@ -285,10 +285,22 @@ with sync_playwright() as p:
         watch.locator("summary").click()
         expect(watch.get_by_role("link",name="Kiểm tra danh sách cấp mã")).to_have_attribute("href","/admin/candidate-roster?intake=0")
         for width in (390,1280):
-            admin.set_viewport_size({"width":width,"height":900})
+            admin.set_viewport_size({"width":width,"height":844 if width==390 else 900})
+            watch.evaluate("e=>e.scrollIntoView({block:'start',behavior:'instant'})")
             assert watch.evaluate("e=>e.scrollWidth<=e.clientWidth+2"), "Registration monitor overflow"
+            assert watch.evaluate("""e=>['h2','.report-heading button','.reg-signal strong'].every(selector=>{
+                const item=e.querySelector(selector), rect=item.getBoundingClientRect();
+                const point=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+                return point && item.contains(point) && rect.top>=document.querySelector('.topbar').getBoundingClientRect().bottom;
+            })"""), "Registration controls must be visible below the sticky header"
             if provider=="SQL Server":
+                # The expanded section is taller than a phone. Capture the entire section
+                # after the real viewport checks, keeping the sticky bar outside the crop.
+                height=int(watch.bounding_box()["height"])+200
+                admin.set_viewport_size({"width":width,"height":height})
+                watch.evaluate("e=>e.scrollIntoView({block:'start',behavior:'instant'})")
                 watch.screenshot(path=f"Results/sql-sandbox/v93-registration-{width}.png",animations="disabled")
+        admin.set_viewport_size({"width":1280,"height":900})
         watch.locator("summary").click()
         print("V9.3: registration dashboard, role boundary, desktop/mobile, ranges and roster link: PASS")
         admin.get_by_role("button",name="Bắt đầu phiên trống",exact=True).click()
