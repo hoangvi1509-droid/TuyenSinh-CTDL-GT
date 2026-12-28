@@ -764,6 +764,29 @@ with sync_playwright() as p:
                         const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;
                         c.getContext('2d').drawImage(i,0,0);return c.toDataURL('image/jpeg',1).split(',')[1];
                     }""",base64.b64encode(img.read_bytes()).decode("ascii"))
+                    upload=picker.locator('input[type=file]')
+                    upload.set_input_files([])
+                    expect(picker.get_by_role("button",name="Đọc OCR",exact=True)).to_be_disabled()
+                    upload.set_input_files({"name":"broken.jpg","mimeType":"image/jpeg","buffer":bytes([255,216,255,217])})
+                    picker.get_by_role("button",name="Đọc OCR",exact=True).click()
+                    expect(picker.locator(".ocr-source > p[role=status]")).to_contain_text("kích thước ảnh")
+                    expect(picker.locator("textarea")).to_have_value("")
+                    skew=officer.evaluate("""()=>{
+                        const c=document.createElement('canvas');c.width=1200;c.height=900;
+                        const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,1200,900);
+                        g.rotate(Math.PI*7/180);g.fillStyle='black';
+                        for(let y=20;y<725;y+=45)g.fillRect(120,y,980,5);
+                        return c.toDataURL('image/jpeg',.97).split(',')[1];
+                    }""")
+                    upload.set_input_files({"name":"tilted.jpg","mimeType":"image/jpeg","buffer":base64.b64decode(skew)})
+                    inspect=picker.get_by_role("button",name="Kiểm tra độ rõ và độ nghiêng")
+                    inspect.click()
+                    expect(picker.locator(".sheet-quality")).to_contain_text("có thể nghiêng")
+                    upload.set_input_files({"name":"blur.png","mimeType":"image/png","buffer":base64.b64decode(blurry)})
+                    expect(picker.locator(".sheet-quality")).to_have_text("")
+                    inspect.click()
+                    expect(picker.locator(".sheet-quality")).to_contain_text("có thể bị mờ")
+                    print("V9.9: empty selection, malformed JPEG, skew and blur warnings: PASS")
                     picker.locator('input[type=file]').set_input_files({"name":"annual-synthetic.jpg","mimeType":"image/jpeg","buffer":base64.b64decode(jpeg)})
                     picker.get_by_role("button",name="Đọc OCR",exact=True).click()
                     expect(overlay.get_by_role("status")).to_contain_text("Toán · Cả năm · Phiếu 8,4 · Ảnh 7,8",timeout=65000)
