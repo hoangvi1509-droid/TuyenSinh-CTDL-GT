@@ -21,17 +21,19 @@ a.btn-glass .icon { width:17px; height:17px; }
 /* The five wizard steps look as before; each one can now be pressed. */
 .wizard-track li { padding:0; }
 .wizard-track li button { flex:1; width:100%; min-height:48px; height:100%; padding:10px 14px; border:0; border-radius:inherit; background:none; color:inherit; font:inherit; text-align:left; justify-content:flex-start; box-shadow:none; }
-.wizard-track li button:hover { background:color-mix(in srgb,currentColor 9%,transparent); color:inherit; }
+.wizard-track li:not(.current) button:hover { background:color-mix(in srgb,currentColor 9%,transparent); color:inherit; }
 .score-hints { margin:10px 0 14px; padding:10px 14px 10px 30px; border:1px solid var(--line); border-radius:var(--r-box); background:var(--st-fix-bg); color:var(--st-fix); font-size:13.5px; }
 .academic td input.flagged-score { border-color:var(--st-fix); box-shadow:inset 3px 0 0 var(--st-fix); }
 .practice-attach { display:grid; justify-items:start; gap:10px; padding:16px; border-radius:var(--r-box); background:var(--accent-soft); margin:14px 0; }
 .practice-attach p { margin:0; }
 .practice-buttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.practice-buttons button { display:grid; justify-items:start; gap:4px; height:auto; padding:14px 16px; text-align:left; }
+.practice-buttons button { display:grid; justify-items:start; justify-content:start; gap:4px; height:auto; padding:14px 16px; text-align:left; }
 .practice-buttons span { font-weight:400; color:var(--muted); }
 .uploads li.saved span { color:var(--st-ok); font-weight:600; }
 .uploads li.missing span { color:var(--st-warn); font-weight:600; }
+.uploads li .small { grid-column:1/-1; justify-self:start; margin-top:6px; }
 .document-archive { overflow-wrap:anywhere; }
+.document-archive > button.secondary { margin-top:8px; }
 .auth-body .auth-card select { width:100%; min-height:46px; }
 .auth-card .auth-code summary { cursor:pointer; color:var(--accent-text); font-size:13.5px; font-weight:600; }
 .auth-card .auth-code label { margin-top:10px; }
@@ -61,3 +63,9 @@ a.btn-glass .icon { width:17px; height:17px; }
 @media(max-width:680px){ .guide-brand small { display:none; } }
 .term-edit { margin:10px 0; }
 .term-edit:last-of-type { margin-bottom:18px; }
+/* Phone: the intake name gives way so the menu button and page title keep their size. */
+button.sidebar-toggle,button.icon-button { flex:none; }
+@media(max-width:680px){ .topbar .intake-banner { display:none; } .dash-hero a.btn-glass { width:100%; justify-content:center; } }
+/* Dark mode: V9.8 pieces that had fixed light colours. */
+.connection-card { background:var(--paper); color:var(--ink); }
+html[data-theme="dark"] .portal-track li.correction,html[data-theme="dark"] .portal-track li.current.done { color:#0b1c42; }

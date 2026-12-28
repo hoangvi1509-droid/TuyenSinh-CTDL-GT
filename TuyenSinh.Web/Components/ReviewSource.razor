@@ -1,9 +1,9 @@
 @inject DemoAccounts Accounts
 @inject IJSRuntime JS
-<aside class="panel review-source" aria-label="Chứng từ đã nộp">
+<aside class="panel review-source" aria-label="Giấy tờ đã nộp">
     <h2>@Ui.Chip("folder","blue","chip--sm")Ảnh và PDF đã nộp</h2>
     <div class="actions">
-        <span>Phiếu v@(Applicant.Revision) · @rows.Count tệp</span>
+        <span>Nộp lần @(Applicant.Revision) · @rows.Count tệp</span>
         <button type="button" class="secondary small" @onclick="Reload" disabled="@busy">Tải lại danh sách</button>
     </div>
     @if(missing.Length>0)
@@ -12,7 +12,7 @@
     }
     @if(rows.Count>0)
     {
-        <label>Chọn chứng từ
+        <label>Chọn giấy tờ
             <select @bind="index" @bind:after="Select" disabled="@busy">
                 @for(int i=0;i<rows.Count;i++)
                 {
@@ -35,7 +35,7 @@
         if(mode.Length>0)
         {
             <details class="stored-ocr" @key="(generation,file.Info.Id)">
-                <summary>Đọc OCR từ tệp này</summary>
+                <summary>Đọc chữ từ tệp này</summary>
                 <OcrDocument Title="@file.Info.Kind" Stored="file" Mode="@mode" Evidence="Evidence"
                     Applicant="Applicant" Form="Form" OnApplied="OnApplied"
                     Year="@(mode=="year"?Evidence.Years[kind-1]:null)"
@@ -107,7 +107,7 @@
             await JS.InvokeVoidAsync("showReviewDocument",host,file.Info.Name,file.Info.Mime,stream);
             if(requested==generation){current=file;status="";}
         }
-        catch(Exception){if(requested==generation)status="Không mở được tệp. Tải lại danh sách hoặc mở kho chứng từ.";}
+        catch(Exception){if(requested==generation)status="Không mở được tệp. Tải lại danh sách hoặc mở mục Giấy tờ đính kèm.";}
         finally{if(requested==generation){busy=false;StateHasChanged();}}
     }
 }

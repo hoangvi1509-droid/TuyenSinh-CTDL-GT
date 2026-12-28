@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -217,6 +218,13 @@ public static partial class AuthPages
         try{await csrf.ValidateRequestAsync(c);}catch(AntiforgeryValidationException){return Results.BadRequest("Phiên biểu mẫu không hợp lệ.");}
         bool candidate=c.User.IsInRole(AdmissionRoles.Candidate);accounts.Revoke(c.User);await c.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return Results.Redirect(candidate?"/":"/login");
+    }
+    /// <summary>Unknown address opened in the browser. Other 404s (files, API calls) stay empty.</summary>
+    public static async Task NotFoundPage(StatusCodeContext s)
+    {
+        var c=s.HttpContext;
+        if(c.Response.StatusCode!=404 || !HttpMethods.IsGet(c.Request.Method) || !c.Request.Headers.Accept.ToString().Contains("text/html"))return;
+        await ThanhAuthPage(c,"Không tìm thấy trang","<p>Địa chỉ này không tồn tại hoặc đã được đổi.</p><p class='auth-switch'><a href='/'>Về trang thí sinh</a> · <a href='/login'>Cán bộ đăng nhập</a></p>",404,candidateLanding:true).ExecuteAsync(c);
     }
     public static IResult Denied(HttpContext c)=>Page(c,"Không có quyền truy cập","<p role=\"alert\">Vai trò hiện tại không có quyền mở khu vực này.</p><p><a href=\""+(c.User.IsInRole(AdmissionRoles.Candidate)?"/candidate/ho-so":"/staff")+"\">Về khu vực của bạn</a> · <a href=\"/logout\">Đổi tài khoản</a></p>",403);
 }

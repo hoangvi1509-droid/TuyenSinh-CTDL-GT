@@ -133,6 +133,7 @@ app.Use(async (context,next) => {
     if(!context.Request.Path.StartsWithSegments("/_framework"))context.Response.Headers["Cache-Control"]="no-store";
     await next(context);
 });
+app.UseStatusCodePages(AuthPages.NotFoundPage);
 app.UseStaticFiles();app.UseRouting();app.UseAuthentication();app.UseAuthorization();app.UseRateLimiter();app.UseAntiforgery();
 app.MapGet("/print/sheet",ApplicationPrinting.Sheet).RequireAuthorization();
 app.MapGet("/print/lookup",ApplicationPrinting.Lookup).AllowAnonymous();

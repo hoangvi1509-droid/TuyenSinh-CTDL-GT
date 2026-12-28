@@ -59,7 +59,7 @@ public static partial class AuthPages
         if(error is not null)sb.Append("<p class='notice' role='alert'>"+E(error)+"</p>");
         if(issued is not null)
         {
-            sb.Append("<p class='notice' role='status'>Đã cấp "+issued.Count+" mã. Mã bí mật chỉ hiển thị một lần; gửi riêng cho đúng người.</p><div class='tablewrap'><table><thead><tr><th>Mã căn cước mẫu</th><th>Điện thoại</th><th>Mã kích hoạt</th></tr></thead><tbody>");
+            sb.Append("<p class='notice' role='status'>Đã cấp "+issued.Count+" mã. Mã bí mật chỉ hiển thị một lần; gửi riêng cho đúng người.</p><div class='tablewrap' tabindex='0' role='region' aria-label='Mã vừa cấp'><table><thead><tr><th>Mã căn cước mẫu</th><th>Điện thoại</th><th>Mã kích hoạt</th></tr></thead><tbody>");
             foreach(var row in issued)sb.Append("<tr data-identity='"+E(row.IdentityCode)+"'><td>"+E(row.IdentityCode)+"</td><td>"+E(row.Phone)+"</td><td><code class='issued-code'>"+row.Code+"</code></td></tr>");
             sb.Append("</tbody></table></div>");
         }
@@ -71,7 +71,7 @@ public static partial class AuthPages
             "<label class='check'><input type='checkbox' name='replace' value='yes'>Cấp lại mã chưa kích hoạt (vô hiệu mã cũ)</label>"+
             "<button type='submit'>Cấp mã kích hoạt</button></form><hr><h2>Danh sách đã duyệt · "+E(store.CurrentIntake().Name)+"</h2>");
         var rows=store.CandidateRoster();
-        sb.Append("<p>"+rows.Count+" thí sinh · "+rows.Count(x=>x.Activated)+" đã kích hoạt</p><div class='tablewrap'><table><thead><tr><th>Mã căn cước mẫu</th><th>Điện thoại</th><th>Trạng thái</th><th>Hạn mã</th></tr></thead><tbody>");
+        sb.Append("<p>"+rows.Count+" thí sinh · "+rows.Count(x=>x.Activated)+" đã kích hoạt</p><div class='tablewrap' tabindex='0' role='region' aria-label='Danh sách đã duyệt'><table><thead><tr><th>Mã căn cước mẫu</th><th>Điện thoại</th><th>Trạng thái</th><th>Hạn mã</th></tr></thead><tbody>");
         foreach(var row in rows)
             sb.Append("<tr><td>"+E(row.IdentityCode)+"</td><td>"+E(row.Phone)+"</td><td>"+(row.Activated?"Đã kích hoạt":row.Expires<=DateTimeOffset.UtcNow?"Hết hạn":"Chưa kích hoạt")+"</td><td>"+row.Expires.ToOffset(Intake.Vietnam).ToString("dd/MM/yyyy HH:mm")+"</td></tr>");
         sb.Append("</tbody></table></div>");

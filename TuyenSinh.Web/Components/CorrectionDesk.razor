@@ -27,9 +27,9 @@
             <article data-change="@row.State" data-issue="@item.FieldId">
                 <h3>@item.Caption <small>@(!row.Comparable?"Đối chiếu riêng":row.Changed?"Đã đổi":"Giữ nguyên")</small></h3>
                 <dl>
-                    <div><dt>Phiếu trước · v@(Round.Revision)</dt><dd>@Value(row.Previous??item.Declared)</dd></div>
+                    <div><dt>Phiếu trước · lần @(Round.Revision)</dt><dd>@Value(row.Previous??item.Declared)</dd></div>
                     <div><dt>Cán bộ đối chiếu</dt><dd>@Value(item.Evidence)</dd></div>
-                    <div><dt>Bạn đang khai</dt><dd>@(row.Comparable?Value(row.Current!):"Xem lại chứng từ")</dd></div>
+                    <div><dt>Bạn đang khai</dt><dd>@(row.Comparable?Value(row.Current!):"Xem lại giấy tờ")</dd></div>
                 </dl>
                 @if(item.FieldId is "family.certificate" or "ielts.report" or "priority.other")
                 {

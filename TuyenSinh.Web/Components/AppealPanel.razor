@@ -13,7 +13,7 @@
         {
             <details class="appeal-open">
                 <summary>Gửi đề nghị cho lần kiểm tra #@last.Sequence</summary>
-                <p>Nếu bạn cho rằng cán bộ đã đọc nhầm giấy tờ, hãy ghi rõ tên chứng từ, trang và mục cần xem lại. Nếu bạn khai sai, hãy chỉnh phiếu theo hướng dẫn bổ sung.</p>
+                <p>Nếu bạn cho rằng cán bộ đã đọc nhầm giấy tờ, hãy ghi rõ tên giấy tờ, trang và mục cần xem lại. Nếu bạn khai sai, hãy chỉnh phiếu theo hướng dẫn bổ sung.</p>
                 <label>Nội dung đề nghị
                     <textarea class="review-note" rows="3" maxlength="500" @bind="reason" @bind:event="oninput" placeholder="Ví dụ, xin xem lại điểm Toán lớp 12 trên trang 1 của học bạ."></textarea>
                 </label>
@@ -24,7 +24,7 @@
         @foreach(var row in saved.Cases)
         {
             <article class="appeal-case" @key="row.Round">
-                <h3>@row.Caption · Phiếu v@(row.Revision) · Lần #@row.Round</h3>
+                <h3>@row.Caption · Nộp lần @(row.Revision) · Lần #@row.Round</h3>
                 <p><strong>@Time(row.Opened)</strong> · @row.Reason</p>
                 @if(row.Taken>0){<p>Đã tiếp nhận lúc @Time(row.Taken) @row.Officer</p>}
                 @if(row.Decided>0){<p><strong>Phản hồi · @Time(row.Decided)</strong> · @row.Response</p>}
@@ -58,10 +58,10 @@
         @if(saved.Cases.Length==0){<p class="muted">Chưa có đề nghị xem lại.</p>}
         <details class="field-history">
             <summary>Lịch sử sửa phiếu · @saved.Edits.Length lần có bản ghi</summary>
-            @if(saved.Edits.Length==0){<p>Chưa có bản ghi chi tiết. Các lần điều chỉnh trước V7.5 có thể chỉ có trong nhật ký.</p>}
+            @if(saved.Edits.Length==0){<p>Chưa có bản ghi chi tiết. Những lần sửa từ lâu có thể chỉ có trong nhật ký.</p>}
             @foreach(var edit in saved.Edits)
             {
-                <h3>v@(edit.Revision-1) → v@(edit.Revision) · @edit.Source · @edit.Time.ToOffset(Intake.Vietnam).ToString("dd/MM/yyyy HH:mm")</h3>
+                <h3>Lần nộp @(edit.Revision-1) → @(edit.Revision) · @edit.Source · @edit.Time.ToOffset(Intake.Vietnam).ToString("dd/MM/yyyy HH:mm")</h3>
                 @if(edit.Items.Length==0){<p>Nộp lại, các ô khai báo giữ nguyên.</p>}
                 else
                 {

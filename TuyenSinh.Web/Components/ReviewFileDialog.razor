@@ -5,12 +5,12 @@
 
 <dialog @ref="dialog" class="file-dialog" aria-labelledby="file-dialog-title">
     <header>
-        <h2 id="file-dialog-title">@(request?.Item.Caption??"Chứng từ liên quan")</h2>
+        <h2 id="file-dialog-title">@(request?.Item.Caption??"Giấy tờ liên quan")</h2>
         <button type="button" class="secondary" @onclick="Close" autofocus>Đóng</button>
     </header>
     @if(request is ReviewFileRequest scope)
     {
-        <p class="file-scope">@scope.ApplicantId · Phiếu v@(scope.Revision) · @(scope.ReviewedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")??"Đang đối chiếu")</p>
+        <p class="file-scope">@scope.ApplicantId · Nộp lần @(scope.Revision) · @(scope.ReviewedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")??"Đang đối chiếu")</p>
         <div class="correction-values">
             <span>Phiếu đã nộp <b>@scope.Item.Declared</b></span>
             <span>Đối chiếu <b>@scope.Item.Evidence</b></span>
@@ -123,7 +123,7 @@
         generation++;pending=true;
         busy=index>=0 && index<files.Count;
         page=busy && chosen is { IsPdf:true } basis && basis.FileId==files[index].Id ? basis.Page : 1;
-        if(busy)status="Đang mở chứng từ…";
+        if(busy)status="Đang mở giấy tờ…";
         StateHasChanged();
     }
 

@@ -7,12 +7,12 @@
     @if(opened)
     {
         <header>
-            <h2 id="focus-title">Đối chiếu · @Applicant.Name · v@(Applicant.Revision)</h2>
+            <h2 id="focus-title">Đối chiếu · @Applicant.Name · nộp lần @(Applicant.Revision)</h2>
             <button class="secondary small" @onclick="Close">Đóng bàn đối chiếu</button>
         </header>
         <div class="focus-columns">
             <div class="focus-source">
-                <label>Chứng từ gốc
+                <label>Giấy tờ gốc
                     <select @bind="selected" @bind:after="SwitchFile" disabled="@loading">
                         @foreach(var d in files){<option value="@d.Id">@d.Kind · @d.Name</option>}
                     </select>
@@ -30,7 +30,7 @@
                 <p class="focus-message" aria-live="polite">@message</p>
                 @if(target is not null && ready)
                 {
-                    <p class="focus-suggestion">OCR đề xuất <strong>@target.Value</strong>. Kiểm tra khung trên ảnh trước khi áp dụng.</p>
+                    <p class="focus-suggestion">Máy đọc được <strong>@target.Value</strong>. Kiểm tra khung trên ảnh trước khi áp dụng.</p>
                 }
                 @foreach(var field in fields)
                 {
@@ -40,7 +40,7 @@
                             <input aria-label="@("Đọc từ giấy · "+field.Label)" @bind="field.Value" @bind:event="oninput" maxlength="180" disabled="@(loading || !ready)" placeholder="Nhập từ ảnh" />
                             @if(target?.Key==field.Key && ready)
                             {
-                                <button class="small secondary" @onclick="()=>field.Value=target!.Value">Dùng gợi ý OCR</button>
+                                <button class="small secondary" @onclick="()=>field.Value=target!.Value">Dùng gợi ý này</button>
                             }
                         </div>
                     </div>
@@ -90,7 +90,7 @@
             selected=hint?.File??files.FirstOrDefault()?.Id??0;
             page=hint?.Page??1;pages=1;target=hint;zoom=100;
             if(Current is { } doc)fields=DeskField.For(Applicant,Evidence,doc.Kind);
-            message=Current is null?"Chưa có chứng từ thuộc phiên bản này.":"Đang mở ảnh…";
+            message=Current is null?"Chưa có giấy tờ thuộc phiên bản này.":"Đang mở ảnh…";
         }
         catch(Exception){message="Hồ sơ đã thay đổi hoặc hết quyền giữ.";}
         StateHasChanged();

@@ -11,7 +11,7 @@
         @if(pairs.Count==0 && notice.Length==0){<p class="muted">Chưa có cặp nào cần xác minh.</p>}
         @if(pairs.Count>0)
         {
-            <p>Kiểm tra trên chứng từ trước khi kết luận. Thao tác tại đây không làm thay đổi trạng thái tuyển sinh.</p>
+            <p>Kiểm tra trên giấy tờ trước khi kết luận. Thao tác tại đây không làm thay đổi trạng thái tuyển sinh.</p>
             @foreach(var pair in pairs)
             {
                 <details class="duplicate-pair" @key="(pair.Left.Id,pair.Right.Id,pair.EventId)">
@@ -20,7 +20,7 @@
                         @foreach(var item in new[]{pair.Left,pair.Right})
                         {
                             <div>
-                                <span>@(Token is not null && item==pair.Left?"Phiếu đang giữ":Labels.Status(item.Status)) · v@(item.Revision)</span>
+                                <span>@(Token is not null && item==pair.Left?"Phiếu đang giữ":Labels.Status(item.Status)) · nộp lần @(item.Revision)</span>
                                 <h3>@item.Name</h3>
                                 <p>@item.Id</p>
                                 <p>Ngày sinh @item.Birth</p>

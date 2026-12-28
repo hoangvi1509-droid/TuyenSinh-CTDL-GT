@@ -91,7 +91,7 @@
             @if(corrections.Count>0)
             {
                 <details class="panel correction-reminder">
-                    <summary>Đối chiếu với lần thẩm định trước · @(view.Rounds[^1].IssueCount) mục cần xem</summary>
+                    <summary>Đối chiếu với lần kiểm tra trước · @(view.Rounds[^1].IssueCount) mục cần xem</summary>
                     <CorrectionList Round="@(view.Rounds[^1])" Editing="true" Edit="OpenCorrection"
                         ViewFile="@(item=>fileDialog.Open(ReviewFileRequest.Saved(view.Rounds[^1],view.Version,item)))" />
                 </details>
@@ -103,10 +103,10 @@
             {
                 <section class="panel practice-choice">
                     <h2>@Ui.Chip("sparkles","teal","chip--sm")Thử với hồ sơ mẫu</h2>
-                    <p>Chọn một phiếu để điền đủ 30 điểm, thông tin ưu tiên và IELTS. Bạn vẫn cần xác nhận ở bước 4 và nhập OTP ở bước 5.</p>
+                    <p>Chọn một phiếu để điền đủ 30 điểm, thông tin ưu tiên và IELTS. Bạn vẫn cần xác nhận ở bước 4 và nhập OTP ở bước 5. Ảnh mẫu để đính kèm chỉ có khi tài khoản được cấp mã căn cước CC-MAU-01 (hồ sơ A) hoặc CC-MAU-02 (hồ sơ B).</p>
                     <div class="practice-buttons">
                         <button type="button" class="secondary" @onclick="()=>UsePractice(PracticeCase.MinhAnh)">
-                            <strong>A · Nguyễn Minh Anh</strong><span>8 ảnh chứng từ khớp phiếu</span>
+                            <strong>A · Nguyễn Minh Anh</strong><span>8 ảnh giấy tờ khớp phiếu</span>
                         </button>
                         <button type="button" class="secondary" @onclick="()=>UsePractice(PracticeCase.NgocLinh)">
                             <strong>B · Trần Ngọc Linh</strong><span>7 ảnh, 4 mục cần đối chiếu lại</span>
@@ -188,7 +188,7 @@
             }
             <section class="panel"><h2>@Ui.Chip("history","rose","chip--sm")Lịch sử kiểm tra</h2>
                 @if(view.Rounds.Count==0){<p>Hồ sơ chưa được kiểm tra lần nào.</p>}
-                @foreach(var round in view.Rounds){<details class="review-round" @key="round.Sequence"><summary>Nộp lần @(round.Revision) · @Labels.Status(round.Outcome) · @round.IssueCount mục cần xử lý</summary><p>@round.Note</p><div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Thông tin</th><th>Trên phiếu</th><th>Trên giấy tờ</th><th>Kết quả</th></tr></thead><tbody>@foreach(var item in round.Items){<tr class="@(item.Matches?"":"ocr-difference")"><td>@item.Caption</td><td>@item.Declared</td><td>@item.Evidence
+                @foreach(var round in view.Rounds){<details class="review-round" @key="round.Sequence"><summary>Nộp lần @(round.Revision) · @Labels.Status(round.Outcome) · @round.IssueCount mục cần xử lý</summary><p>@round.Note</p><div class="tablewrap" tabindex="0" role="region" aria-label="Kết quả từng mục, lần kiểm tra @(round.Sequence)"><table><thead><tr><th>Thông tin</th><th>Trên phiếu</th><th>Trên giấy tờ</th><th>Kết quả</th></tr></thead><tbody>@foreach(var item in round.Items){<tr class="@(item.Matches?"":"ocr-difference")"><td>@item.Caption</td><td>@item.Declared</td><td>@item.Evidence
                         @if(CorrectionGuide.Documents(item).Length>0)
                         {
                             <button class="small secondary evidence-link" type="button" data-field-id="@item.FieldId"
@@ -197,7 +197,7 @@
                         }
                     </td><td>@(item.Matches?"Khớp / đủ":"Cần xử lý")</td></tr>}</tbody></table></div></details>}
             </section>
-            <section class="panel"><h2>@Ui.Chip("clock","sky","chip--sm")Hoạt động của hồ sơ</h2><div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table><thead><tr><th>Thời gian</th><th>Hoạt động</th></tr></thead><tbody>@foreach(var entry in view.Timeline){<tr><td>@entry.Time.ToString("dd/MM/yyyy HH:mm:ss")</td><td>@entry.Action</td></tr>}</tbody></table></div></section>
+            <section class="panel"><h2>@Ui.Chip("clock","sky","chip--sm")Hoạt động của hồ sơ</h2><div class="tablewrap" tabindex="0" role="region" aria-label="Hoạt động của hồ sơ"><table><thead><tr><th>Thời gian</th><th>Hoạt động</th></tr></thead><tbody>@foreach(var entry in view.Timeline){<tr><td>@entry.Time.ToString("dd/MM/yyyy HH:mm:ss")</td><td>@entry.Action</td></tr>}</tbody></table></div></section>
         }
     }
 <ReviewFileDialog Store="Store" @ref="fileDialog" />
@@ -268,7 +268,6 @@
         "Kiểm tra ngành, tổ hợp và chứng chỉ, sau đó tích ô xác nhận cuối phiếu.",
         "Đọc lại thông tin, lấy mã OTP rồi nhập 6 số hiện trên màn hình. Quay lại sửa phiếu thì phải lấy mã mới."
     ];
-    private string StorageLabel => Store?.Provider == "SqlServer" ? "SQL Server" : "SQLite";
     private ClaimsPrincipal actor=new(new ClaimsIdentity());
     private CandidateIdentity? identity;
     private string? approvedIdentity;

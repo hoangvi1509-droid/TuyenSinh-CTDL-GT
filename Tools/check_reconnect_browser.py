@@ -527,7 +527,7 @@ with sync_playwright() as p:
             expect(panel.locator("select")).to_have_count(1)
             panel.get_by_role("button",name="Phóng to",exact=True).click()
             expect(panel.locator("canvas")).to_have_attribute("style",re.compile("180%"))
-            panel.get_by_role("button",name="Dùng gợi ý OCR").click()
+            panel.get_by_role("button",name="Dùng gợi ý này").click()
             expect(panel.locator('[data-key="year.12.math"] input')).to_have_value("7.8")
             panel.locator(".focus-save").click()
             expect(panel.locator(".focus-message")).to_contain_text("Đã đưa 1 ô")
@@ -676,7 +676,7 @@ with sync_playwright() as p:
             button.click()
             dialog=page.locator("dialog.file-dialog[open]")
             expect(dialog).to_be_visible(timeout=10000)
-            expect(dialog.locator(".file-scope")).to_contain_text("Phiếu v"+str(revision))
+            expect(dialog.locator(".file-scope")).to_contain_text("Nộp lần "+str(revision))
             assert dialog.evaluate("el=>el.scrollWidth<=el.clientWidth+2")
             file_key=None
             if missing:

@@ -6,7 +6,7 @@
 
 <details class="grade-photo" @ref="root">
     <summary>Điền điểm học kỳ và cả năm từ ảnh học bạ</summary>
-    <p>Chọn lớp rồi chọn ảnh chụp thẳng, đủ tiêu đề HK I, HK II và Cả năm. Ảnh chỉ dùng để đọc điểm trên máy chủ cục bộ. Bạn vẫn cần đính kèm chứng từ sau khi nộp.</p>
+    <p>Chọn lớp rồi chọn ảnh chụp thẳng, đủ tiêu đề HK I, HK II và Cả năm. Ảnh chỉ dùng để đọc điểm trên máy chủ cục bộ. Bạn vẫn cần đính kèm giấy tờ sau khi nộp.</p>
     <div class="photo-tools">
         <label>Lớp trên ảnh
             <select @bind="grade" @bind:after="Reset" disabled="@busy">
@@ -35,7 +35,7 @@
         <div class="photo-grid">
             <div>
                 <h3>Điểm lớp @(grade+10)</h3>
-                <p>Kiểm tra trước khi điền. Từng ô có điểm khác phải được chọn riêng. Điểm tin cậy do OCR báo, không phải xác suất đúng.</p>
+                <p>Kiểm tra trước khi điền. Từng ô có điểm khác phải được chọn riêng. Độ tin cậy do máy tự báo, không phải xác suất đúng.</p>
                 <div class="photo-actions">
                     <button type="button" class="secondary small" @onclick="SelectEmpty">Chọn ô trống từ 80 điểm tin cậy</button>
                     <button type="button" class="secondary small" @onclick="ClearSelection">Bỏ chọn</button>
@@ -47,7 +47,7 @@
                     <div class="photo-choice" data-subject="@(cell.Column==2 ? cell.Subject.ToString() : null)" data-period="@cell.Column" data-index="@cell.Subject">
                         <label><input type="checkbox" @bind="row.Checked" disabled="@(row.Before==cell.Mark)" />
                             <span><strong>@label · @cell.Label</strong> · @Score(cell.Mark)
-                            <small>OCR @decimal.Truncate(cell.Confidence)/100</small>
+                            <small>Tin cậy @decimal.Truncate(cell.Confidence)/100</small>
                             <small>@(row.Before==cell.Mark?"Đã khớp phiếu":row.Before is decimal old?"Đang có "+Score(old):"Ô trống")</small></span>
                         </label>
                         <button type="button" class="small secondary" aria-label="Xem ô điểm @label @cell.Label" disabled="@drawing" @onclick="()=>Zoom(cell)">Xem ô</button>

@@ -16,7 +16,7 @@
     }
     else
     {
-        <p>Có @Map.Differences.Count ô khác phiếu trong @Map.Compared ô so được. Chọn một dòng để phóng to. Khung số chỉ là gợi ý từ OCR.</p>
+        <p>Có @Map.Differences.Count ô khác phiếu trong @Map.Compared ô so được. Chọn một dòng để phóng to. Khung số chỉ là gợi ý của máy.</p>
         <canvas @ref="overview" hidden="@(!ready)" aria-label="Trang gốc với các ô chênh lệch được đánh số"></canvas>
         <canvas @ref="detail" hidden="@(!ready)" aria-label="Phóng to ô đang kiểm tra"></canvas>
         <p role="status">@status</p>
