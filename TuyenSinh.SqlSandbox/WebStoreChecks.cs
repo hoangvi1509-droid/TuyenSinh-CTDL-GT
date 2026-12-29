@@ -1,3 +1,7 @@
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Processing;
+using SixLabors.ImageSharp.Formats.Jpeg;
 using Microsoft.Data.SqlClient;
 using System.Text;
 using TuyenSinh.Core;
@@ -140,6 +144,18 @@ internal static class WebStoreChecks
         var held=one.ClaimNext(staff);
         var audit=new DuplicateReviews(store,accounts);
         Require(audit.Read(staff,held.Token).Count==0,"ignore previous document revision");
+        var cover=PracticeProfiles.Pictures(PracticeCase.MinhAnh).First().Bytes;
+        using(var image=Image.Load<Rgba32>(cover))
+        using(var jpeg=new MemoryStream())
+        {
+            image.Mutate(x=>x.Resize(image.Width/2,image.Height/2));
+            image.SaveAsJpeg(jpeg,new JpegEncoder{Quality=75});
+            store.AddDocument(submitted.Version,a.Id,2,SqliteWorkspaceStore.Kinds[0],"cover.png",cover);
+            store.AddDocument(submitted.Version,otherApplicant.Id,1,SqliteWorkspaceStore.Kinds[7],"resized.jpg",jpeg.ToArray());
+            var near=audit.Read(staff,held.Token).Single();
+            Require(near.Signal==Similarity.SimilarImage && near.Shared?.Visual?.RightWidth==image.Width,"resized JPEG detected");
+            Console.WriteLine("V10.6: SQL Server current PNG and half-size JPEG, different labels: PASS");
+        }
         store.AddDocument(submitted.Version,a.Id,2,SqliteWorkspaceStore.Kinds[0],"fresh.pdf",bytes);
         var shared=audit.Read(staff,held.Token).Single();
         Require(shared.Signal==Similarity.SharedDocument && shared.Shared?.RightKind=="IELTS","same bytes across two accounts");
