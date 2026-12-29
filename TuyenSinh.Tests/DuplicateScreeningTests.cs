@@ -1,3 +1,4 @@
+using SkiaSharp;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using TuyenSinh.Core;
 using TuyenSinh.Web.Services;
@@ -99,6 +100,100 @@ public class DuplicateScreeningTests
             Assert.ThrowsException<InvalidOperationException>(()=>audit.Decide(staff,ticket.Token,match,DuplicateDecision.Check));
             audit.Decide(staff,ticket.Token,audit.Read(staff,ticket.Token).Single(),DuplicateDecision.Check);
             Assert.AreEqual(Similarity.SharedDocument,audit.Read(admin,null).Single().Signal);
+            CollectionAssert.AreEqual(new[]{"A","B"},store.LoadOrCreate().Workspace.Pending());
+            Submit(ws,b,true);store.Save(ws,version);
+            Assert.AreEqual(0,audit.Read(staff,ticket.Token).Count);
+            Assert.AreEqual(0,audit.Read(admin,null).Count);
+        }
+        finally{Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();if(Directory.Exists(dir))Directory.Delete(dir,true);}
+    }
+
+    private static byte[] Cover()=>PracticeProfiles.Pictures(PracticeCase.MinhAnh).First().Bytes;
+
+    private static byte[] Compressed(byte[] original,int quality=75)
+    {
+        using var source=SKBitmap.Decode(original);
+        using var half=source.Resize(new SKSizeI(source.Width/2,source.Height/2),new SKSamplingOptions(SKFilterMode.Linear));
+        return Encode(half,SKEncodedImageFormat.Jpeg,quality);
+    }
+    private static byte[] Encode(SKBitmap bitmap,SKEncodedImageFormat format=SKEncodedImageFormat.Png,int quality=100)
+    {
+        using var image=SKImage.FromBitmap(bitmap);
+        using var encoded=image.Encode(format,quality);
+        return encoded.ToArray();
+    }
+
+    [TestMethod] public void SimilaritySurvivesResizingAndJpegCompressionInEitherOrder()
+    {
+        var original=Cover();
+        var a=DocumentImage.Read(original)!;
+        var b=DocumentImage.Read(Compressed(original))!;
+        Assert.AreEqual(a.Width/2,b.Width);
+        Assert.IsTrue(a.SimilarTo(b));
+        Assert.IsTrue(b.SimilarTo(a));
+        Assert.IsFalse(a.SimilarTo(DocumentImage.Read(PracticeProfiles.Pictures(PracticeCase.MinhAnh).Skip(1).First().Bytes)!));
+    }
+
+    [TestMethod] public void BlankTinyBrokenAndOversizedImagesAreSkipped()
+    {
+        foreach(int width in new[]{32,512,10001})
+        {
+            using var image=new SKBitmap(width,180);
+            image.Erase(SKColors.White);
+            if(width!=512)image.Erase(SKColors.Black,new SKRectI(0,0,width,90));
+            Assert.IsNull(DocumentImage.Read(Encode(image)));
+        }
+        Assert.IsNull(DocumentImage.Read(Cover()[..26]));
+        Assert.IsNull(DocumentImage.Read(new byte[]{255,216,255}.Concat(new byte[100]).ToArray()));
+        Assert.IsNull(DocumentImage.Read("%PDF-1.4"u8.ToArray()));
+    }
+
+    [TestMethod] public void LocalPatchDoesNotDisappearInWholePageAverage()
+    {
+        using var image=new SKBitmap(512,512);
+        image.Erase(SKColors.White);
+        image.Erase(SKColors.Black,new SKRectI(40,32,470,100));
+        var original=DocumentImage.Read(Encode(image))!;
+        image.Erase(SKColors.Black,new SKRectI(192,192,200,200));
+        Assert.IsFalse(original.SimilarTo(DocumentImage.Read(Encode(image))!));
+    }
+
+    [TestMethod] public void SimilarImagesRequireCurrentLeaseAndRevisionAndCanBeReferred()
+    {
+        string dir=Path.Combine(Path.GetTempPath(),"ts-photo-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store=new SqliteWorkspaceStore(Path.Combine(dir,"review.sqlite3"));
+            var ws=new AdmissionWorkspace();
+            var a=Sample("A","Nguyễn An");var b=Sample("B","Trần Bình","2007-04-02");
+            Submit(ws,a);Submit(ws,b);
+            long version=store.Save(ws,store.LoadOrCreate().Version,true);
+            var accounts=new DemoAccounts();
+            var staff=accounts.SignIn("canbo","CanBo!Demo22")!;
+            var other=accounts.SignIn("canbo2","CanBo2!Demo22")!;
+            var admin=accounts.SignIn("admin","QuanTri!Demo22")!;
+            var flow=new StaffReviewWorkflow(store,accounts);
+            var audit=new DuplicateReviews(store,accounts);
+            var ticket=flow.ClaimNext(staff);
+            var original=Cover();
+            long id=store.AddDocument(version,"A",1,SqliteWorkspaceStore.Kinds[0],"original.png",original);
+            store.AddDocument(version,"B",1,SqliteWorkspaceStore.Kinds[4],"broken.png",original[..26]);
+            Assert.AreEqual(0,audit.Read(staff,ticket.Token).Count);
+            long compressed=store.AddDocument(version,"B",1,SqliteWorkspaceStore.Kinds[7],"changed.jpg",Compressed(original));
+            var pair=audit.Read(staff,ticket.Token).Single();
+            Assert.AreEqual(Similarity.SimilarImage,pair.Signal);
+            Assert.AreEqual(id,pair.Shared!.LeftId);Assert.AreEqual(compressed,pair.Shared.RightId);
+            Assert.IsNotNull(pair.Shared.Visual);
+            Assert.ThrowsException<InvalidOperationException>(()=>audit.Read(other,ticket.Token));
+            Assert.AreEqual(0,audit.Read(admin,null).Count);
+            audit.Decide(staff,ticket.Token,pair,DuplicateDecision.Check);
+            var referral=audit.Read(admin,null).Single();
+            Assert.AreEqual(pair.Shared,referral.Shared);
+            store.AddDocument(version,"B",1,SqliteWorkspaceStore.Kinds[4],"exact.png",original);
+            Assert.ThrowsException<InvalidOperationException>(()=>audit.Decide(admin,null,referral,DuplicateDecision.Resolved));
+            var exact=audit.Read(admin,null).Single();
+            Assert.IsNull(exact.Shared!.Visual);
+            Assert.AreEqual(Similarity.SharedDocument,exact.Signal);
             CollectionAssert.AreEqual(new[]{"A","B"},store.LoadOrCreate().Workspace.Pending());
             Submit(ws,b,true);store.Save(ws,version);
             Assert.AreEqual(0,audit.Read(staff,ticket.Token).Count);

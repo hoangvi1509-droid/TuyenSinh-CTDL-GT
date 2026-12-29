@@ -1,4 +1,4 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V10.5 — Báo cáo Excel công việc thẩm định (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V10.6 — Cảnh báo ảnh chứng từ gần giống (mô phỏng)
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
@@ -19,6 +19,12 @@
 [Phân công tự động theo tải và FIFO](Docs/V7_7.md)
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
+
+## V10.6
+
+* Cán bộ mở **Hồ sơ có thể trùng** khi đang giữ phiếu. Với JPG và PNG, hệ thống có thể nhận ra ảnh đã thu nhỏ hoặc nén lại. Cảnh báo cho biết loại chứng từ, mã tệp và kích thước ở hai bên. Tệp trùng từng byte vẫn được ưu tiên.
+* Chỉ đối chiếu phiên bản hiện hành trong cùng đợt. Kiểm tra chứng từ gốc trước khi kết luận. Các giấy tờ cùng mẫu có thể trông giống nhau. Không tự đổi trạng thái hồ sơ hoặc thứ tự FIFO.
+* [Cách thử với ảnh mẫu, thuật toán và giới hạn](Docs/V6_1_DUPLICATES.md). Visual Studio cần khôi phục các gói NuGet SkiaSharp 3.119.4 trong lần dựng đầu tiên. Không cần đặt lại cơ sở dữ liệu.
 
 ## V10.5
 
@@ -64,7 +70,7 @@ Cán bộ thường vẫn chỉ xem phần công việc cá nhân trên web. Bá
 * Sau mỗi lần đổi thành công, lưu mã tra cứu mới. Mật khẩu cũ và mã tra cứu cũ hết hiệu lực. Ứng dụng kết thúc các phiên của đúng hồ sơ trên máy chủ đang chạy. Đăng nhập lại bằng mật khẩu mới. Phiếu đã nộp và bản nháp đã lưu được giữ nguyên.
 * Hồ sơ chưa có tài khoản vẫn dùng mã tra cứu cũ. Từ V9.8, quản trị viên có thể hỗ trợ khôi phục sau khi đối chiếu thủ công. Không dùng thông tin thật.
 
-## Chạy thử nhanh V10.5
+## Chạy thử nhanh V10.6
 
 Quản trị viên vào **Tổng quan → Theo dõi đăng ký thí sinh** để xem [cảnh báo theo đợt, cách đọc số lượt và hướng dẫn kiểm thử V9.3](Docs/V9_3_REGISTRATION_WATCH.md).
 

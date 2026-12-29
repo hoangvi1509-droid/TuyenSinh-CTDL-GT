@@ -616,6 +616,21 @@ with sync_playwright() as p:
         expect(candidate.locator(".portal-track [aria-current=step]")).to_have_text("Thẩm định")
         expect(number).not_to_have_text(original_number)
         print("Browser: recorded review, candidate correction and resubmission, persistent FIFO state: PASS")
+        # Re-encode a synthetic cover at another resolution in Chromium. The two byte streams differ.
+        candidate.wait_for_timeout(1400)
+        cover_path=Path(__file__).resolve().parents[1]/"TuyenSinh.Web"/"Practice"/"A_01_Bia_hoc_ba.png"
+        reduced=candidate.evaluate("""async data=>{
+            const pic=new Image();pic.src='data:image/png;base64,'+data;await pic.decode();
+            const c=document.createElement('canvas');c.width=pic.width/2;c.height=pic.height/2;
+            const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+            g.drawImage(pic,0,0,c.width,c.height);
+            return c.toDataURL('image/jpeg',0.80).split(',')[1];
+        }""",base64.b64encode(cover_path.read_bytes()).decode())
+        archive.locator(".single-upload select").select_option(label="Chứng từ khác")
+        picker.set_input_files({"name":"smaller.jpg","mimeType":"image/jpeg","buffer":base64.b64decode(reduced)})
+        expect(check).to_be_visible(timeout=12000)
+        archive.get_by_role("button",name=f"Lưu chứng từ vào {provider}",exact=True).click(timeout=65000)
+        expect(archive.get_by_text("smaller.jpg",exact=True)).to_be_visible(timeout=15000)
         def practice_page(case, name, total, width, intake=None):
             demo=browser.new_page(viewport={"width":width,"height":900})
             demo.goto(base+"/")
@@ -769,12 +784,18 @@ with sync_playwright() as p:
                 expect(flagged.locator(".duplicate-pair")).to_have_count(1)
                 flagged.locator("summary").click()
                 expect(flagged.locator(".pair-grid")).to_contain_text("Nguyen Minh Anh")
+                expect(flagged.locator(".similar-image")).to_contain_text("Ảnh gần giống")
+                expect(flagged.locator(".similar-image")).to_contain_text("Chứng từ khác")
+                expect(flagged.locator(".similar-image img")).to_have_count(0)
+                expect(flagged.locator(".similar-image")).not_to_contain_text("smaller.jpg")
                 flagged.get_by_role("button",name="Chuyển quản trị viên xác minh").click()
                 expect(flagged.get_by_role("status")).to_contain_text("Đã chuyển cặp")
                 inbox=admin.locator(".duplicate-panel")
                 inbox.get_by_role("button",name="Cập nhật danh sách trùng").click()
                 expect(inbox.locator(".duplicate-pair")).to_have_count(1)
                 inbox.locator("summary").click()
+                expect(inbox.locator(".similar-image")).to_contain_text("Ảnh gần giống")
+                print("V10.6: resized JPEG hint, no other file disclosed, admin referral: PASS")
                 inbox.get_by_role("button",name="Xác nhận khác người").click()
                 expect(inbox.get_by_role("status")).to_contain_text("Đã lưu kết luận")
                 flagged.get_by_role("button",name="Cập nhật danh sách trùng").click()
