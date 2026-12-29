@@ -144,6 +144,10 @@
                     </div>
                 </section>
             }
+            @if(step==1)
+            {
+                <IdentityReader @key="exam" Current="@(new DemoIdentityCard(approvedIdentity??exam.Identity,name,birth,exam.Sex,exam.Residence))" Applied="ApplyCard" />
+            }
             <section class="panel" hidden="@(step != 1)"><h2>@(view.Applicant is null?"Nhập phiếu dự tuyển":"Chỉnh sửa phiếu")</h2><div class="fields form-columns"><label>Mã phiếu<input value="@identity.ApplicantId" readonly /></label><label>Họ tên mẫu<input placeholder="VD: Nguyễn Minh Anh" autocomplete="off" @bind="name" @bind:event="oninput" maxlength="100" /></label><label>Ngày sinh (yyyy-MM-dd)<input placeholder="2008-01-01" @bind="birth" @bind:event="oninput" maxlength="32" /></label><label>Nhóm xếp hạng mô phỏng<select @bind="group">@foreach(var g in Labels.Groups){<option value="@g">@g</option>}</select></label><label>Ưu tiên khai báo<select aria-label="Ưu tiên khai báo" @bind="priority">@foreach(var p in RegistrationRules.Priorities){<option value="@p">@p</option>}</select></label><label>Điện thoại mẫu<input value="@identity.Phone" readonly /></label></div>
             @if(view.Applicant is null){<div class="actions"><button class="secondary" @onclick="FillSample">Điền mẫu</button><button class="secondary" @onclick="FillIncomplete">Mẫu thiếu điểm cả năm lớp 12</button></div>}</section>
             <ExamFormFields Form="exam" IdentityLocked="@(approvedIdentity is not null)" VisibleStep="step" MarksChanged="AfterPhoto" Corrections="corrections" ScoreEdited="AfterScoreEdit" />
@@ -317,6 +321,23 @@
     private Task? draftLoop;
     private bool disposed;
     private static readonly string[] StepNames=["Thông tin cá nhân","Sơ tuyển & định danh","Quá trình học THPT","Dự tuyển & cam đoan","Rà soát & OTP"];
+    private void ApplyCard(DemoIdentityCard card)
+    {
+        if(!formOpen || step!=1 || identity is null)return;
+        try
+        {
+            var locked=Portal.ApprovedIdentity(actor);
+            if(locked!=approvedIdentity || (locked is not null && locked!=card.Code) ||
+               (exam.Identity.Length>0 && exam.Identity!=card.Code))
+            {status="Mã căn cước đã thay đổi. Hãy nạp lại phiếu.";return;}
+            name=card.Name;birth=card.Birth;exam.Sex=card.Sex;exam.Residence=card.Residence;
+            if(locked is null)exam.Identity=card.Code;
+            ClearOtp();exam.Declaration=false;
+            status=PersistDraft()?"Đã điền thông tin mẫu. Kiểm tra bước 1 và 2 rồi xác nhận lại ở bước 4.":draftStatus;
+        }
+        catch(UnauthorizedAccessException){status="Phiên đã hết hạn. Hãy đăng nhập lại.";}
+        catch(Exception){status="Chưa xác nhận được bản nháp. Kiểm tra lại phiếu và kết nối.";}
+    }
     private void AfterPhoto()
     {
         ClearOtp();exam.Declaration=false;

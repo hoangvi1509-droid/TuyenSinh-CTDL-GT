@@ -1,0 +1,125 @@
+@using Microsoft.AspNetCore.Components.Forms
+@inject LocalOcrService Ocr
+@inject IJSRuntime JS
+@implements IDisposable
+
+<details class="panel demo-id" @ref="root">
+    <summary>Điền thông tin từ căn cước giả lập</summary>
+    <p>Chỉ dùng ảnh mẫu có mã CC-MAU-. Không tải căn cước thật. Ảnh chỉ được gửi đến máy chạy ứng dụng khi bấm Đọc ảnh.</p>
+    <div class="actions">
+        <button type="button" class="secondary" disabled="@busy" @onclick="Sample">Tạo ảnh mẫu</button>
+        <label>Ảnh mẫu JPG hoặc PNG · tối đa 10 MB
+            <InputFile @key="picker" accept=".png,.jpg,.jpeg" OnChange="Choose" disabled="@busy" />
+        </label>
+        <button type="button" disabled="@(busy || file is null)" @onclick="Read">@(busy?"Đang đọc…":"Đọc ảnh")</button>
+    </div>
+    @if(file is not null){<document-preview></document-preview>}
+    <label>Văn bản để kiểm tra hoặc nhập tay
+        <textarea rows="5" maxlength="4000" disabled="@busy" @bind="text" @bind:event="oninput" @bind:after="Invalidate"
+            placeholder="Mã: CC-MAU-01&#10;Họ tên: Nguyễn Minh Anh&#10;Ngày sinh: 01/01/2008&#10;Giới tính: Nữ&#10;Thường trú: Xã Mẫu"></textarea>
+    </label>
+    <div class="actions">
+        <button type="button" class="secondary" disabled="@(busy || text.Length==0)" @onclick="Compare">So với phiếu</button>
+        <button type="button" class="secondary" disabled="@busy" @onclick="Clear">Xóa dữ liệu đọc</button>
+    </div>
+    <p role="status">@message</p>
+    @if(rows.Count>0)
+    {
+        <p>Chỉ ô trống được chọn sẵn. Tích chọn nếu muốn thay giá trị đã nhập.</p>
+        @foreach(var row in rows)
+        {
+            <label class="demo-id-field">
+                <input type="checkbox" @bind="row.Checked" disabled="@(row.Before==row.Value)" />
+                <span><strong>@row.Label · @row.Value</strong><small>Trên phiếu · @(row.Before.Length>0?row.Before:"Chưa nhập")</small></span>
+            </label>
+        }
+        <button type="button" disabled="@(!rows.Any(x=>x.Checked))" @onclick="Apply">Điền các ô đã chọn</button>
+    }
+</details>
+
+@code {
+    [Parameter,EditorRequired] public DemoIdentityCard Current {get;set;}=default!;
+    [Parameter] public EventCallback<DemoIdentityCard> Applied {get;set;}
+    private readonly CancellationTokenSource lifetime=new();
+    private ElementReference root;
+    private IBrowserFile? file;
+    private bool busy,disposed,preview;
+    private int picker;
+    private string text="",message="";
+    private DemoIdentityCard? snapshot;
+    private readonly List<Field> rows=[];
+    private sealed class Field(int index,string label,string before,string value)
+    {
+        public int Index {get;}=index;
+        public string Label {get;}=label;
+        public string Before {get;}=before;
+        public string Value {get;}=value;
+        public bool Checked {get;set;}=before.Length==0;
+    }
+    private void Invalidate(){snapshot=null;rows.Clear();message="";}
+    private void Clear(){Invalidate();text="";file=null;preview=false;picker++;}
+    private async Task Sample()
+    {
+        try{await JS.InvokeVoidAsync("tsDemoCard",lifetime.Token,root,Current.Code.Length==0?"CC-MAU-01":Current.Code);}
+        catch(Exception){message="Không tạo được ảnh. Hãy nhập văn bản mẫu để đối chiếu.";}
+    }
+    private void Choose(InputFileChangeEventArgs e)
+    {
+        Invalidate();text="";file=e.FileCount==1?e.File:null;preview=false;
+        if(file is null)return;
+        if(file.Size is <1 or >LocalOcrService.MaxBytes || System.IO.Path.GetExtension(file.Name).ToLowerInvariant() is not (".jpg" or ".jpeg" or ".png"))
+        {file=null;message="Chỉ chọn JPG hoặc PNG tối đa 10 MB.";return;}
+        preview=true;message="Đã chọn ảnh. Kiểm tra đúng ảnh giả lập rồi bấm Đọc ảnh.";
+    }
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if(!preview || disposed)return;
+        preview=false;
+        try{await JS.InvokeVoidAsync("tsDemoCardPreview",lifetime.Token,root);}
+        catch(Exception){/* Preview is optional. */}
+    }
+    private async Task Read()
+    {
+        if(file is null || busy || disposed)return;
+        var input=file;
+        busy=true;Invalidate();text="";message="Đang đọc ảnh mẫu…";
+        try
+        {
+            var result=await Ocr.ReadAsync(input,1,lifetime.Token);
+            if(disposed || file!=input)return;
+            if(result.Text.Length>4000 || System.Text.RegularExpressions.Regex.IsMatch(result.Text,@"(?:[0-9][ .-]*){12}"))
+            {message="Ảnh không phù hợp. Chỉ dùng ảnh mô phỏng.";return;}
+            text=result.Text;Compare();
+        }
+        catch(InvalidOperationException ex){message=ex.Message;}
+        catch(Exception){message="Không đọc được ảnh. Hãy chọn lại hoặc nhập tay.";}
+        finally{busy=false;}
+    }
+    private void Compare()
+    {
+        Invalidate();
+        try
+        {
+            var card=DemoIdentityCard.Parse(text,Current.Code);
+            snapshot=Current;
+            void Add(int i,string label,string before,string value)
+            {if(value.Length>0)rows.Add(new(i,label,before,value));}
+            if(Current.Code.Length==0)Add(0,"Mã mẫu","",card.Code);
+            Add(1,"Họ tên",Current.Name,card.Name);Add(2,"Ngày sinh",Current.Birth,card.Birth);
+            Add(3,"Giới tính",Current.Sex,card.Sex);Add(4,"Thường trú",Current.Residence,card.Residence);
+            message=rows.Count==0?"Chưa tìm thấy thông tin cần điền.":"Kiểm tra lại từng dòng. Chưa thay đổi phiếu.";
+        }
+        catch(ArgumentException e){message=e.Message;}
+    }
+    private async Task Apply()
+    {
+        if(snapshot!=Current){Invalidate();message="Phiếu đã đổi. Bấm So với phiếu để kiểm tra lại.";return;}
+        if(!rows.Any(x=>x.Checked))return;
+        string Value(int i,string old)=>rows.Find(x=>x.Index==i && x.Checked)?.Value??old;
+        var chosen=new DemoIdentityCard(Value(0,Current.Code),Value(1,Current.Name),Value(2,Current.Birth),
+            Value(3,Current.Sex),Value(4,Current.Residence));
+        Clear();
+        await Applied.InvokeAsync(chosen);
+    }
+    public void Dispose(){disposed=true;lifetime.Cancel();lifetime.Dispose();}
+}

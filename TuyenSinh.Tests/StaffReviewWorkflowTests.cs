@@ -62,6 +62,41 @@ public class StaffReviewWorkflowTests
         Assert.AreEqual(60L,p.MinutesLeft!.Value);
         Assert.AreEqual(0L,QueuePulse.Build(now,0,[],[]).MinutesLeft!.Value);
     }
+    [TestMethod] public void OfficerWindowUsesVietnamMidnightAndKeepsForecastAtOneHour()
+    {
+        var now=new DateTimeOffset(2026,12,29,0,15,0,Intake.Vietnam);
+        ReviewActivity Done(int minutes,string id)=>new(1,id,1,"a","Ghi kết quả: Cần bổ sung",now.AddMinutes(minutes));
+        ReviewActivity[] events=[Done(-16,"B"),Done(-15,"A"),Done(-5,"A"),Done(1,"C"),
+            new(2,"C",1,"a","Gia hạn",now),Done(-9000,"D")];
+        var day=QueuePulse.Build(now,3,events,[],period:WorkPeriod.Today);
+        Assert.AreEqual(3,day.Completed);
+        Assert.AreEqual(2,day.Officers.Single().Completed);
+        Assert.AreEqual(1,day.Officers.Single().DistinctFiles);
+        Assert.AreEqual(1,day.Officers.Single().RepeatResults);
+        Assert.AreEqual(60L,day.MinutesLeft!.Value);
+        var week=QueuePulse.Build(now,3,events,[],period:WorkPeriod.SevenDays);
+        Assert.AreEqual(3,week.Officers.Single().Completed);
+        Assert.AreEqual(2,week.Officers.Single().DistinctFiles);
+    }
+    [TestMethod] public void PersonalScopeExcludesOtherOfficersAndExpiredHolds()
+    {
+        var now=clock.Now;
+        ReviewHold[] holds=[new("A",1,"a",now.AddSeconds(60)),new("B",1,"a",now),new("C",1,"b",now.AddMinutes(3))];
+        var row=QueuePulse.Build(now,3,[],holds,"a",WorkPeriod.SevenDays).Officers.Single();
+        Assert.AreEqual("a",row.Code);Assert.AreEqual(1,row.Active);
+        Assert.AreEqual(1,row.Expiring);Assert.IsNull(row.Latest);
+    }
+    [TestMethod] public void ReadPulseFiltersOfficerDetailsAcrossEveryPeriod()
+    {
+        var v=workflow.Load(first).Saved.Version;
+        var t=Claim(first);workflow.Complete(first,v,t.Token,"A",1,null,"Kiểm tra mẫu");
+        foreach(var period in Enum.GetValues<WorkPeriod>())
+        {
+            Assert.AreEqual(0,store.ReadPulse(second,accounts,period).Officers.Length);
+            var row=store.ReadPulse(first,accounts,period).Officers.Single();
+            Assert.AreEqual(1,row.DistinctFiles);Assert.AreEqual(0,row.RepeatResults);
+        }
+    }
     [TestMethod] public void RevokedOfficerCannotRefresh()
     {
         accounts.Revoke(first);
