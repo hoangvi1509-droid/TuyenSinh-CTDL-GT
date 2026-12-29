@@ -31,17 +31,24 @@ window.tsGradePhoto = async (root,x,y,w,h) => {
 class SheetEnhancer extends HTMLElement {
     connectedCallback(){
         this.root=this.closest('.grade-photo,.ocr-source');
-        this.input=this.root?.querySelector('input[type=file]');
-        if(!this.input)return;
-        this.changed=()=>this.reset();
-        this.input.addEventListener('change',this.changed);
+        if(!this.root)return;
+        // Blazor may render the child InputFile after the custom element connects.
+        // Listen on the stable wrapper and bind the actual picker on each selection.
+        this.changed=event=>{
+            if(!event.target.matches('input[type=file]'))return;
+            this.input=event.target;
+            this.observer.disconnect();
+            this.observer.observe(this.input,{attributes:true,attributeFilter:['disabled']});
+            this.reset();
+        };
         this.observer=new MutationObserver(()=>this.sync());
-        this.observer.observe(this.input,{attributes:true,attributeFilter:['disabled']});
-        this.reset();
+        this.root.addEventListener('change',this.changed,true);
+        const input=this.root.querySelector('input[type=file]');
+        if(input?.files?.length)this.changed({target:input});
     }
     disconnectedCallback(){
         this.observer?.disconnect();
-        this.input?.removeEventListener('change',this.changed);
+        this.root?.removeEventListener('change',this.changed,true);
         this.clear();
     }
     clear(){
