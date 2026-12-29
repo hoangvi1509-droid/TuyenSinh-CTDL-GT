@@ -1,4 +1,4 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V10.2 — Căn thẳng ảnh và đối chiếu tệp trùng (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V10.4 — Căn cước giả lập và thống kê công việc (mô phỏng)
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
@@ -19,6 +19,13 @@
 [Phân công tự động theo tải và FIFO](Docs/V7_7.md)
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
+
+## V10.3 và V10.4
+
+* Mở bước 1 → **Điền thông tin từ căn cước giả lập** → **Tạo ảnh mẫu** → **Đọc ảnh**. Đây là ảnh văn bản mô phỏng, chỉ dùng dữ liệu giả. Tesseract cục bộ đọc ảnh JPG/PNG tối đa 10 MB. Không dùng giấy tờ thật. Kiểm tra văn bản và bấm **So với phiếu** sau mỗi lần sửa.
+* Mã CC-MAU- phải khớp mã trên phiếu nếu đã có. Họ tên, ngày sinh, giới tính và thường trú cần được kiểm tra trước khi bấm **Điền các ô đã chọn**. Ô đã nhập không được chọn sẵn. Thao tác này yêu cầu xác nhận lại cam đoan và OTP trước khi nộp. Hệ thống không xác minh danh tính công dân.
+* Mở **Thống kê → Hàng chờ thẩm định**. Quản trị viên chọn **Hoạt động theo cán bộ**, cán bộ chọn **Hoạt động của tôi**. Lọc theo 60 phút, hôm nay hoặc 7 ngày gồm hôm nay. Hai khoảng theo ngày tính từ 0 giờ Việt Nam.
+* Trong từng dòng, số lượt lặp lại bằng số lượt ghi kết quả trừ số mã hồ sơ riêng biệt của cán bộ đó trong khoảng đang xem. Cùng hồ sơ có thể được nhiều cán bộ xử lý qua nhiều lần. Số đang giữ và cảnh báo còn tối đa 1 phút tính tại lần cập nhật. Dự báo hàng chờ vẫn dựa trên 60 phút gần nhất. Các số này phản ánh khối lượng, không đo chất lượng thẩm định.
 
 ## V10.1 và V10.2
 
@@ -47,7 +54,7 @@
 * Sau mỗi lần đổi thành công, lưu mã tra cứu mới. Mật khẩu cũ và mã tra cứu cũ hết hiệu lực. Ứng dụng kết thúc các phiên của đúng hồ sơ trên máy chủ đang chạy. Đăng nhập lại bằng mật khẩu mới. Phiếu đã nộp và bản nháp đã lưu được giữ nguyên.
 * Hồ sơ chưa có tài khoản vẫn dùng mã tra cứu cũ. Từ V9.8, quản trị viên có thể hỗ trợ khôi phục sau khi đối chiếu thủ công. Không dùng thông tin thật.
 
-## Chạy thử nhanh V10.2
+## Chạy thử nhanh V10.4
 
 Quản trị viên vào **Tổng quan → Theo dõi đăng ký thí sinh** để xem [cảnh báo theo đợt, cách đọc số lượt và hướng dẫn kiểm thử V9.3](Docs/V9_3_REGISTRATION_WATCH.md).
 

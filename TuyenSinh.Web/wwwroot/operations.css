@@ -13,3 +13,14 @@
 .demo-id-field input[type=checkbox]{flex:none;width:1.15rem;height:1.15rem}
 .demo-id-field small{display:block;margin-top:.25rem}
 .demo-id button{height:auto;white-space:normal}
+
+.officer-work,.officer-work .tablewrap{max-width:100%;min-width:0;overflow-wrap:anywhere}
+.officer-work .tablewrap{overflow-x:auto}
+.officer-work table{min-width:720px;font-variant-numeric:tabular-nums}
+.officer-work th[scope=row]{text-align:left}
+.officer-work .work-expiring{display:block;color:var(--seal-text)}
+.work-filters{display:flex;flex-wrap:wrap;gap:.75rem;margin-block:.85rem}
+.work-filters label{min-width:0;max-width:100%}
+.work-filters select{width:100%;max-width:100%}
+.work-total{padding:.7rem;border-radius:9px;background:var(--seal-soft);color:var(--seal-text);font-weight:600}
+@media(max-width:540px){.work-filters label{width:100%}}
