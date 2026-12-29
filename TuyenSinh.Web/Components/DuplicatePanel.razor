@@ -15,7 +15,17 @@
             @foreach(var pair in pairs)
             {
                 <details class="duplicate-pair" @key="(pair.Left.Id,pair.Right.Id,pair.EventId)">
-                    <summary>@pair.Reason <strong>@DecisionText(pair)</strong></summary>
+                    <summary>@pair.Reason
+                        @if(pair.Shared is not null && pair.Signal!=Similarity.SharedDocument){<span> · Có tệp trùng nội dung </span>}
+                        <strong>@DecisionText(pair)</strong></summary>
+                    @if(pair.Shared is { } shared)
+                    {
+                        <div class="shared-document">
+                            <strong>Trùng nội dung tệp trong cùng đợt</strong>
+                            <p>@pair.Left.Id · @shared.LeftKind ↔ @pair.Right.Id · @shared.RightKind</p>
+                            <p>Hãy kiểm tra người đứng tên và quan hệ gia đình. Hai người có thể dùng chung giấy xác nhận hợp lệ. Nếu chưa rõ, chuyển quản trị viên xác minh.</p>
+                        </div>
+                    }
                     <div class="pair-grid">
                         @foreach(var item in new[]{pair.Left,pair.Right})
                         {

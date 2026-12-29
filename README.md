@@ -1,4 +1,4 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V10.0 — Hướng dẫn nhập phiếu và đối chiếu học bạ (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V10.2 — Căn thẳng ảnh và đối chiếu tệp trùng (mô phỏng)
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
@@ -19,6 +19,12 @@
 [Phân công tự động theo tải và FIFO](Docs/V7_7.md)
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
+
+## V10.1 và V10.2
+
+* Ở bước 3 của thí sinh hoặc ô chọn ảnh OCR của cán bộ, chọn JPG/PNG rồi bấm **Căn thẳng và tăng tương phản**. Bản xem trước tạo trên trình duyệt, chỉ đổi đầu vào OCR khi bấm **Dùng bản đã xử lý**. Đổi ảnh sẽ xóa gợi ý và tọa độ cũ. Chọn **Dùng lại ảnh gốc** để quay lại.
+* Ảnh chỉ xoay khi có dấu hiệu đủ rõ trong khoảng 3–12° theo một trong hai chiều. Bản đọc có cạnh tối đa 3.200 px, khoảng 6 megapixel và tối đa 10 MB. Luôn đối chiếu lại ảnh gốc trước khi điền. Chứng từ lưu trong kho giữ nguyên.
+* [Rà soát trùng hồ sơ](Docs/V6_1_DUPLICATES.md) bổ sung tệp trùng nội dung vào bảng của cán bộ và luồng chuyển quản trị viên. Chỉ đối chiếu trong một đợt trên các phiên bản hiện hành. Dùng cùng tệp chưa đủ để kết luận gian lận.
 
 ## V9.9 và V10.0
 
@@ -41,7 +47,7 @@
 * Sau mỗi lần đổi thành công, lưu mã tra cứu mới. Mật khẩu cũ và mã tra cứu cũ hết hiệu lực. Ứng dụng kết thúc các phiên của đúng hồ sơ trên máy chủ đang chạy. Đăng nhập lại bằng mật khẩu mới. Phiếu đã nộp và bản nháp đã lưu được giữ nguyên.
 * Hồ sơ chưa có tài khoản vẫn dùng mã tra cứu cũ. Từ V9.8, quản trị viên có thể hỗ trợ khôi phục sau khi đối chiếu thủ công. Không dùng thông tin thật.
 
-## Chạy thử nhanh V10.0
+## Chạy thử nhanh V10.2
 
 Quản trị viên vào **Tổng quan → Theo dõi đăng ký thí sinh** để xem [cảnh báo theo đợt, cách đọc số lượt và hướng dẫn kiểm thử V9.3](Docs/V9_3_REGISTRATION_WATCH.md).
 
