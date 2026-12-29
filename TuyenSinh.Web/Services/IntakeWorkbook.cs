@@ -15,6 +15,33 @@ internal static class IntakeWorkbook
 
     internal static byte[] Create(IntakeReport report)
     {
+        return WriteWorkbook("Lỗi theo mục","Hồ sơ",zip=>
+        {
+            var summary=new List<object?[]>
+            {
+                new object?[]{"Chỉ tiêu","Giá trị","Cách đọc"},
+                new object?[]{"Đợt tuyển sinh",report.Intake.Name,"Dữ liệu mô phỏng"},
+                new object?[]{"Giờ lập",report.Generated.ToOffset(Intake.Vietnam).ToString("dd/MM/yyyy HH:mm:ss"),"Giờ Việt Nam (UTC+7)"},
+                new object?[]{"Bản lưu",report.Version,"Phiên bản kho của đợt"},
+                new object?[]{"Tổng hồ sơ",report.Total,"Bao gồm cả hồ sơ lưu trữ"},
+                new object?[]{"Hồ sơ từng thẩm định",report.UniqueReviewed,"Mỗi mã tính một lần"},
+                new object?[]{"Lượt thẩm định",report.Reviews,"Gồm cả lần đầu và các lần thẩm định lại"},
+                new object?[]{"Lượt thẩm định lại",report.Rechecks,"Từ lượt thứ hai của từng mã hồ sơ"}
+            };
+            foreach(var item in report.Outcomes)
+                summary.Add([Labels.Status(item.Status),item.Count,"Trạng thái hiện tại"]);
+            Sheet(zip,1,[30,45,58],summary);
+            var issues=new List<object?[]>{new object?[]{"Mã mục","Nội dung đối chiếu","Số lần chưa khớp"}};
+            foreach(var row in report.Issues)issues.Add([row.Id,row.Caption,row.Count]);
+            Sheet(zip,2,[30,65,24],issues);
+            var files=new List<object?[]>{new object?[]{"Mã hồ sơ","Phiên bản phiếu","Trạng thái hiện tại","Lượt thẩm định","Số mục sai ở lần kiểm tra gần nhất"}};
+            foreach(var row in report.Applications)files.Add([row.Code,row.Revision,Labels.Status(row.Status),row.Reviews,row.LatestIssues]);
+            Sheet(zip,3,[34,20,26,20,41],files);
+        });
+    }
+
+    internal static byte[] WriteWorkbook(string second,string third,Action<ZipArchive> writeSheets)
+    {
         using var memory=new MemoryStream();
         using(var zip=new ZipArchive(memory,ZipArchiveMode.Create,true))
         {
@@ -38,8 +65,8 @@ internal static class IntakeWorkbook
                 <workbook xmlns="{SheetNs}" xmlns:r="{Rel}">
                   <sheets>
                     <sheet name="Tổng hợp" sheetId="1" r:id="rId1"/>
-                    <sheet name="Lỗi theo mục" sheetId="2" r:id="rId2"/>
-                    <sheet name="Hồ sơ" sheetId="3" r:id="rId3"/>
+                    <sheet name="{second}" sheetId="2" r:id="rId2"/>
+                    <sheet name="{third}" sheetId="3" r:id="rId3"/>
                   </sheets>
                 </workbook>
                 """);
@@ -72,26 +99,7 @@ internal static class IntakeWorkbook
                 </styleSheet>
                 """);
 
-            var summary=new List<object?[]>
-            {
-                new object?[]{"Chỉ tiêu","Giá trị","Cách đọc"},
-                new object?[]{"Đợt tuyển sinh",report.Intake.Name,"Dữ liệu mô phỏng"},
-                new object?[]{"Giờ lập",report.Generated.ToOffset(Intake.Vietnam).ToString("dd/MM/yyyy HH:mm:ss"),"Giờ Việt Nam (UTC+7)"},
-                new object?[]{"Bản lưu",report.Version,"Phiên bản kho của đợt"},
-                new object?[]{"Tổng hồ sơ",report.Total,"Bao gồm cả hồ sơ lưu trữ"},
-                new object?[]{"Hồ sơ từng thẩm định",report.UniqueReviewed,"Mỗi mã tính một lần"},
-                new object?[]{"Lượt thẩm định",report.Reviews,"Gồm cả lần đầu và các lần thẩm định lại"},
-                new object?[]{"Lượt thẩm định lại",report.Rechecks,"Từ lượt thứ hai của từng mã hồ sơ"}
-            };
-            foreach(var item in report.Outcomes)
-                summary.Add([Labels.Status(item.Status),item.Count,"Trạng thái hiện tại"]);
-            Sheet(zip,1,[30,45,58],summary);
-            var issues=new List<object?[]>{new object?[]{"Mã mục","Nội dung đối chiếu","Số lần chưa khớp"}};
-            foreach(var row in report.Issues)issues.Add([row.Id,row.Caption,row.Count]);
-            Sheet(zip,2,[30,65,24],issues);
-            var files=new List<object?[]>{new object?[]{"Mã hồ sơ","Phiên bản phiếu","Trạng thái hiện tại","Lượt thẩm định","Số mục sai ở lần kiểm tra gần nhất"}};
-            foreach(var row in report.Applications)files.Add([row.Code,row.Revision,Labels.Status(row.Status),row.Reviews,row.LatestIssues]);
-            Sheet(zip,3,[34,20,26,20,41],files);
+            writeSheets(zip);
         }
         return memory.ToArray();
     }
@@ -102,7 +110,7 @@ internal static class IntakeWorkbook
         writer.Write(xml);
     }
 
-    private static void Sheet(ZipArchive zip,int number,int[] widths,List<object?[]> rows)
+    internal static void Sheet(ZipArchive zip,int number,int[] widths,List<object?[]> rows)
     {
         using var stream=zip.CreateEntry($"xl/worksheets/sheet{number}.xml").Open();
         using var xml=XmlWriter.Create(stream,new XmlWriterSettings{Encoding=Utf8});
