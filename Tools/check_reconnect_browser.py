@@ -617,6 +617,7 @@ with sync_playwright() as p:
                 expect(tools).to_contain_text("Đang dùng bản đã xử lý")
                 if provider=="SQL Server":
                     photo.get_by_role("button",name="Đọc điểm từ ảnh",exact=True).click()
+                    expect(photo.locator(".photo-status")).to_contain_text("Đọc được",timeout=65000)
                     expect(photo.locator('[data-subject="0"]')).to_contain_text("7,8",timeout=65000)
                 tools.get_by_role("button",name="Dùng lại ảnh gốc").click()
                 expect(photo.locator(".photo-status")).to_contain_text(img.name)
@@ -807,7 +808,7 @@ with sync_playwright() as p:
                     skew=officer.evaluate("""()=>{
                         const c=document.createElement('canvas');c.width=1200;c.height=900;
                         const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,1200,900);
-                        g.rotate(Math.PI*7/180);g.fillStyle='black';
+                        g.rotate(Math.PI*7/180);g.fillStyle='#707070';
                         for(let y=20;y<725;y+=45)g.fillRect(120,y,980,5);
                         return c.toDataURL('image/jpeg',.97).split(',')[1];
                     }""")
@@ -818,6 +819,15 @@ with sync_playwright() as p:
                     tools=picker.locator("sheet-enhancer")
                     tools.get_by_role("button",name="Căn thẳng và tăng tương phản").click()
                     expect(tools).to_contain_text("căn thẳng khoảng 7°")
+                    expect(tools).to_contain_text("Đã tăng tương phản")
+                    assert tools.locator("img").evaluate("""async img=>{
+                        await img.decode();
+                        const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+                        const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+                        const pixels=ctx.getImageData(0,0,c.width,c.height).data;
+                        let dark=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]<110)dark++;
+                        return dark>5000;
+                    }""")
                     tools.get_by_role("button",name="Dùng bản đã xử lý").click()
                     expect(tools).to_contain_text("Đang dùng bản đã xử lý")
                     expect(picker.locator(".sheet-quality")).to_have_text("")

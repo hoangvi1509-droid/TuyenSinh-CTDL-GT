@@ -22,10 +22,12 @@ window.tsPhotoQuality = async (root,checkSkew=false) => {
         if(!ctx)return null;
         ctx.fillStyle="white";ctx.fillRect(0,0,w,h);ctx.drawImage(image,0,0,w,h);
         const data=ctx.getImageData(0,0,w,h).data,grey=new Uint8Array(w*h);
-        let sum=0,square=0;
+        let sum=0,square=0,dark=0,bright=0;
         for(let p=0;p<grey.length;p++){
             const j=p*4,value=(77*data[j]+150*data[j+1]+29*data[j+2])>>8;
             grey[p]=value;sum+=value;square+=value*value;
+            if(value<48)dark++;
+            if(value>222)bright++;
         }
         let delta=0,energy=0,n=0;
         for(let y=1;y<h-1;y++){
@@ -36,7 +38,7 @@ window.tsPhotoQuality = async (root,checkSkew=false) => {
             }
         }
         const light=sum/grey.length;
-        return {width,height,light,skew:checkSkew?tsSheetSkew(grey,w,h,light):0,contrast:Math.sqrt(Math.max(0,square/grey.length-light*light)),
+        return {width,height,light,highContrast:dark>grey.length*.004 && bright>grey.length*.25,skew:checkSkew?tsSheetSkew(grey,w,h,light):0,contrast:Math.sqrt(Math.max(0,square/grey.length-light*light)),
             sharpness:n?Math.max(0,energy/n-(delta/n)**2):0};
     } catch {return null;}
     finally{URL.revokeObjectURL(url);}

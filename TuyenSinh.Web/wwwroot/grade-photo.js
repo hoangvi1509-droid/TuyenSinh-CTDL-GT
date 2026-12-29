@@ -92,7 +92,7 @@ class SheetEnhancer extends HTMLElement {
             img.alt='Xem trước bản đã xử lý';img.src=this.url;
             this.append(img);
             this.note.textContent=(this.angle?'Đã căn thẳng khoảng '+Math.abs(this.angle)+'°. ':'Giữ nguyên góc ảnh. ')+
-                'Đã tăng tương phản. '+(this.active?'Đang dùng bản đã xử lý. Hãy kiểm tra điểm với bản gốc.':
+                (this.enhanced?'Đã tăng tương phản. ':'Độ tương phản đã đủ, giữ nguyên. ')+(this.active?'Đang dùng bản đã xử lý. Hãy kiểm tra điểm với bản gốc.':
                 'Đang dùng ảnh gốc. Kiểm tra đủ hàng và cột trước khi đổi ảnh.');
             this.button(this.active?'Dùng lại ảnh gốc':'Dùng bản đã xử lý',()=>this.swap());
             this.button('Xem ảnh gốc',()=>{
@@ -140,9 +140,12 @@ class SheetEnhancer extends HTMLElement {
             ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
             ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(a);ctx.scale(scale,scale);
             ctx.imageSmoothingQuality='high';
-            ctx.filter='contrast('+(q.contrast<42?132:112)+'%) brightness('+(q.light<110?112:100)+'%)';
+            // Preserve antialiasing on scans that already have dark ink and white paper.
+            this.enhanced=!q.highContrast;
+            if(this.enhanced)ctx.filter='contrast('+(q.contrast<42?132:112)+'%) brightness('+(q.light<110?112:100)+'%)';
             ctx.drawImage(bitmap,-w/2,-h/2);
-            const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+            const unchanged=!this.angle && !this.enhanced && scale===1 && source.type==='image/png';
+            const blob=unchanged?source:await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
             if(!current())return;
             if(!blob || blob.size>10485760)throw Error();
             this.copy=new File([blob],'ban-doc-ocr.png',{type:blob.type});
