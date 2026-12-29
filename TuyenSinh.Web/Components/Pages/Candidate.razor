@@ -69,6 +69,10 @@
         else if(intake is not null && !intake.Accepts(DateTimeOffset.UtcNow)){<p>Đợt này hiện không nhận phiếu mới. Bạn vẫn có thể tra cứu hồ sơ đã nộp.</p>}
         else{<p><strong>Việc cần làm:</strong> Bạn chưa nộp phiếu. Bắt đầu nhập phiếu gồm 5 bước, kiểm tra thông tin rồi xác thực OTP mẫu để nộp.</p><button @onclick="BeginNew" disabled="@formOpen">Bắt đầu đăng ký</button>}
         </section>
+        @if(view.Applicant is { } optionFile && optionFile.Status!=FileStatus.Archived)
+        {
+            <CandidateChoices Store="Store" Actor="actor" @key="(optionFile.Id,view.Version)" />
+        }
         }
         @if(formOpen)
         {

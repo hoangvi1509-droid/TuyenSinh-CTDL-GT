@@ -24,6 +24,9 @@ public sealed partial class SqliteWorkspaceStore
         new("appeal_cases",["applicant_id","revision","round_seq","reason","opened","phase","officer","taken","response","decided","final_seq","finished"],"applicant_id,round_seq"),
         new("review_policy",["id","leader","revision"],"id"),
         new("review_opinions",["ticket","applicant_id","revision","officer","created_ms","proposal","phase","decider","commentary","closed_ms","final_seq"],"ticket"),
+        new("selection_rules",["id","version","min_total","min_subject","locked"],"id"),
+        new("selection_tracks",["code","title","seats","floor_points"],"code"),
+        new("selection_choices",["applicant_id","revision","version","nv1","nv2","nv3"],"applicant_id"),
         new("edit_history",["applicant_id","revision","changed_utc","actor_kind","changes_json"],"applicant_id,revision")
     ];
     private static List<object[]> FixtureRows(DbConnection db,DbTransaction tx,string sql)
@@ -113,6 +116,7 @@ public sealed partial class SqliteWorkspaceStore
         EnsureAppeals(target,tx);
         EnsureRecovery(target,tx);
         EnsureDuplicateChecks(target,tx);
+        EnsureSelection(target,tx);
         if(schedule is not null)
         {
             var r=schedule[0];

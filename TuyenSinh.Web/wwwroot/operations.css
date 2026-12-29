@@ -38,3 +38,21 @@
 .live-notices li small{font-weight:400}
 .live-notices .actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.6rem}
 @media(max-width:540px){.live-notices .notices-preview{display:block}.live-notices .actions button{width:100%}}
+
+/* Selection simulation shares the application palette and focus styles. */
+.selection-line, .selection-summary {
+    display:grid; gap:.75rem; align-items:end; margin:1rem 0;
+    padding:1rem; border:1px solid var(--line); border-radius:var(--r-ctl);
+}
+.selection-line {grid-template-columns:minmax(6rem,1fr) minmax(10rem,2.3fr) 1fr 1fr auto}
+.selection-summary {grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); background:var(--seal-soft); color:var(--seal-text)}
+.selection-summary strong {display:block; font-size:1.125rem}
+.selection-desk .actions, .candidate-choices .actions {margin-block:.85rem; flex-wrap:wrap}
+.selection-line label, .candidate-choices .fields label {display:grid; gap:.35rem; min-width:0}
+.selection-line input, .candidate-choices select {width:100%; min-width:0; max-width:100%}
+.selection-desk .selection-lock {display:flex; gap:.6rem; align-items:center; margin:1rem 0}
+.selection-lock input {width:1.1rem; height:1.1rem}
+.selection-results {border-top:1px solid var(--line); padding-top:1rem}
+.selection-summary, .selection-message, .choices-message {overflow-wrap:anywhere}
+@media(max-width:1050px){.selection-line {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.selection-line, .candidate-choices .fields {grid-template-columns:minmax(0,1fr)}}

@@ -1,4 +1,4 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V10.7 — Thông báo trong phiên tuyển sinh (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V11.0 — Xét tuyển theo nguyện vọng (mô phỏng)
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
@@ -19,6 +19,22 @@
 [Phân công tự động theo tải và FIFO](Docs/V7_7.md)
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
+
+## V10.8 – V11.0 · Xét tuyển theo nguyện vọng
+
+Dùng dữ liệu giả lập trong cùng một đợt. Các ngưỡng, tên ngành và cách xử lý đồng điểm dưới đây chỉ phục vụ bài tập CTDL&GT.
+
+1. **V10.8 · Quản trị viên** vào **Xếp hạng mẫu → Điền cấu hình mẫu → Lưu cấu hình**. Mẫu mở nguyện vọng, đặt tổng tối thiểu 18, từng môn từ 5 và sàn ngành 18. Tổng lấy điểm cả năm lớp 12 của Toán, Vật lí và Hóa học. Hệ thống chỉ xét hồ sơ đã kiểm tra và đủ ba điểm. Điểm bằng ngưỡng được chấp nhận.
+2. **V10.9 · Thí sinh** đã nộp phiếu vào **Nguyện vọng xét tuyển mẫu**. Nếu vừa mở cấu hình, bấm **Tải lại nguyện vọng**. Chọn lần lượt AT rồi KT và lưu. Mỗi hồ sơ có tối đa ba ngành khác nhau và có thể rút tất cả khi đợt còn mở, chưa khóa. Sau khi sửa phiếu, phải lưu lại để xác nhận. Danh sách này tách khỏi ngành ghi trên phiếu.
+3. **V11.0 · Cán bộ hoặc quản trị viên** bấm **Chạy mô phỏng** trong **Xếp hạng mẫu**. Tìm mã hồ sơ để xem thứ tự xét, ngành được xếp và lý do bỏ qua từng nguyện vọng. Thử đặt chỉ tiêu AT bằng 0, lưu và chạy lại. Nếu đủ điểm và KT còn chỗ, hồ sơ chuyển sang NV2. Điểm thấp nhất đã xếp là số liệu của lần chạy đó.
+
+Mỗi đợt có tối đa 20 ngành. Mã và tên được giữ nguyên sau khi lưu. Ngành dừng nhận không chiếm chỗ, các nguyện vọng sau vẫn được xét. Nếu hai tab cùng sửa, tab cũ phải tải lại. Khi cần kết quả ổn định, khóa chỉnh sửa nguyện vọng và hoàn tất thẩm định trước khi chạy. Bảng kết quả là ảnh chụp tại thời điểm chạy, không tự cập nhật, không ghi quyết định trúng tuyển hay thay đổi FIFO. Bảng **Xếp hạng điểm mô phỏng** bên dưới vẫn minh họa top K theo nhóm riêng.
+
+SQLite và SQL Server tự tạo bảng theo đợt. **Bắt đầu phiên trống** xóa nguyện vọng cùng hồ sơ và giữ cấu hình ngành. JSON phiên làm việc không bao gồm cấu hình và nguyện vọng.
+
+### Thuật toán
+
+Bảng băm nối mã hồ sơ với nguyện vọng. Max-Heap lấy tổng điểm giảm dần, cùng điểm thì mã hồ sơ tăng dần theo thứ tự ký tự. Mỗi hồ sơ chỉ nhận ngành đầu tiên còn chỗ và đạt sàn theo thứ tự người dự tuyển đã chọn. Với n hồ sơ, m danh sách, k hồ sơ đủ điều kiện và g ngành, thời gian trung bình là O(n + m + k log(k+1) + 3kg + g²) tính cả kiểm tra trùng mã ngành. Bộ nhớ O(n + m + g). Nếu nhiều khóa rơi vào cùng một ô của bảng băm, phần tra cứu có thể tăng tới O((n + m)²).
 
 ## V10.7
 
@@ -80,7 +96,7 @@ Cán bộ thường vẫn chỉ xem phần công việc cá nhân trên web. Bá
 * Sau mỗi lần đổi thành công, lưu mã tra cứu mới. Mật khẩu cũ và mã tra cứu cũ hết hiệu lực. Ứng dụng kết thúc các phiên của đúng hồ sơ trên máy chủ đang chạy. Đăng nhập lại bằng mật khẩu mới. Phiếu đã nộp và bản nháp đã lưu được giữ nguyên.
 * Hồ sơ chưa có tài khoản vẫn dùng mã tra cứu cũ. Từ V9.8, quản trị viên có thể hỗ trợ khôi phục sau khi đối chiếu thủ công. Không dùng thông tin thật.
 
-## Chạy thử nhanh V10.7
+## Chạy thử nhanh V11.0
 
 Quản trị viên vào **Tổng quan → Theo dõi đăng ký thí sinh** để xem [cảnh báo theo đợt, cách đọc số lượt và hướng dẫn kiểm thử V9.3](Docs/V9_3_REGISTRATION_WATCH.md).
 

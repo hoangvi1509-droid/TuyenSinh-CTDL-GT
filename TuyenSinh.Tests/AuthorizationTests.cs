@@ -30,6 +30,66 @@ public class AuthorizationTests
     private static Applicant Form(string id,string phone){var f=Exam2026.Sample();f.Identity="CC-MAU-"+id;var y=f.Years[2];return new(id,"Thí sinh giả lập", "Nhóm A",y.Marks[0]??0,y.Marks[1]??0,y.Marks[2]??0,false,Registration:new("2008-01-01",y.School,phone,RegistrationRules.NoPriority,f));}
     private static DemoPhoneVerification Otp(string id,string phone){var otp=new DemoPhoneVerification();string c=otp.Issue("Demo@12345",id,phone);Assert.IsTrue(otp.Confirm(c,id,phone));return otp;}
     private long Empty(){var saved=store.LoadOrCreate();long v=store.Save(new AdmissionWorkspace(),saved.Version,true);CreateReceipts();return v;}
+    private static AdmissionPlan SelectionPlan()=>new(0,new(18.25m,5.5m),false,[new("AT","An toàn mẫu",1,18.75m),new("KT","Kỹ thuật mẫu",1,19)]);
+    [TestMethod] public void SelectionRequiresCorrectRoleSessionAndIntake()
+    {
+        Empty();
+        var staff=Staff();var admin=Admin();var one=One();
+        var other=accounts.SignIn("admin","QuanTri!Demo22",1)!;
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.SavePlan(staff,accounts,SelectionPlan()));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.SavePlan(other,accounts,SelectionPlan()));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.StaffPlan(one,accounts));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.SimulateSelection(one,accounts,1));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.MyChoices(admin,accounts));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.MyChoices(one,accounts));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SimulateSelection(staff,accounts,0));
+        var saved=store.SavePlan(admin,accounts,SelectionPlan());
+        Assert.AreEqual(18.75m,store.StaffPlan(staff,accounts).Tracks[0].Floor);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SavePlan(admin,accounts,SelectionPlan()));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SavePlan(admin,accounts,saved with {Tracks=[saved.Tracks[0]]}));
+        accounts.Revoke(staff);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.SimulateSelection(staff,accounts,saved.Version));
+    }
+    [TestMethod] public void ChoicesArePersonalVersionedAndDoNotMutateQueue()
+    {
+        long v=Empty();
+        var one=One();var two=Two();
+        var firstSave=portal.Submit(one,v,Form(id1,first.Identity.Phone),Otp(id1,first.Identity.Phone));
+        var saved=portal.Submit(two,firstSave.Version,Form(id2,second.Identity.Phone),Otp(id2,second.Identity.Phone));
+        var plan=store.SavePlan(Admin(),accounts,SelectionPlan());
+        var before=store.MyChoices(one,accounts);
+        Assert.IsTrue(before.CanEdit);
+        Assert.ThrowsException<ArgumentException>(()=>store.SaveChoices(one,accounts,plan.Version,before.Revision,0,["AT","AT"]));
+        var choices=store.SaveChoices(one,accounts,plan.Version,before.Revision,0,["KT","AT"]);
+        Assert.AreEqual(1L,choices.Choices.Version);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SaveChoices(one,accounts,plan.Version,before.Revision,0,["AT"]));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SaveChoices(one,accounts,plan.Version,before.Revision+1,1,["AT"]));
+        Assert.AreEqual(0,store.MyChoices(two,accounts).Choices.Codes.Length);
+        var run=store.SimulateSelection(Staff(),accounts,plan.Version);
+        Assert.AreEqual(saved.Version,run.StoreVersion);
+        Assert.AreEqual(0,run.Result.Placed);
+        CollectionAssert.AreEqual(new[]{"KT","AT"},run.Result.Rows.Single(x=>x.Id==id1).Choices);
+        Assert.AreEqual(saved.Version,store.LoadOrCreate().Version);
+        Assert.IsTrue(store.LoadOrCreate().Workspace.CheckInvariant());
+        store.SaveChoices(one,accounts,plan.Version,before.Revision,1,[]);
+        Assert.AreEqual(0,store.MyChoices(one,accounts).Choices.Codes.Length);
+    }
+    [TestMethod] public void ConfigurationAndIntakeLocksBlockStaleWrites()
+    {
+        long v=Empty();var one=One();var admin=Admin();
+        portal.Submit(one,v,Form(id1,first.Identity.Phone),Otp(id1,first.Identity.Phone));
+        var plan=store.SavePlan(admin,accounts,SelectionPlan());
+        var rev=store.MyChoices(one,accounts).Revision;
+        store.SaveChoices(one,accounts,plan.Version,rev,0,["AT"]);
+        var locked=store.SavePlan(admin,accounts,plan with {Locked=true});
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SimulateSelection(admin,accounts,plan.Version));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SaveChoices(one,accounts,plan.Version,rev,1,[]));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SaveChoices(one,accounts,locked.Version,rev,1,[]));
+        var open=store.SavePlan(admin,accounts,locked with {Locked=false});
+        store.SaveIntake(store.CurrentIntake() with {Enabled=false},"admin");
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SaveChoices(one,accounts,open.Version,rev,1,[]));
+        Assert.AreEqual("AT",store.MyChoices(one,accounts).Choices.Codes.Single());
+    }
     [TestMethod] public void NoticeOnlyAfterCommitAndNotOnIdempotentReplay()
     {
         long v=Empty();
