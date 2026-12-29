@@ -74,6 +74,28 @@ public class AuthorizationTests
         store.SaveChoices(one,accounts,plan.Version,before.Revision,1,[]);
         Assert.AreEqual(0,store.MyChoices(one,accounts).Choices.Codes.Length);
     }
+    [TestMethod] public void SelectionPlansAreIsolatedAndResetOnlyClearsChoices()
+    {
+        long v=Empty();var one=One();var admin=Admin();
+        var submitted=portal.Submit(one,v,Form(id1,first.Identity.Phone),Otp(id1,first.Identity.Phone));
+        var plan=store.SavePlan(admin,accounts,SelectionPlan());
+        var rev=store.MyChoices(one,accounts).Revision;
+        store.SaveChoices(one,accounts,plan.Version,rev,0,["AT"]);
+        var other=store.SaveIntake(store.CurrentIntake() with {Id=-1,Name="Đợt thử riêng",Revision=0},"admin");
+        var sibling=store.ForIntake(other.Id);
+        var otherAdmin=accounts.SignIn("admin","QuanTri!Demo22",other.Id)!;
+        Assert.AreEqual(0L,sibling.StaffPlan(otherAdmin,accounts).Version);
+        sibling.SavePlan(otherAdmin,accounts,SelectionPlan() with {Locked=true});
+        Assert.IsFalse(store.StaffPlan(admin,accounts).Locked);
+        store.Save(new AdmissionWorkspace(),submitted.Version,true);
+        Assert.AreEqual(plan.Version,store.StaffPlan(admin,accounts).Version);
+        Assert.IsTrue(sibling.StaffPlan(otherAdmin,accounts).Locked);
+        using var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=Path.Combine(dir,"demo.sqlite3"),Mode=SqliteOpenMode.ReadOnly}.ToString());
+        db.Open();
+        using var cmd=db.CreateCommand();
+        cmd.CommandText="SELECT COUNT(*) FROM selection_choices";
+        Assert.AreEqual(0L,Convert.ToInt64(cmd.ExecuteScalar()));
+    }
     [TestMethod] public void ConfigurationAndIntakeLocksBlockStaleWrites()
     {
         long v=Empty();var one=One();var admin=Admin();

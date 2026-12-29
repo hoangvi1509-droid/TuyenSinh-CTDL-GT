@@ -62,10 +62,16 @@ public sealed partial class SqliteWorkspaceStore
             ? null : FixtureRows(source,sourceTx,"SELECT id,title,opens,closes,enabled,revision FROM admission_intakes");
         if(schedule is not null)
             AssertFixture(schedule.Count==1 && Convert.ToInt32(schedule[0][0])==0,"fixture nghiệm thu chỉ hỗ trợ đợt mặc định, không nhập thiếu đợt");
+        // Older fixtures predate the simulation. Reject a partial set instead of losing choices.
+        int selectionTables=FixtureRows(source,sourceTx,
+            "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('selection_rules','selection_tracks','selection_choices')").Count;
+        AssertFixture(selectionTables is 0 or 3,"thiếu một phần bảng xét tuyển");
         var sourceRows=new List<object[]>[FixtureTables.Length];
         for(int i=0;i<FixtureTables.Length;i++)
         {
             var table=FixtureTables[i];
+            if(selectionTables==0 && table.Name.StartsWith("selection_",StringComparison.Ordinal))
+            { sourceRows[i]=new();continue; }
             if((table.Name is "review_basis" or "submission_receipts" or "appeal_cases" or "edit_history" or "review_policy" or "review_opinions") &&
                 FixtureRows(source,sourceTx,$"SELECT name FROM sqlite_master WHERE type='table' AND name='{table.Name}'").Count==0)
             { sourceRows[i]=new();continue; }
