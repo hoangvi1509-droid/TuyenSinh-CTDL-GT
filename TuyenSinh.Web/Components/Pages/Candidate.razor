@@ -71,7 +71,7 @@
         </section>
         @if(view.Applicant is { } optionFile && optionFile.Status!=FileStatus.Archived)
         {
-            <CandidateOutcome Store="Store" Actor="actor" @key="(optionFile.Id,optionFile.Revision)" />
+            <CandidateOutcome Store="Store" Actor="actor" @key="(nameof(CandidateOutcome),optionFile.Id,optionFile.Revision)" />
             <CandidateChoices Store="Store" Actor="actor" @key="(optionFile.Id,view.Version)" />
         }
         }

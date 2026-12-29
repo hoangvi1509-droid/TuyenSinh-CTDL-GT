@@ -1,4 +1,4 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V11.0 — Xét tuyển theo nguyện vọng (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V12.0 FINAL — Xét tuyển và nhập học (mô phỏng)
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
@@ -19,6 +19,19 @@
 [Phân công tự động theo tải và FIFO](Docs/V7_7.md)
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
+
+## V12.0 FINAL · Từ xét tuyển đến nhập học
+
+Đọc [hướng dẫn chạy, kịch bản 7 phút và câu hỏi bảo vệ](Docs/V12_FINAL.md). Bản V12.0 giữ giao diện đăng nhập và phần thực nghiệm cũ. Mở **Xếp hạng mẫu** để thử các bước sau.
+
+1. **V11.1** — Chạy mô phỏng, lưu từng lần và so sánh chênh lệch theo mã hồ sơ.
+2. **V11.2** — Quản trị khóa nguyện vọng, lưu cấu hình, chạy và lưu lần cuối. Duyệt rồi xác nhận công bố. Mỗi đợt chỉ được công bố một lần.
+3. **V11.3** — Thí sinh cập nhật kết quả để trả lời. Quản trị xem danh sách dự bị và mời bổ sung chỗ trống.
+4. **V11.4** — Thí sinh có lời mời còn hiệu lực tải giấy báo PDF. Quản trị xuất Excel từ danh sách đã công bố.
+5. **V11.5** — Theo dõi Max-Heap lấy điểm, xử lý đồng điểm và FIFO dự bị qua năm hồ sơ minh họa.
+6. **V11.6–V11.7** — Kiểm tra quyền và phiên bản trong giao dịch, phân trang kết quả, giảm lần đọc kho khi lưu nguyện vọng. Trình duyệt thử nối lại khi có mạng sau khi hết lượt thử tự động.
+
+Hai bảng mới theo đợt là `selection_runs` và `selection_notices`. Sao lưu cơ sở dữ liệu trước khi nâng cấp. Bắt đầu phiên trống sẽ xóa cả hai bảng dữ liệu này, giữ cấu hình ngành. Tệp JSON phiên làm việc không chứa lịch sử xét hay lời mời.
 
 ## V10.8 – V11.0 · Xét tuyển theo nguyện vọng
 
@@ -96,7 +109,7 @@ Cán bộ thường vẫn chỉ xem phần công việc cá nhân trên web. Bá
 * Sau mỗi lần đổi thành công, lưu mã tra cứu mới. Mật khẩu cũ và mã tra cứu cũ hết hiệu lực. Ứng dụng kết thúc các phiên của đúng hồ sơ trên máy chủ đang chạy. Đăng nhập lại bằng mật khẩu mới. Phiếu đã nộp và bản nháp đã lưu được giữ nguyên.
 * Hồ sơ chưa có tài khoản vẫn dùng mã tra cứu cũ. Từ V9.8, quản trị viên có thể hỗ trợ khôi phục sau khi đối chiếu thủ công. Không dùng thông tin thật.
 
-## Chạy thử nhanh V11.0
+## Chạy thử nhanh V12.0
 
 Quản trị viên vào **Tổng quan → Theo dõi đăng ký thí sinh** để xem [cảnh báo theo đợt, cách đọc số lượt và hướng dẫn kiểm thử V9.3](Docs/V9_3_REGISTRATION_WATCH.md).
 
