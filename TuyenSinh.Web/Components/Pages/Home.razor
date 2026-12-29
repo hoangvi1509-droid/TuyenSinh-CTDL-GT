@@ -11,7 +11,7 @@
 <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
 <div class="app-shell @(navOpen ? "nav-open" : "")" @onkeydown="HandleNavKey">
 <aside class="sidebar" id="app-sidebar" aria-label="Thanh điều hướng">
-<div class="sidebar__brand"><img src="/Picture/Logo_Aca.png" alt="" width="40" height="40" /><span><strong>Quản lý tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · V10.6</small></span></div>
+<div class="sidebar__brand"><img src="/Picture/Logo_Aca.png" alt="" width="40" height="40" /><span><strong>Quản lý tuyển sinh</strong><small>Học viện Kỹ thuật và Công nghệ An ninh · V10.7</small></span></div>
 @if(loaded) {
 <nav class="nav sidebar__nav" aria-label="Chức năng">
 <p class="sidebar__group">Nghiệp vụ</p><ul>
@@ -58,6 +58,7 @@ else
 {
     <div class="intake-banner"><strong>@intake.Name · @intake.State(DateTimeOffset.UtcNow)</strong><span>@intake.Schedule</span></div>
 }
+<LiveNotices Store="Store" Actor="actor" CanUpdate="@(tab==2 && !dirty && !ownsReview)" Update="RefreshReview" />
 <section class="panel storage-strip"><div class="storage-copy"><strong>Kho @StorageLabel cục bộ · bản lưu @storeVersion</strong><p role="status">@storageStatus</p></div><div class="actions">@if(dirty){<button @onclick="RetrySave">Thử lưu lại</button>}<button class="secondary" @onclick="AskReload">Nạp lại từ @StorageLabel</button></div>@if(askReload){<div class="storage-confirm"><p>Nạp lại sẽ bỏ các thay đổi chưa lưu và phiếu đang nhập.</p><button @onclick="Reload">Xác nhận nạp lại</button><button class="secondary" @onclick="CancelReload">Hủy</button></div>}</section>
 @if (!string.IsNullOrEmpty(message)) { <div role="status" class="notice">@message <button class="small" @onclick="ClearMessage">Đóng</button></div> }
 @if (tab == 0)

@@ -17,6 +17,7 @@
         {
             <div class="intake-banner"><strong>@intake.Name · @intake.State(DateTimeOffset.UtcNow)</strong><span>@intake.Schedule</span></div>
         }
+        <LiveNotices Store="Store" Actor="actor" CanUpdate="@(!formOpen)" Update="Refresh" />
         @if (!formOpen)
         {
         <section class="panel portal-progress"><h2>Tiến độ hồ sơ</h2><p>Chọn Cập nhật tiến độ để xem thay đổi sau khi cán bộ xử lý.</p>

@@ -228,7 +228,9 @@ public sealed partial class SqliteWorkspaceStore
         if(sqlServer)WriteRelational(c,t,ws,false);
         FinishAppeal(c,t,ws.ReviewHistory(id)[^1],now);
         Activity(c,t,lease.Hold,"Ghi kết quả: "+Labels.Status(result.Status),now);
-        RemoveLease(c,t,lease);t.Commit();return new(new(checked(saved.Version+1),ws),result);
+        RemoveLease(c,t,lease);t.Commit();
+        notices.Changed(IntakeId,id);
+        return new(new(checked(saved.Version+1),ws),result);
     }
     // Only review commits can advance the shared version without a refresh of another review.
     private void ProtectAssignments(DbConnection c,DbTransaction t,AdmissionWorkspace previous,AdmissionWorkspace next,long version)

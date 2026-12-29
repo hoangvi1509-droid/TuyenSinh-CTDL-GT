@@ -44,7 +44,7 @@ public sealed partial class SqliteWorkspaceStore
     public int IntakeId {get;}
     private SqliteWorkspaceStore(SqliteWorkspaceStore root,int id)
     {
-        connectionString=root.connectionString;sqlServer=root.sqlServer;reviewClock=root.reviewClock;IntakeId=id;
+        notices=root.notices;connectionString=root.connectionString;sqlServer=root.sqlServer;reviewClock=root.reviewClock;IntakeId=id;
     }
     internal SqliteWorkspaceStore ForIntake(int id)
     {
