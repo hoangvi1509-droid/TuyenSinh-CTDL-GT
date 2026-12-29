@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Xml.Linq;
 using System.Security.Claims;
 using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -96,6 +98,71 @@ public class StaffReviewWorkflowTests
             var row=store.ReadPulse(first,accounts,period).Officers.Single();
             Assert.AreEqual(1,row.DistinctFiles);Assert.AreEqual(0,row.RepeatResults);
         }
+    }
+    private static Dictionary<string,string> Cells(byte[] data,int sheet)
+    {
+        using var zip=new ZipArchive(new MemoryStream(data));
+        using var stream=zip.GetEntry($"xl/worksheets/sheet{sheet}.xml")!.Open();
+        var doc=XDocument.Load(stream);
+        XNamespace ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        Assert.IsFalse(doc.Descendants(ns+"f").Any());
+        return doc.Descendants(ns+"c").ToDictionary(c=>c.Attribute("r")!.Value,c=>c.Value);
+    }
+
+    [TestMethod] public void WorkloadRequiresLiveAdminInSameIntake()
+    {
+        var wrong=accounts.SignIn("admin","QuanTri!Demo22",1)!;
+        var admin=accounts.SignIn("admin","QuanTri!Demo22")!;
+        accounts.Revoke(admin);
+        foreach(var actor in new[]{first,wrong,admin,new ClaimsPrincipal()})
+            Assert.ThrowsException<UnauthorizedAccessException>(()=>store.ExportWorkload(actor,accounts,WorkPeriod.Hour));
+        Assert.IsFalse(store.RecentEvents(0).Any(x=>x.Action.StartsWith("Xuất Excel công việc")));
+    }
+    [TestMethod] public void WorkloadIncludesActiveHoldsAndAuditsOnlyCodes()
+    {
+        var admin=accounts.SignIn("admin","QuanTri!Demo22")!;
+        var v=workflow.Load(first).Saved.Version;
+        var t=Claim(first);
+        workflow.Complete(first,v,t.Token,"A",1,null,"Ghi chú riêng");
+        var hold=Claim(second);
+        var bytes=store.ExportWorkload(admin,accounts,WorkPeriod.SevenDays);
+        var summary=Cells(bytes,1);
+        Assert.AreEqual("1",summary["B6"]);Assert.AreEqual("1",summary["B10"]);
+        var details=Cells(bytes,3);
+        Assert.AreEqual("A",details["B2"]);Assert.AreEqual("1",details["C2"]);
+        Assert.AreEqual("canbo2",details["A3"]);Assert.AreEqual("B",details["B3"]);
+        Assert.AreEqual("Đang giữ",details["D3"]);Assert.AreEqual("",details["G3"]);
+        Assert.IsFalse(details.Values.Any(x=>x.Contains("Hồ sơ mẫu")||x.Contains("Ghi chú riêng")||x.Contains(hold.Token)));
+        Assert.IsTrue(store.RecentEvents(0).Any(x=>x.Action=="Xuất Excel công việc · 7 ngày gồm hôm nay"));
+    }
+    [TestMethod] public void WorkloadDeduplicatesAcrossOfficersAndNumbersEachOfficersOwnResults()
+    {
+        var now=new DateTimeOffset(2026,12,29,0,15,0,Intake.Vietnam);
+        ReviewActivity Done(int id,string who,int minutes,string result="Cần bổ sung")=>
+            new(id,"=ABC",id,who,"Ghi kết quả: "+result,now.AddMinutes(minutes));
+        ReviewActivity[] log=[Done(4,"a",0,"ghi chú riêng"),Done(1,"a",-16),Done(2,"a",-15),Done(3,"b",0),
+            Done(5,"b",1),new(6,"B",1,"a","Gia hạn",now)];
+        ReviewHold[] holds=[new("C",1,"b",now)];
+        var pulse=QueuePulse.Build(now,0,log,holds,period:WorkPeriod.Today);
+        var data=WorkloadWorkbook.Create(store.CurrentIntake(),1,WorkPeriod.Today,pulse,log,holds);
+        var summary=Cells(data,1);
+        Assert.AreEqual("29/12/2026 00:00:00",summary["B4"]);
+        Assert.AreEqual("3",summary["B6"]);Assert.AreEqual("1",summary["B7"]);
+        Assert.AreEqual("1",summary["B8"]);Assert.AreEqual("0",summary["B10"]);
+        var officers=Cells(data,2);
+        Assert.AreEqual("1",officers["C2"]);Assert.AreEqual("1",officers["C3"]);
+        var details=Cells(data,3);
+        Assert.AreEqual("=ABC",details["B2"]);Assert.AreEqual("2",details["C2"]);
+        Assert.AreEqual("1",details["G3"]);Assert.AreEqual("2",details["G4"]);
+        Assert.AreEqual("Chưa phân loại",details["F4"]);Assert.IsFalse(details.ContainsKey("A5"));
+    }
+    [TestMethod] public void EmptyWorkloadExportsHeadersAndRejectsUnknownPeriod()
+    {
+        var admin=accounts.SignIn("admin","QuanTri!Demo22")!;
+        var data=store.ExportWorkload(admin,accounts,WorkPeriod.Hour);
+        Assert.AreEqual("0",Cells(data,1)["B6"]);
+        Assert.IsFalse(Cells(data,2).ContainsKey("A2"));Assert.IsFalse(Cells(data,3).ContainsKey("A2"));
+        Assert.ThrowsException<ArgumentOutOfRangeException>(()=>store.ExportWorkload(admin,accounts,(WorkPeriod)88));
     }
     [TestMethod] public void RevokedOfficerCannotRefresh()
     {

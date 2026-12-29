@@ -1,4 +1,4 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V10.4 — Căn cước giả lập và thống kê công việc (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V10.5 — Báo cáo Excel công việc thẩm định (mô phỏng)
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
@@ -19,6 +19,16 @@
 [Phân công tự động theo tải và FIFO](Docs/V7_7.md)
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
+
+## V10.5
+
+Quản trị viên mở **Thống kê → Hàng chờ thẩm định → Hoạt động theo cán bộ**, chọn khoảng thời gian rồi bấm **Xuất Excel công việc**. Dữ liệu được đọc lại khi bấm xuất, nên có thể mới hơn bảng tự cập nhật mỗi 15 giây. Chỉ xuất đợt đang đăng nhập. Mỗi lần tạo tệp thành công được ghi vào nhật ký đợt.
+
+* **Tổng hợp** ghi mốc đầu và cuối theo giờ Việt Nam. Một mã phiếu chỉ tính một lần trên toàn đợt trong kỳ, kể cả khi có nhiều cán bộ xử lý.
+* **Cán bộ** tính riêng cho từng tài khoản. Nếu A xử lý một phiếu hai lần và B xử lý cùng phiếu một lần, tổng cộng có một hồ sơ, ba lượt hoàn tất và một lượt lặp lại.
+* **Chi tiết** liệt kê lượt ghi kết quả theo thứ tự thời gian, phiên bản phiếu và lần ghi của từng cán bộ trên mã đó. Dòng đang giữ nằm cuối bảng, có hạn giữ và không tính vào lượt hoàn tất. Tệp không chứa họ tên thí sinh, số điện thoại, ghi chú, mã giữ hoặc nội dung chứng từ.
+
+Cán bộ thường vẫn chỉ xem phần công việc cá nhân trên web. Báo cáo tiến độ đợt ở nút **Xuất Excel** cũ vẫn hoạt động độc lập.
 
 ## V10.3 và V10.4
 
@@ -54,7 +64,7 @@
 * Sau mỗi lần đổi thành công, lưu mã tra cứu mới. Mật khẩu cũ và mã tra cứu cũ hết hiệu lực. Ứng dụng kết thúc các phiên của đúng hồ sơ trên máy chủ đang chạy. Đăng nhập lại bằng mật khẩu mới. Phiếu đã nộp và bản nháp đã lưu được giữ nguyên.
 * Hồ sơ chưa có tài khoản vẫn dùng mã tra cứu cũ. Từ V9.8, quản trị viên có thể hỗ trợ khôi phục sau khi đối chiếu thủ công. Không dùng thông tin thật.
 
-## Chạy thử nhanh V10.4
+## Chạy thử nhanh V10.5
 
 Quản trị viên vào **Tổng quan → Theo dõi đăng ký thí sinh** để xem [cảnh báo theo đợt, cách đọc số lượt và hướng dẫn kiểm thử V9.3](Docs/V9_3_REGISTRATION_WATCH.md).
 

@@ -1191,6 +1191,26 @@ with sync_playwright() as p:
         personal.get_by_label("Khoảng thời gian").select_option("Today")
         expect(personal.locator("summary")).to_contain_text("Hôm nay")
         assert personal.evaluate("e=>e.scrollWidth<=e.clientWidth+2")
+        expect(personal.locator(".export-work")).to_have_count(0)
+        with admin.expect_download(timeout=15000) as work_file:
+            work.locator(".export-work").click()
+        assert work_file.value.suggested_filename=="CongViec-Dot0-SevenDays.xlsx"
+        import zipfile, xml.etree.ElementTree as ET
+        ns="{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+        with zipfile.ZipFile(work_file.value.path()) as archive:
+            assert archive.testzip() is None
+            workbook=ET.fromstring(archive.read("xl/workbook.xml"))
+            assert [s.get("name") for s in workbook.iter(ns+"sheet")]==["Tổng hợp","Cán bộ","Chi tiết"]
+            def work_cells(number):
+                sheet=ET.fromstring(archive.read(f"xl/worksheets/sheet{number}.xml"))
+                assert not list(sheet.iter(ns+"f"))
+                return {c.get("r"):"".join(c.itertext()) for c in sheet.iter(ns+"c")}
+            totals,by_officer,detail=map(work_cells,[1,2,3])
+            assert totals["B3"]=="7 ngày gồm hôm nay" and totals["B6"]=="5" and totals["B7"]=="3"
+            assert sum(int(v) for k,v in by_officer.items() if k.startswith("B") and k!="B1")==5
+            assert sum(v=="Hoàn tất" for k,v in detail.items() if k.startswith("D"))==5
+            assert all(x not in " ".join(detail.values()) for x in ["Nguyễn Minh Anh","Trần Ngọc Linh","0900000001","B_04_Hoc_ba"])
+        print("V10.5: admin workload XLSX download, 3 files / 5 results, role and privacy checks: PASS")
         print("V10.4: per-officer calendar windows, totals, roles and independent forecast: PASS")
         print("V7.3: live queue counts, scope and officer report: PASS")
         report=admin.locator(".intake-report")
