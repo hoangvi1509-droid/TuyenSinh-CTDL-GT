@@ -1,4 +1,4 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V10.6 — Cảnh báo ảnh chứng từ gần giống (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V10.7 — Thông báo trong phiên tuyển sinh (mô phỏng)
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
@@ -19,6 +19,16 @@
 [Phân công tự động theo tải và FIFO](Docs/V7_7.md)
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
+
+## V10.7
+
+Mở **Thông báo** ngay dưới tên đợt. Hộp này hiển thị 10 cập nhật gần nhất theo giờ Việt Nam. Số mới tính trên 10 dòng đang hiển thị trong phiên đăng nhập. **Đánh dấu đã đọc** áp dụng cho các tab dùng chung phiên và được giữ khi tải lại. Phiên đăng nhập mới có trạng thái đọc riêng.
+
+* **Thí sinh** nhận tin của chính hồ sơ mình khi có kết quả kiểm tra, yêu cầu bổ sung, chuyển trưởng ban, trả thẩm định lại, tiếp nhận yêu cầu xem lại, giữ nguyên kết quả hoặc chuyển phúc tra. Bấm **Xem tiến độ mới** khi đã lưu tệp và đóng phiếu đang nhập. Thông báo kiểm tra hồ sơ không xác nhận trúng tuyển.
+* **Cán bộ và quản trị viên** nhận mã phiếu mới, phiếu nộp lại và lượt bổ sung chứng từ trong đợt đã đăng nhập. Tại mục **Thẩm định**, bấm **Cập nhật hàng chờ** khi chưa giữ hồ sơ và không còn thay đổi chưa lưu. Hệ thống không tự nhận hồ sơ.
+* **Thử với hai trình duyệt**. Đăng nhập một bên bằng tài khoản cán bộ và một bên bằng phiên thí sinh cùng đợt. Nộp phiếu ở bên thí sinh. Không tải lại bên cán bộ, kiểm tra tin mới rồi đánh dấu đã đọc. Ghi kết quả cần bổ sung ở bên cán bộ. Kiểm tra tin thí sinh, xem tiến độ và nộp bổ sung. Cán bộ sẽ thấy một tin mới cho lần bổ sung đó.
+
+Thông báo dùng kết nối Blazor đang mở trên cùng một tiến trình máy chủ. Sau khi giao dịch thành công, máy chủ báo cho đúng nhóm phiên đọc lại biên nhận hoặc nhật ký thẩm định. Tín hiệu không mang nội dung hồ sơ. Khi mở lại trang, ứng dụng đọc lịch sử từ kho. Không gửi SMS, email hoặc thông báo nền khi đã đóng trang. Không thay đổi lược đồ dữ liệu.
 
 ## V10.6
 
@@ -70,7 +80,7 @@ Cán bộ thường vẫn chỉ xem phần công việc cá nhân trên web. Bá
 * Sau mỗi lần đổi thành công, lưu mã tra cứu mới. Mật khẩu cũ và mã tra cứu cũ hết hiệu lực. Ứng dụng kết thúc các phiên của đúng hồ sơ trên máy chủ đang chạy. Đăng nhập lại bằng mật khẩu mới. Phiếu đã nộp và bản nháp đã lưu được giữ nguyên.
 * Hồ sơ chưa có tài khoản vẫn dùng mã tra cứu cũ. Từ V9.8, quản trị viên có thể hỗ trợ khôi phục sau khi đối chiếu thủ công. Không dùng thông tin thật.
 
-## Chạy thử nhanh V10.6
+## Chạy thử nhanh V10.7
 
 Quản trị viên vào **Tổng quan → Theo dõi đăng ký thí sinh** để xem [cảnh báo theo đợt, cách đọc số lượt và hướng dẫn kiểm thử V9.3](Docs/V9_3_REGISTRATION_WATCH.md).
 

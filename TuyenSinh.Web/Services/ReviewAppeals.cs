@@ -192,5 +192,6 @@ public sealed partial class SqliteWorkspaceStore
             next==AppealStep.Assigned?"Nhận yêu cầu xem lại":next==AppealStep.Confirmed?"Xem lại và giữ kết quả":"Chuyển phúc tra",
             DateTimeOffset.FromUnixTimeSeconds(now));
         t.Commit();
+        notices.Changed(IntakeId,id);
     }
 }

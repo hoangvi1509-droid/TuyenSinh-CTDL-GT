@@ -30,6 +30,91 @@ public class AuthorizationTests
     private static Applicant Form(string id,string phone){var f=Exam2026.Sample();f.Identity="CC-MAU-"+id;var y=f.Years[2];return new(id,"Thí sinh giả lập", "Nhóm A",y.Marks[0]??0,y.Marks[1]??0,y.Marks[2]??0,false,Registration:new("2008-01-01",y.School,phone,RegistrationRules.NoPriority,f));}
     private static DemoPhoneVerification Otp(string id,string phone){var otp=new DemoPhoneVerification();string c=otp.Issue("Demo@12345",id,phone);Assert.IsTrue(otp.Confirm(c,id,phone));return otp;}
     private long Empty(){var saved=store.LoadOrCreate();long v=store.Save(new AdmissionWorkspace(),saved.Version,true);CreateReceipts();return v;}
+    [TestMethod] public void NoticeOnlyAfterCommitAndNotOnIdempotentReplay()
+    {
+        long v=Empty();
+        var one=One();var staff=Staff();
+        using var listener=store.SubscribeNotices(staff,accounts);
+        var request=Guid.NewGuid();
+        var form=Form(id1,first.Identity.Phone);
+        Assert.ThrowsException<InvalidOperationException>(()=>portal.Submit(one,v,form,new(),requestId:request,firstSubmission:true));
+        Assert.IsFalse(listener.Changes.TryRead(out _));
+        var saved=portal.Submit(one,v,form,Otp(id1,first.Identity.Phone),requestId:request,firstSubmission:true);
+        Assert.IsTrue(listener.Changes.TryRead(out _));
+        var replay=portal.Submit(one,v,form,new(),requestId:request,firstSubmission:true);
+        Assert.AreEqual(saved.Receipt,replay.Receipt);
+        Assert.IsFalse(listener.Changes.TryRead(out _));
+        var message=store.ReadNotices(staff,accounts).Items.Single();
+        Assert.AreEqual("Phiếu mới · "+id1,message.Text);
+        Assert.IsFalse(message.Text.Contains(first.Identity.Phone));
+    }
+    [TestMethod] public void CandidateGetsOwnPublishedResultButNoClaimOrStaffNote()
+    {
+        long v=Empty();
+        var one=One();var two=Two();var staff=Staff();
+        using var own=store.SubscribeNotices(one,accounts);
+        using var other=store.SubscribeNotices(two,accounts);
+        var saved=portal.Submit(one,v,Form(id1,first.Identity.Phone),Otp(id1,first.Identity.Phone));
+        var flow=new StaffReviewWorkflow(store,accounts);
+        var hold=flow.ClaimNext(staff);
+        Assert.IsFalse(own.Changes.TryRead(out _));
+        Assert.AreEqual(0,store.ReadNotices(one,accounts).Items.Count);
+        var done=flow.Complete(staff,saved.Version,hold.Token,id1,1,new ReviewDocuments(null,null),"Ghi chú riêng");
+        Assert.IsTrue(own.Changes.TryRead(out _));
+        Assert.IsFalse(other.Changes.TryRead(out _));
+        var row=store.ReadNotices(one,accounts).Items.Single();
+        StringAssert.Contains(row.Text,"Cần bổ sung");
+        Assert.IsFalse(row.Text.Contains("Ghi chú riêng")||row.Text.Contains("canbo")||row.Text.Contains(id1));
+        Assert.AreEqual(0,store.ReadNotices(two,accounts).Items.Count);
+        portal.Supplement(one,done.Saved.Version,"Bổ sung mẫu");
+        var list=store.ReadNotices(staff,accounts);
+        Assert.AreEqual(2,list.Items.Count);
+        Assert.AreEqual("Bổ sung chứng từ · "+id1,list.Items[0].Text);
+    }
+    [TestMethod] public void NoticeReadMarkerIsSessionScopedAndDoesNotSwallowNewerReceipts()
+    {
+        var v=Empty();var staff=Staff();var another=Staff();
+        using var listener=store.SubscribeNotices(staff,accounts);
+        var firstSave=portal.Submit(One(),v,Form(id1,first.Identity.Phone),Otp(id1,first.Identity.Phone));
+        var shown=store.ReadNotices(staff,accounts);
+        portal.Submit(Two(),firstSave.Version,Form(id2,second.Identity.Phone),Otp(id2,second.Identity.Phone));
+        Assert.IsTrue(listener.Changes.TryRead(out _));
+        Assert.IsFalse(listener.Changes.TryRead(out _));
+        store.MarkNoticesRead(staff,accounts,shown);
+        var latest=store.ReadNotices(staff,accounts);
+        Assert.AreEqual(1,latest.Unread);
+        Assert.AreEqual("Phiếu mới · "+id2,latest.Items[0].Text);
+        Assert.AreEqual(2,store.ReadNotices(another,accounts).Unread);
+        store.MarkNoticesRead(staff,accounts,latest);
+        store.MarkNoticesRead(staff,accounts,shown);
+        Assert.AreEqual(0,store.ReadNotices(staff,accounts).Unread);
+    }
+    [TestMethod] public void NoticeAccessEndsWithSessionOrGrantAndCannotCrossIntakes()
+    {
+        var other=accounts.SignIn("admin","QuanTri!Demo22",1)!;
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.ReadNotices(other,accounts));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.SubscribeNotices(other,accounts));
+        var actor=Staff();accounts.Revoke(actor);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.ReadNotices(actor,accounts));
+        var one=One();
+        using var channel=store.SubscribeNotices(one,accounts);
+        store.Save(new AdmissionWorkspace(),store.LoadOrCreate().Version,true);
+        Assert.IsTrue(channel.Changes.TryRead(out _));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.ReadNotices(one,accounts));
+    }
+    [TestMethod] public void IntakeWakeupsAreIsolatedAndDisposalStopsDelivery()
+    {
+        var hub=new NoticeHub();
+        using var a=hub.Listen(1,"same",Guid.NewGuid());
+        using var b=hub.Listen(2,"same",Guid.NewGuid());
+        using var desk=hub.Listen(1,null,Guid.NewGuid());
+        hub.Changed(1,"same");
+        Assert.IsTrue(a.Changes.TryRead(out _));
+        Assert.IsFalse(b.Changes.TryRead(out _));Assert.IsFalse(desk.Changes.TryRead(out _));
+        a.Dispose();hub.Changed(1,"same");
+        Assert.IsFalse(a.Changes.TryRead(out _));
+        Assert.IsTrue(a.Changes.Completion.IsCompleted);
+    }
     [TestMethod] public void LoginRejectsWrongOrUnknownCredentials(){Assert.IsNull(accounts.SignIn("thisinh01","wrong"));Assert.IsNull(accounts.SignIn("thisinh01","ThiSinh01!Demo"));Assert.IsNull(accounts.SignIn("thisinh02","ThiSinh02!Demo"));Assert.IsNull(accounts.SignIn("nobody","ThiSinh01!Demo"));Assert.IsTrue(accounts.IsActive(One()));}
     [TestMethod] public void RolesAndAdministrativePermissionsAreDistinct(){var candidate=One();var staff=Staff();var admin=Admin();Assert.AreEqual(id1,accounts.RequireCandidate(candidate).ApplicantId);Assert.ThrowsException<UnauthorizedAccessException>(()=>accounts.RequireStaff(candidate));Assert.ThrowsException<UnauthorizedAccessException>(()=>accounts.RequireCandidate(staff));accounts.RequireStaff(staff);accounts.RequireStaff(admin);Assert.ThrowsException<UnauthorizedAccessException>(()=>accounts.RequireAdmin(staff));accounts.RequireAdmin(admin);}
     [TestMethod] public void AnonymousAndForgedPrincipalCannotPass(){var anonymous=new ClaimsPrincipal(new ClaimsIdentity());var fake=new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim(ClaimTypes.NameIdentifier,"admin"),new Claim(ClaimTypes.Role,AdmissionRoles.Admin),new Claim(AdmissionRoles.SessionClaim,"fake")},"fake"));Assert.IsFalse(accounts.IsActive(anonymous));Assert.ThrowsException<UnauthorizedAccessException>(()=>accounts.RequireAdmin(fake));Assert.ThrowsException<UnauthorizedAccessException>(()=>portal.Load(anonymous));}

@@ -200,7 +200,9 @@ public sealed partial class SqliteWorkspaceStore
         if(workspace.All().Any(a=>previous.Find(a.Id) is null))RequireWindow(c,t);
         if(own is not null){RequireGrant(c,t,own);RequireApprovedIdentity(c,t,own,workspace.Find(own.ApplicantId)?.Registration?.Form2026?.Identity);PurgeExpiredDrafts(c,t);CheckDraftTag(c,t,own.ApplicantId,draftTag);EraseDraft(c,t,own.ApplicantId);}
         WriteSnapshot(c,t,previous,workspace,snapshot,expectedVersion,reset,own,request);
-        t.Commit();return checked(expectedVersion+1);
+        t.Commit();
+        if(reset || request is not null)notices.Changed(IntakeId,reset:reset);
+        return checked(expectedVersion+1);
     }
 
     // New applicants share a queue, not a draft. Read the queue after obtaining the writer lock.
@@ -227,7 +229,9 @@ public sealed partial class SqliteWorkspaceStore
         EraseDraft(c,t,own.ApplicantId);
         WriteSnapshot(c,t,current.Workspace,next,snapshot,current.Version,false,own,request);
         var receipt=ReadReceipt(c,t,own,request)??throw new InvalidOperationException("Chưa thể xác nhận biên nhận.");
-        t.Commit();return receipt;
+        t.Commit();
+        notices.Changed(IntakeId);
+        return receipt;
     }
 
     private void WriteSnapshot(DbConnection c,DbTransaction t,AdmissionWorkspace previous,AdmissionWorkspace workspace,
