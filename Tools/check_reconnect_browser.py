@@ -608,6 +608,22 @@ with sync_playwright() as p:
                 img=Path(__file__).resolve().parents[1]/"Data"/"OcrDemo"/"Bang_CaNam_gia_lap.png"
                 photo.locator("input[type=file]").set_input_files(img)
                 expect(photo.locator(".photo-status")).to_contain_text("Đã chọn")
+                tools=photo.locator("sheet-enhancer")
+                tools.get_by_role("button",name="Căn thẳng và tăng tương phản").click()
+                expect(tools.locator("img")).to_be_visible()
+                expect(tools).to_contain_text("Đang dùng ảnh gốc")
+                tools.get_by_role("button",name="Dùng bản đã xử lý").click()
+                expect(photo.locator(".photo-status")).to_contain_text("ban-doc-ocr.png")
+                expect(tools).to_contain_text("Đang dùng bản đã xử lý")
+                if provider=="SQL Server":
+                    photo.get_by_role("button",name="Đọc điểm từ ảnh",exact=True).click()
+                    expect(photo.locator(".photo-status")).to_contain_text("Đọc được",timeout=65000)
+                    expect(photo.locator('[data-subject="0"]')).to_contain_text("7,8",timeout=65000)
+                tools.get_by_role("button",name="Dùng lại ảnh gốc").click()
+                expect(photo.locator(".photo-status")).to_contain_text(img.name)
+                expect(photo.locator(".photo-choice")).to_have_count(0)
+                assert photo.locator("input[type=file]").evaluate("e=>e.files[0].size")==img.stat().st_size
+                print("V10.1: candidate preview, opt-in copy, restore and clear coordinates: PASS")
                 if provider=="SQL Server":
                     photo.get_by_role("button",name="Đọc điểm từ ảnh",exact=True).click()
                     expect(photo.locator(".photo-status")).to_contain_text("Đọc được",timeout=65000)
@@ -792,7 +808,7 @@ with sync_playwright() as p:
                     skew=officer.evaluate("""()=>{
                         const c=document.createElement('canvas');c.width=1200;c.height=900;
                         const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,1200,900);
-                        g.rotate(Math.PI*7/180);g.fillStyle='black';
+                        g.rotate(Math.PI*7/180);g.fillStyle='#707070';
                         for(let y=20;y<725;y+=45)g.fillRect(120,y,980,5);
                         return c.toDataURL('image/jpeg',.97).split(',')[1];
                     }""")
@@ -800,6 +816,28 @@ with sync_playwright() as p:
                     inspect=picker.get_by_role("button",name="Kiểm tra độ rõ và độ nghiêng")
                     inspect.click()
                     expect(picker.locator(".sheet-quality")).to_contain_text("có thể nghiêng")
+                    tools=picker.locator("sheet-enhancer")
+                    tools.get_by_role("button",name="Căn thẳng và tăng tương phản").click()
+                    expect(tools).to_contain_text("căn thẳng khoảng 7°")
+                    expect(tools).to_contain_text("Đã tăng tương phản")
+                    assert tools.locator("img").evaluate("""async img=>{
+                        await img.decode();
+                        const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+                        const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+                        const pixels=ctx.getImageData(0,0,c.width,c.height).data;
+                        let dark=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]<110)dark++;
+                        return dark>5000;
+                    }""")
+                    tools.get_by_role("button",name="Dùng bản đã xử lý").click()
+                    expect(tools).to_contain_text("Đang dùng bản đã xử lý")
+                    expect(picker.locator(".sheet-quality")).to_have_text("")
+                    inspect.click()
+                    expect(picker.locator(".sheet-quality")).to_contain_text("px")
+                    expect(picker.locator(".sheet-quality")).not_to_contain_text("có thể nghiêng")
+                    tools.get_by_role("button",name="Dùng lại ảnh gốc").click()
+                    expect(tools).to_contain_text("Đang dùng ảnh gốc")
+                    assert upload.evaluate("el=>el.files[0].name")=="tilted.jpg"
+                    print("V10.1: staff JPEG rotated by 7 degrees, measured again and original restored: PASS")
                     upload.set_input_files({"name":"blur.png","mimeType":"image/png","buffer":base64.b64decode(blurry)})
                     expect(picker.locator(".sheet-quality")).to_have_text("")
                     inspect.click()

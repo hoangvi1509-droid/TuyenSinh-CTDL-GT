@@ -11,3 +11,6 @@
 .pair-grid span {font-size:.85rem;color:var(--seal-text);font-weight:600}
 .duplicate-pair .actions {flex-wrap:wrap}
 @media(max-width:660px){.pair-grid{grid-template-columns:minmax(0,1fr)}}
+
+.shared-document{border-inline-start:4px solid var(--seal-text);border-radius:6px;background:var(--seal-soft);padding:.8rem 1rem;margin-block:.75rem;overflow-wrap:anywhere}
+.shared-document p:last-child{margin-bottom:0}

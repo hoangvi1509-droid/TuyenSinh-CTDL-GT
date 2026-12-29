@@ -130,7 +130,25 @@ internal static class WebStoreChecks
             }
             Require(store.LoadOrCreate().Workspace.Find(a.Id)?.Revision==2,"restored relational parity");
         }
-        var reset=reopened.Save(new AdmissionWorkspace(),corrected.Version,true);
+        var secondForm=Exam2026.Sample();secondForm.Identity="CC-MAU-SQL-DOC2";
+        var otherApplicant=a with { Id=r2.Identity.ApplicantId,Name="Người khác mẫu",
+            Registration=new("2007-03-02",y.School,r2.Identity.Phone,RegistrationRules.NoPriority,secondForm) };
+        var otp3=new DemoPhoneVerification();
+        Require(otp3.Confirm(otp3.Issue("Demo@12345",otherApplicant.Id,r2.Identity.Phone),otherApplicant.Id,r2.Identity.Phone),"second OTP");
+        var submitted=portal.Submit(cb,corrected.Version,otherApplicant,otp3);
+        store.AddDocument(submitted.Version,otherApplicant.Id,1,SqliteWorkspaceStore.Kinds[7],"renamed.pdf",bytes);
+        var held=one.ClaimNext(staff);
+        var audit=new DuplicateReviews(store,accounts);
+        Require(audit.Read(staff,held.Token).Count==0,"ignore previous document revision");
+        store.AddDocument(submitted.Version,a.Id,2,SqliteWorkspaceStore.Kinds[0],"fresh.pdf",bytes);
+        var shared=audit.Read(staff,held.Token).Single();
+        Require(shared.Signal==Similarity.SharedDocument && shared.Shared?.RightKind=="IELTS","same bytes across two accounts");
+        audit.Decide(staff,held.Token,shared,DuplicateDecision.Check);
+        var admin=accounts.SignIn("admin","QuanTri!Demo22")!;
+        Require(audit.Read(admin,null).Single().Shared is not null,"document referral");
+        one.Release(staff,held.Token);
+        Console.WriteLine("V10.2: SQL Server shared document, renamed file, revision and referral: PASS");
+        var reset=reopened.Save(new AdmissionWorkspace(),submitted.Version,true);
         Require(store.ResolveCandidateAccess(receipt.AccessCode) is null && store.LoadOrCreate().Version==reset,"reset grants and store");
         Console.WriteLine("PASS SQL Web relational provider: reopen, receipt, draft CAS, OTP, BLOB/OCR upsert, concurrent staff, hashed lease, review, supplement, reset");
         await VerifyRc5Upgrade(master);

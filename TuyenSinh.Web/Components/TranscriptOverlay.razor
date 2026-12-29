@@ -5,7 +5,7 @@
 @implements IDisposable
 
 <section class="grade-overlay" aria-label="Vị trí điểm cần đối chiếu">
-    <h4>Điểm cần xem trên bản gốc · Trang @Page</h4>
+    <h4>Điểm cần xem trên ảnh đang đọc · Trang @Page</h4>
     @if(Map is null || Map.Compared==0)
     {
         <p>Chưa đủ tọa độ hoặc chưa có điểm khai tương ứng. Mở bản gốc và kiểm tra thủ công.</p>
@@ -17,7 +17,7 @@
     else
     {
         <p>Có @Map.Differences.Count ô khác phiếu trong @Map.Compared ô so được. Chọn một dòng để phóng to. Khung số chỉ là gợi ý từ OCR.</p>
-        <canvas @ref="overview" hidden="@(!ready)" aria-label="Trang gốc với các ô chênh lệch được đánh số"></canvas>
+        <canvas @ref="overview" hidden="@(!ready)" aria-label="Trang đang đọc với các ô chênh lệch được đánh số"></canvas>
         <canvas @ref="detail" hidden="@(!ready)" aria-label="Phóng to ô đang kiểm tra"></canvas>
         <p role="status">@status</p>
         @for(int i=0;i<Map.Differences.Count;i++)
@@ -43,7 +43,7 @@
     private ElementReference overview,detail;
     private bool ready,disposed;
     private int selected=-1;
-    private string status="Đang kiểm tra kích thước trang gốc…";
+    private string status="Đang kiểm tra kích thước trang đang đọc…";
     private const string Fallback="Không thể xác nhận vị trí trên ảnh này. Xem trực tiếp bản gốc.";
     private static string Score(decimal n)=>n.ToString("0.0",CultureInfo.GetCultureInfo("vi-VN"));
     protected override async Task OnAfterRenderAsync(bool first)

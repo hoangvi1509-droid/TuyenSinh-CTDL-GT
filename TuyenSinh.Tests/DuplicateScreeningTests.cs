@@ -68,4 +68,42 @@ public class DuplicateScreeningTests
         }
         finally{Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();if(Directory.Exists(dir))Directory.Delete(dir,true);}
     }
+    [TestMethod] public void SharedBytesAcrossDifferentPeopleRequireHumanReviewAndExpireAfterRevision()
+    {
+        string dir=Path.Combine(Path.GetTempPath(),"ts-shared-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store=new SqliteWorkspaceStore(Path.Combine(dir,"review.sqlite3"));
+            var ws=new AdmissionWorkspace();
+            var a=Sample("A","Nguyễn An");var b=Sample("B","Trần Bình","2007-04-02");
+            Submit(ws,a);Submit(ws,b);
+            long version=store.Save(ws,store.LoadOrCreate().Version,true);
+            var accounts=new DemoAccounts();
+            var staff=accounts.SignIn("canbo","CanBo!Demo22")!;
+            var admin=accounts.SignIn("admin","QuanTri!Demo22")!;
+            var flow=new StaffReviewWorkflow(store,accounts);
+            var audit=new DuplicateReviews(store,accounts);
+            var ticket=flow.ClaimNext(staff);
+            byte[] original="%PDF-1.4 sample A"u8.ToArray();
+            byte[] other="%PDF-1.4 sample B"u8.ToArray();
+            store.AddDocument(version,a.Id,1,SqliteWorkspaceStore.Kinds[0],"same.pdf",original);
+            store.AddDocument(version,a.Id,1,SqliteWorkspaceStore.Kinds[0],"copy.pdf",original);
+            store.AddDocument(version,b.Id,1,SqliteWorkspaceStore.Kinds[0],"same.pdf",other);
+            Assert.AreEqual(0,audit.Read(staff,ticket.Token).Count);
+            store.AddDocument(version,b.Id,1,SqliteWorkspaceStore.Kinds[7],"renamed.pdf",original);
+            var match=audit.Read(staff,ticket.Token).Single();
+            Assert.AreEqual(Similarity.SharedDocument,match.Signal);
+            Assert.AreEqual("IELTS",match.Shared!.RightKind);
+            Assert.AreEqual(0,audit.Read(admin,null).Count);
+            store.AddDocument(version,b.Id,1,SqliteWorkspaceStore.Kinds[4],"updated.pdf",original);
+            Assert.ThrowsException<InvalidOperationException>(()=>audit.Decide(staff,ticket.Token,match,DuplicateDecision.Check));
+            audit.Decide(staff,ticket.Token,audit.Read(staff,ticket.Token).Single(),DuplicateDecision.Check);
+            Assert.AreEqual(Similarity.SharedDocument,audit.Read(admin,null).Single().Signal);
+            CollectionAssert.AreEqual(new[]{"A","B"},store.LoadOrCreate().Workspace.Pending());
+            Submit(ws,b,true);store.Save(ws,version);
+            Assert.AreEqual(0,audit.Read(staff,ticket.Token).Count);
+            Assert.AreEqual(0,audit.Read(admin,null).Count);
+        }
+        finally{Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();if(Directory.Exists(dir))Directory.Delete(dir,true);}
+    }
 }

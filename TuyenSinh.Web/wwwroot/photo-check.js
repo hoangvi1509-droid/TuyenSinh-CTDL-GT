@@ -3,6 +3,10 @@ window.tsPhotoQuality = async (root,checkSkew=false) => {
     const input=root.querySelector("input[type=file]");
     const file=input?.files?.[0];
     if(!file || file.size>10*1024*1024 || !/\.(png|jpe?g|webp)$/i.test(file.name))return null;
+    if(/\.(png|jpe?g)$/i.test(file.name)){
+        const [w,h]=await tsSheetSize(file);
+        if(!w || !h || w>10000 || h>10000 || w*h>25000000 || file!==input.files[0])return null;
+    }
     const url=URL.createObjectURL(file);
     const image=new Image();
     try {
@@ -18,10 +22,12 @@ window.tsPhotoQuality = async (root,checkSkew=false) => {
         if(!ctx)return null;
         ctx.fillStyle="white";ctx.fillRect(0,0,w,h);ctx.drawImage(image,0,0,w,h);
         const data=ctx.getImageData(0,0,w,h).data,grey=new Uint8Array(w*h);
-        let sum=0,square=0;
+        let sum=0,square=0,dark=0,bright=0;
         for(let p=0;p<grey.length;p++){
             const j=p*4,value=(77*data[j]+150*data[j+1]+29*data[j+2])>>8;
             grey[p]=value;sum+=value;square+=value*value;
+            if(value<48)dark++;
+            if(value>222)bright++;
         }
         let delta=0,energy=0,n=0;
         for(let y=1;y<h-1;y++){
@@ -32,7 +38,7 @@ window.tsPhotoQuality = async (root,checkSkew=false) => {
             }
         }
         const light=sum/grey.length;
-        return {width,height,light,skew:checkSkew?tsSheetSkew(grey,w,h,light):0,contrast:Math.sqrt(Math.max(0,square/grey.length-light*light)),
+        return {width,height,light,highContrast:dark>grey.length*.004 && bright>grey.length*.25,skew:checkSkew?tsSheetSkew(grey,w,h,light):0,contrast:Math.sqrt(Math.max(0,square/grey.length-light*light)),
             sharpness:n?Math.max(0,energy/n-(delta/n)**2):0};
     } catch {return null;}
     finally{URL.revokeObjectURL(url);}
@@ -70,7 +76,7 @@ function tsSheetSkew(grey,w,h,mean) {
         const s=score(a);
         if(s>best){best=s;degree=a;}
     }
-    return best>straight*1.25 && Math.abs(degree)>=3?Math.abs(degree):0;
+    return best>straight*1.25 && Math.abs(degree)>=3?degree:0;
 }
 
 // Read only the header before decoding a selected staff JPG/PNG.
@@ -109,6 +115,6 @@ window.tsInspectSheet=async root=>{
     if(Math.max(w,h)<1000)notes.push('Ảnh nhỏ. Hãy chụp gần hơn, giữ đủ các cột điểm.');
     if(q.light<75)notes.push('Ảnh tối. Hãy tăng ánh sáng.');
     if(q.contrast<20 || q.sharpness<45)notes.push('Ảnh có thể bị mờ hoặc thiếu tương phản. Hãy lấy nét vào hàng chữ.');
-    if(q.skew)notes.push('Bảng có thể nghiêng khoảng '+q.skew+'°. Hãy đặt máy song song với trang và chụp lại.');
+    if(q.skew)notes.push('Bảng có thể nghiêng khoảng '+Math.abs(q.skew)+'°. Hãy đặt máy song song với trang và chụp lại.');
     return w+' × '+h+' px · '+(notes.join(' ') || 'Chưa thấy dấu hiệu ảnh mờ hoặc nghiêng rõ. Hãy kiểm tra lại từng điểm sau khi đọc.');
 };
