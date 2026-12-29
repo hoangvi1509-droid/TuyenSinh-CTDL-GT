@@ -24,6 +24,8 @@ public sealed partial class SqliteWorkspaceStore
         new("appeal_cases",["applicant_id","revision","round_seq","reason","opened","phase","officer","taken","response","decided","final_seq","finished"],"applicant_id,round_seq"),
         new("review_policy",["id","leader","revision"],"id"),
         new("review_opinions",["ticket","applicant_id","revision","officer","created_ms","proposal","phase","decider","commentary","closed_ms","final_seq"],"ticket"),
+        new("selection_runs",["seq","plan_rev","store_rev","placed","total","creator","created_ms","stage","payload"],"seq",true),
+        new("selection_notices",["applicant_id","run_id","payload"],"applicant_id"),
         new("selection_rules",["id","version","min_total","min_subject","locked"],"id"),
         new("selection_tracks",["code","title","seats","floor_points"],"code"),
         new("selection_choices",["applicant_id","revision","version","nv1","nv2","nv3"],"applicant_id"),
@@ -66,10 +68,15 @@ public sealed partial class SqliteWorkspaceStore
         int selectionTables=FixtureRows(source,sourceTx,
             "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('selection_rules','selection_tracks','selection_choices')").Count;
         AssertFixture(selectionTables is 0 or 3,"thiếu một phần bảng xét tuyển");
+        int roundTables=FixtureRows(source,sourceTx,
+            "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('selection_runs','selection_notices')").Count;
+        AssertFixture(roundTables==0 || (roundTables==2 && selectionTables==3),"thiếu bảng công bố");
         var sourceRows=new List<object[]>[FixtureTables.Length];
         for(int i=0;i<FixtureTables.Length;i++)
         {
             var table=FixtureTables[i];
+            if(roundTables==0 && (table.Name is "selection_runs" or "selection_notices"))
+            { sourceRows[i]=new();continue; }
             if(selectionTables==0 && table.Name.StartsWith("selection_",StringComparison.Ordinal))
             { sourceRows[i]=new();continue; }
             if((table.Name is "review_basis" or "submission_receipts" or "appeal_cases" or "edit_history" or "review_policy" or "review_opinions") &&
@@ -123,6 +130,7 @@ public sealed partial class SqliteWorkspaceStore
         EnsureRecovery(target,tx);
         EnsureDuplicateChecks(target,tx);
         EnsureSelection(target,tx);
+        EnsureRounds(target,tx);
         if(schedule is not null)
         {
             var r=schedule[0];

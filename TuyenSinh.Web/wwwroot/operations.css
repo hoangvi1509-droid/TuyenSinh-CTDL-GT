@@ -56,3 +56,20 @@
 .selection-summary, .selection-message, .choices-message {overflow-wrap:anywhere}
 @media(max-width:1050px){.selection-line {grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.selection-line, .candidate-choices .fields {grid-template-columns:minmax(0,1fr)}}
+
+.round-manager,.allocation-lab,.round-live {margin-top:1.4rem;padding-top:1.2rem;border-top:1px solid var(--line);min-width:0}
+.round-manager .fields,.lab-plot {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.round-manager .fields label,.round-manager .fields select,.round-manager input,.allocation-lab input {min-width:0;max-width:100%;width:100%}
+.round-manager .fields label,.round-details label,.allocation-lab label {display:grid;gap:.45rem}
+.round-manager .actions,.seat-outcome .actions,.lab-control {display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;margin-block:.85rem}
+.round-details summary,.allocation-lab summary {padding:.7rem 0;font-weight:650;cursor:pointer}
+.round-message,.lab-step,.round-live,.seat-outcome {overflow-wrap:anywhere}
+.round-message:empty,.seat-outcome p:empty {display:none}
+.round-details td {white-space:normal;min-width:9rem;overflow-wrap:anywhere}
+.round-export,.seat-letter {display:inline-block;font-weight:650;padding:.65rem .8rem;border:1px solid var(--line);border-radius:var(--r-ctl);color:var(--seal-text);margin-right:.5rem}
+.lab-plot {align-items:center;padding:1rem;background:var(--seal-soft);border-radius:var(--r-ctl);overflow-wrap:anywhere}
+.lab-plot svg {display:block;width:100%;max-width:420px;margin:auto}
+.lab-plot rect {fill:#174c68}
+.lab-plot .heap-root rect {fill:#096957}
+.lab-plot text {fill:white;font-size:17px;font-weight:700}
+@media(max-width:760px){.round-manager .fields,.lab-plot{grid-template-columns:minmax(0,1fr)}.round-manager .actions button,.seat-outcome button{white-space:normal}}

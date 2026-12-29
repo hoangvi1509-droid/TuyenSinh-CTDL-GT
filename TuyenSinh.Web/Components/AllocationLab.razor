@@ -1,0 +1,53 @@
+<details class="allocation-lab">
+    <summary>Thực nghiệm · Theo dõi Max-Heap và hàng dự bị</summary>
+    <p>Năm hồ sơ mẫu cùng chọn AT trước KT. B và C đều được 24 điểm. Mã B đứng trước khi bằng điểm. Hai ngành đều có sàn 18.</p>
+    @{
+        var frame=frames[index];
+    }
+    <div class="lab-control actions">
+        <button class="secondary small" disabled="@(index==0)" @onclick="()=>index=0">Về đầu</button>
+        <button class="secondary small" disabled="@(index==0)" @onclick="()=>index--">Lùi một bước</button>
+        <button class="lab-next" disabled="@(index==frames.Length-1)" @onclick="()=>index++">Bước tiếp</button>
+        <button class="secondary small lab-end" @onclick="()=>index=frames.Length-1">Xem kết thúc</button>
+    </div>
+    <label>Bước @(index+1) / @frames.Length<input type="range" min="0" max="@(frames.Length-1)" @bind="index" /></label>
+    <p class="lab-step" aria-live="polite"><strong>@frame.Step</strong></p>
+    <div class="lab-plot">
+        <div>
+            @if(frame.Heap.Length>0)
+            {
+                <svg viewBox="0 0 390 244" role="img" aria-label="@TreeText(frame.Heap)">
+                    @for(int i=1;i<frame.Heap.Length;i++)
+                    {
+                        <line x1="@X[(i-1)/2]" y1="@Y[(i-1)/2]" x2="@X[i]" y2="@Y[i]" stroke="currentColor" stroke-opacity=".45" stroke-width="2" />
+                    }
+                    @for(int i=0;i<frame.Heap.Length;i++)
+                    {
+                        var item=frame.Heap[i];
+                        <g class="@(i==0?"heap-root":"heap-leaf")">
+                            <rect x="@(X[i]-40)" y="@(Y[i]-22)" width="80" height="44" rx="11" />
+                            <text x="@X[i]" y="@(Y[i]+6)" text-anchor="middle">@item.Id · @item.Total.ToString("0.#")</text>
+                        </g>
+                    }
+                </svg>
+            }
+            else{<p>Đã lấy hết phần tử trong Max-Heap.</p>}
+            <p class="small">@TreeText(frame.Heap)</p>
+        </div>
+        <div>
+            <strong>Chỗ còn lại</strong>
+            <p>AT · @frame.FreeA / 1 &nbsp; KT · @frame.FreeB / 2</p>
+            <strong>Đã xếp</strong>
+            <p>@(frame.Assigned.Length==0?"Chưa xếp":string.Join(" · ",frame.Assigned))</p>
+            <strong>FIFO dự bị · đầu hàng bên trái</strong>
+            <p>@(frame.Queue.Length==0?"Trống":string.Join(" → ",frame.Queue))</p>
+        </div>
+    </div>
+    <p>Thêm hoặc lấy đỉnh heap tốn O(log n). Lấy đầu hàng FIFO tốn O(1). Tra mã qua bảng băm trung bình O(1). Hình minh họa dùng dữ liệu riêng.</p>
+</details>
+@code {
+    private static readonly AllocationFrame[] frames=AllocationLesson.Build();
+    private static readonly int[] X=[195,103,287,52,154],Y=[34,120,120,206,206];
+    private int index;
+    private static string TreeText(Applicant[] values)=>"Mảng heap · "+(values.Length==0?"trống":string.Join(" | ",values.Select(x=>$"{x.Id} ({x.Total:0.#})")));
+}

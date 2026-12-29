@@ -41,6 +41,17 @@
             retry.disabled = false;
         }
     });
+    // Framework retries first. After exhaustion, give a restored network one extra attempt.
+    const offline = document.getElementById('network-offline');
+    function refreshNetwork() {
+        if (offline) offline.hidden = navigator.onLine;
+    }
+    window.addEventListener('offline', refreshNetwork);
+    window.addEventListener('online', () => {
+        refreshNetwork();
+        if (state() === 'failed' && !retrying) retry.click();
+    });
+    refreshNetwork();
     document.querySelectorAll('[data-reload-confirm]').forEach(button => {
         button.addEventListener('click', () => {
             if (window.confirm('Tải lại sẽ bỏ nội dung chưa lưu. Bạn có muốn tiếp tục không?')) window.location.reload();

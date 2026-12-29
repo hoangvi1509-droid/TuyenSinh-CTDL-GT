@@ -130,6 +130,8 @@ app.Use(async (context,next) => {
     await next(context);
 });
 app.UseStaticFiles();app.UseRouting();app.UseAuthentication();app.UseAuthorization();app.UseRateLimiter();app.UseAntiforgery();
+app.MapGet("/selection/list.xlsx",SelectionDocuments.ListFile).RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Admin));
+app.MapGet("/selection/letter.pdf",SelectionDocuments.LetterFile).RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Candidate));
 app.MapGet("/print/sheet",ApplicationPrinting.Sheet).RequireAuthorization();
 app.MapGet("/print/lookup",ApplicationPrinting.Lookup).AllowAnonymous();
 app.MapGet("/", AuthPages.CandidateLanding).AllowAnonymous();

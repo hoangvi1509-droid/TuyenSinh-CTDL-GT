@@ -1,0 +1,184 @@
+@inject DemoAccounts Accounts
+<div class="round-manager">
+    <p class="eyebrow">Lịch sử xét tuyển</p>
+    <h3>Lưu, đối chiếu và công bố</h3>
+    @if(board.Published is null)
+    {
+        <p>Để duyệt, hãy khóa nguyện vọng, lưu cấu hình rồi chạy và lưu lần xét. Mỗi đợt chỉ công bố một lần.</p>
+    }
+    <div class="actions">
+        @if(board.Published is null && Current!=null)
+        {
+            <button class="round-save" @onclick="Save" disabled="@(Dirty || ReferenceEquals(saved,Current))">Lưu lần xét</button>
+        }
+        <button class="secondary round-refresh" @onclick="Refresh">Tải lại lịch sử</button>
+    </div>
+    <p role="status" class="round-message">@message</p>
+    @if(board.Runs.Length>0)
+    {
+        <div class="fields">
+            <label>Lần xét cần xem
+                <select class="round-select" @bind="selected" @bind:after="Inspect">
+                    @foreach(var item in board.Runs){<option value="@item.Id">@Description(item)</option>}
+                </select>
+            </label>
+            <label>So sánh với
+                <select class="round-compare" @bind="other" @bind:after="Inspect">
+                    <option value="0">Xem riêng lần xét</option>
+                    @foreach(var item in board.Runs.Where(x=>x.Id!=selected)){<option value="@item.Id">@Description(item)</option>}
+                </select>
+            </label>
+        </div>
+        @if(preview is { } run && board.Runs.FirstOrDefault(x=>x.Id==selected) is { } info)
+        {
+            <p><strong>#@info.Id · @info.Label</strong> · Người lưu @info.Creator · Kho #@info.Workspace · Cấu hình #@info.Plan · @(run.Plan.Locked?"Đã khóa":"Đang mở khi lưu")</p>
+            <div class="selection-summary">
+                @foreach(var t in run.Result.Tracks)
+                {
+                    <span><strong>@t.Track.Code · @t.Filled / @t.Track.Seats</strong>Sàn @t.Track.Floor · Thấp nhất @(t.LastScore?.ToString("0.##")??"—")</span>
+                }
+            </div>
+            @if(other!=0)
+            {
+                <p class="round-delta">Từ #@other đến #@selected · @changes.Length hồ sơ thay đổi · Số được xếp @beforePlaced → @info.Placed</p>
+            }
+            <details class="round-details">
+                <summary>@(other==0?"Xem hồ sơ trong bản lưu":"Chi tiết thay đổi")</summary>
+                <label>Lọc theo mã hồ sơ<input type="search" @bind="lookup" @bind:after="PageOne" /></label>
+                @{
+                    var rows=changes.Where(x=>x.Id.Contains(lookup.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
+                }
+                <div class="tablewrap" role="region" tabindex="0" aria-label="Hồ sơ trong lần xét">
+                    <table><thead><tr><th>Mã hồ sơ</th>@if(other!=0){<th>Lần #@other</th>}<th>Lần #@selected</th></tr></thead>
+                    <tbody>@foreach(var row in rows.Skip(page).Take(15))
+                    {
+                        <tr><td>@row.Id</td>@if(other!=0){<td>@Describe(row.Before)</td>}<td>@Describe(row.After)</td></tr>
+                    }</tbody></table>
+                </div>
+                <div class="actions"><button class="small secondary" disabled="@(page==0)" @onclick="()=>page-=15">Trước</button>
+                    <span>@rows.Length hồ sơ · Trang @(page/15+1)</span><button class="small secondary" disabled="@(page+15>=rows.Length)" @onclick="()=>page+=15">Tiếp</button></div>
+            </details>
+            @if(Accounts.IsAdmin(Actor) && board.Published is null && !Dirty && run.Plan.Locked)
+            {
+                <div class="actions">
+                    @if(info.Stage==0){<button class="round-approve" @onclick="Approve">Duyệt lần xét #@selected</button>}
+                    else if(confirm!="publish"){<button class="round-publish" @onclick="AskPublish">Công bố kết quả mẫu</button>}
+                    else
+                    {
+                        <p>Thí sinh sẽ xem được kết quả của mình. Cấu hình đợt sẽ bị khóa sau khi công bố.</p>
+                        <button class="round-confirm" @onclick="Publish">Xác nhận công bố #@selected</button>
+                        <button class="secondary" @onclick="Cancel">Hủy công bố</button>
+                    }
+                </div>
+            }
+        }
+    }
+    @if(board.Published is { } live)
+    {
+        <div class="round-live">
+            <h3>Nhập học · Lần xét #@live.Id đã công bố</h3>
+            <div class="selection-summary">
+                @foreach(var state in Enum.GetValues<SeatState>())
+                {
+                    <span><strong>@board.Decisions.Count(d=>d.State==state)</strong>@SeatDecision.Label(state)</span>
+                }
+            </div>
+            <div class="actions">
+                @if(Accounts.IsAdmin(Actor))
+                {
+                    <a href="/selection/list.xlsx" class="round-export" download data-enhance-nav="false">Xuất Excel</a>
+                    @if(confirm=="extra")
+                    {
+                        <button @onclick="Extra">Xác nhận mời bổ sung</button><button class="secondary" @onclick="Cancel">Hủy xét bổ sung</button>
+                    }
+                    else{<button class="secondary" @onclick="AskExtra">Xét bổ sung chỗ trống</button>}
+                }
+            </div>
+            <div class="fields">
+                <label>Trạng thái<select @bind="status" @bind:after="ResetSeats"><option value="">Tất cả</option>
+                    @foreach(var state in Enum.GetValues<SeatState>()){<option value="@state.ToString()">@SeatDecision.Label(state)</option>}
+                </select></label>
+                <label>Tìm mã hồ sơ<input type="search" @bind="seatQuery" @bind:after="ResetSeats" /></label>
+            </div>
+            @{
+                var seats=board.Decisions.Where(d=>(status=="" || d.State.ToString()==status) &&
+                    d.Original.Id.Contains(seatQuery.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
+            }
+            <div class="tablewrap" tabindex="0" role="region" aria-label="Theo dõi nhập học">
+                <table><thead><tr><th>Hạng</th><th>Mã hồ sơ</th><th>Nguyện vọng</th><th>Ngành</th><th>Vòng</th><th>Trạng thái</th></tr></thead><tbody>
+                @foreach(var d in seats.Skip(seatPage).Take(15))
+                {
+                    <tr><td>@(d.Original.Rank?.ToString()??"—")</td><td>@d.Original.Id</td><td>@string.Join(" → ",d.Original.Choices)</td><td>@(d.Track??"—")</td>
+                        <td>@(d.Round==0?"—":d.Round.ToString())</td><td>@SeatDecision.Label(d.State)</td></tr>
+                }
+                </tbody></table>
+            </div>
+            <div class="actions"><button disabled="@(seatPage==0)" class="small secondary" @onclick="()=>seatPage-=15">Trước</button>
+                <span>@seats.Length hồ sơ · Trang @(seatPage/15+1)</span>
+                <button disabled="@(seatPage+15>=seats.Length)" class="small secondary" @onclick="()=>seatPage+=15">Tiếp</button></div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=null!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=null!;
+    [Parameter] public SelectionRun? Current {get;set;}
+    [Parameter] public bool Dirty {get;set;}
+    [Parameter] public EventCallback<bool> Sealed {get;set;}
+    private RoundBoard board=new([],[]);
+    private SelectionRun? saved,preview;
+    private PlacementChange[] changes=[];
+    private long selected,other;
+    private string message="",confirm="",lookup="",status="",seatQuery="";
+    private int page,seatPage,beforePlaced;
+    protected override Task OnInitializedAsync()=>Refresh();
+    private static string Description(RunInfo x)=>$"#{x.Id} · {x.At.ToOffset(Intake.Vietnam):dd/MM HH:mm} · {x.Placed}/{x.Total} · {x.Label}";
+    private static string Describe(Placement? x)=>x is null?"Không có":$"Hạng {x.Rank?.ToString()??"—"} · {x.Points?.ToString()??"—"} điểm · {string.Join(" → ",x.Choices)} · {x.Explanation}";
+    private void PageOne()=>page=0;
+    private void ResetSeats()=>seatPage=0;
+    private void Cancel()=>confirm="";
+    private void AskPublish()=>confirm="publish";
+    private void AskExtra()=>confirm="extra";
+    private void LoadPreview()
+    {
+        page=0;lookup="";preview=null;changes=[];
+        if(selected==0)return;
+        if(other==selected)other=0;
+        var run=Store.LoadRound(Actor,Accounts,selected);
+        if(other==0)changes=run.Result.Rows.Select(x=>new PlacementChange(x.Id,null,x)).ToArray();
+        else
+        {
+            var prior=Store.LoadRound(Actor,Accounts,other);
+            beforePlaced=prior.Result.Placed;
+            changes=AdmissionRounds.Compare(prior.Result,run.Result);
+        }
+        preview=run;
+    }
+    private Task Inspect()=>Perform(()=>{LoadPreview();return "";},false);
+    private Task Refresh()=>Perform(()=>"");
+    private Task Save()=>Perform(()=>{
+        selected=Store.SaveRound(Actor,Accounts,Current!);saved=Current;other=0;return $"Đã lưu lần xét #{selected}.";
+    });
+    private Task Approve()=>Perform(()=>{Store.AdvanceRound(Actor,Accounts,selected,false);return "Đã duyệt. Thí sinh chưa xem được kết quả.";});
+    private Task Publish()=>Perform(()=>{Store.AdvanceRound(Actor,Accounts,selected,true);return "Đã công bố kết quả mô phỏng.";});
+    private Task Extra()=>Perform(()=>$"Đã mời bổ sung {Store.OfferVacancies(Actor,Accounts,board.Published!.Id)} hồ sơ.");
+    private async Task Perform(Func<string> action,bool refresh=true)
+    {
+        confirm="";message="";
+        try
+        {
+            message=action();
+            if(!refresh)return;
+            board=Store.RoundHistory(Actor,Accounts);
+            if(!board.Runs.Any(x=>x.Id==selected))selected=board.Runs.FirstOrDefault()?.Id??0;
+            if(!board.Runs.Any(x=>x.Id==other))other=0;
+            seatPage=0;
+            LoadPreview();
+            await Sealed.InvokeAsync(board.Published!=null);
+        }
+        catch(UnauthorizedAccessException){board=new([],[]);preview=null;message="Phiên không còn quyền. Hãy đăng nhập lại.";}
+        catch(InvalidOperationException ex){message=ex.Message;}
+        catch(System.Data.Common.DbException){message="Không thể xác định kết quả thao tác. Hãy tải lại lịch sử.";}
+    }
+}
