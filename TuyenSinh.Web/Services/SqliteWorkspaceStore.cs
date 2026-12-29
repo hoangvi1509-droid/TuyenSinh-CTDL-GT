@@ -114,6 +114,7 @@ public sealed partial class SqliteWorkspaceStore
         EnsureAppeals(c,t);
         EnsureRecovery(c,t);
         EnsureDuplicateChecks(c,t);
+        EnsureSelection(c,t);
         if(IntakeId==0)EnsureDirectory(c,t,sqlServer);
         PurgeExpiredDrafts(c,t);
         StoredWorkspace? stored=null;
@@ -237,7 +238,7 @@ public sealed partial class SqliteWorkspaceStore
     private void WriteSnapshot(DbConnection c,DbTransaction t,AdmissionWorkspace previous,AdmissionWorkspace workspace,
         string snapshot,long expectedVersion,bool reset,CandidateIdentity? own,SubmissionRequest? request)
     {
-        if(reset){Execute(c,t,"DELETE FROM candidate_roster WHERE intake_id=$i",("$i",IntakeId));using var erase=Command(c,t,"DELETE FROM appeal_cases; DELETE FROM edit_history; DELETE FROM submission_receipts; DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM review_waiters; DELETE FROM review_opinions; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
+        if(reset){Execute(c,t,"DELETE FROM candidate_roster WHERE intake_id=$i",("$i",IntakeId));using var erase=Command(c,t,"DELETE FROM selection_choices; DELETE FROM appeal_cases; DELETE FROM edit_history; DELETE FROM submission_receipts; DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM review_waiters; DELETE FROM review_opinions; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
         else
         {
             ProtectAssignments(c,t,previous,workspace,checked(expectedVersion+1));
