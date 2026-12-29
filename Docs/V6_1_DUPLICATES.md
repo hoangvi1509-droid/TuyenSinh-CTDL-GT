@@ -39,7 +39,7 @@ Cùng tên nhưng khác nội dung sẽ không kích hoạt quy tắc này. Ản
 
 ### Cách tính và giới hạn
 
-* Máy chủ dùng ImageSharp để đọc khung đầu của JPG/PNG, ghép nền trắng rồi thu về lưới 128 × 128. Mỗi ô lưu độ sáng 0–255. Bỏ qua ảnh hỏng, ảnh có cạnh dưới 96 hoặc trên 10.000 px, ảnh trên 25 triệu điểm ảnh và ảnh có độ lệch chuẩn độ sáng dưới 7. Giới hạn tệp vẫn là 10 MB.
+* Máy chủ dùng SkiaSharp để đọc khung đầu của JPG/PNG, ghép nền trắng rồi thu về lưới 128 × 128. Mỗi ô lưu độ sáng 0–255. Bỏ qua ảnh hỏng, ảnh có cạnh dưới 96 hoặc trên 10.000 px, ảnh trên 25 triệu điểm ảnh và ảnh có độ lệch chuẩn độ sáng dưới 7. Giới hạn tệp vẫn là 10 MB.
 * Tỉ lệ hai cạnh được phép chênh tối đa 2%. Tính căn trung bình bình phương chênh lệch độ sáng cho cả trang và từng khối 8 × 8. Chỉ cảnh báo khi sai số cả trang không quá 5 và từng khối không quá 16. So từng khối giúp tránh trường hợp nền trắng che lấp phần nội dung khác nhau. Với n ảnh bên đang giữ và m ảnh còn lại, tối đa n × m lần đối chiếu, mỗi lần đọc tối đa 16.384 ô.
 * Chỉ so sánh các phiếu khác nhau, cùng đợt, chưa lưu trữ và đúng phiên bản hiện hành. Tệp trùng từng byte được ưu tiên. Một cặp phiếu chỉ hiện một lần. Khi có nhiều cặp ảnh gần giống, hiển thị cặp có mã tệp mới nhất. Khi lưu kết luận, máy chủ đối chiếu lại quyền giữ, mã tệp, phiên bản và sự kiện gần nhất.
 * Không gửi ảnh ra dịch vụ ngoài. Máy chủ lưu tạm lưới độ sáng trong bộ nhớ tối đa 5 phút, tối đa 256 mục. Không thay đổi ảnh gốc hay lược đồ cơ sở dữ liệu. Bảng cảnh báo không hiển thị nội dung hoặc tên tệp của hồ sơ bên kia.

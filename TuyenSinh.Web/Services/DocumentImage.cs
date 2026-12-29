@@ -1,9 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Caching.Memory;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
+using SkiaSharp;
 
 namespace TuyenSinh.Web.Services;
 
@@ -41,9 +38,7 @@ internal sealed class DocumentImage
             if(Cache.TryGetValue(key,out hit))return hit;
             DocumentImage? result;
             try { result=Decode(data); }
-            catch(Exception ex) when(ex is ImageFormatException or UnknownImageFormatException
-                or NotSupportedException or ArgumentException or IOException or OverflowException
-                or SixLabors.ImageSharp.Memory.InvalidMemoryOperationException)
+            catch(Exception ex) when(ex is ArgumentException or IOException or OverflowException or InvalidOperationException)
             {
                 // A damaged attachment must not suppress other matches or the exact-byte check.
                 result=null;
@@ -55,19 +50,39 @@ internal sealed class DocumentImage
 
     private static DocumentImage? Decode(byte[] data)
     {
-        var options=new DecoderOptions { MaxFrames=1,SkipMetadata=true };
-        var info=Image.Identify(options,data);
+        using var encoded=SKData.CreateCopy(data);
+        using var codec=SKCodec.Create(encoded);
+        if(codec is null || codec.EncodedFormat is not (SKEncodedImageFormat.Jpeg or SKEncodedImageFormat.Png))return null;
+        var info=codec.Info;
         if(info.Width<96 || info.Height<96 || info.Width>OcrRasterGuard.MaxSide ||
            info.Height>OcrRasterGuard.MaxSide || (long)info.Width*info.Height>OcrRasterGuard.MaxPixels)return null;
-        using var image=Image.Load<Rgba32>(options,data);
-        image.Mutate(x=>x.BackgroundColor(Color.White).Resize(Side,Side,KnownResamplers.Triangle));
+        var format=new SKImageInfo(info.Width,info.Height,SKColorType.Rgba8888,
+            info.AlphaType==SKAlphaType.Opaque?SKAlphaType.Opaque:SKAlphaType.Premul);
+        using var image=new SKBitmap(format);
+        if(codec.GetPixels(format,image.GetPixels())!=SKCodecResult.Success)return null;
+        var rgba=image.GetPixelSpan();
+        int stride=image.RowBytes;
+        // Exact area weights in units of 1/Side of an input pixel. Each cell covers
+        // width * height such area units, including partial pixels along its edges.
         var samples=new byte[Side*Side];
         long sum=0,squares=0;
         for(int y=0;y<Side;y++)
         for(int x=0;x<Side;x++)
         {
-            var p=image[x,y];
-            int gray=(77*p.R+150*p.G+29*p.B+128)>>8;
+            int left=x*info.Width,right=left+info.Width,top=y*info.Height,bottom=top+info.Height;
+            long weighted=0;
+            for(int sy=top/Side;sy*Side<bottom;sy++)
+            {
+                int dy=Math.Min(bottom,(sy+1)*Side)-Math.Max(top,sy*Side);
+                for(int sx=left/Side;sx*Side<right;sx++)
+                {
+                    int dx=Math.Min(right,(sx+1)*Side)-Math.Max(left,sx*Side);
+                    int i=sy*stride+sx*4;
+                    int light=((77*rgba[i]+150*rgba[i+1]+29*rgba[i+2]+128)>>8)+255-rgba[i+3];
+                    weighted+=light*dx*dy;
+                }
+            }
+            int gray=(int)(weighted/((long)info.Width*info.Height));
             samples[y*Side+x]=(byte)gray;
             sum+=gray;
             squares+=gray*gray;

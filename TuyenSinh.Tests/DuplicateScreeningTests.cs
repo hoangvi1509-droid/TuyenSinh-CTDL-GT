@@ -1,7 +1,4 @@
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
-using SixLabors.ImageSharp.Formats.Jpeg;
+using SkiaSharp;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using TuyenSinh.Core;
 using TuyenSinh.Web.Services;
@@ -115,11 +112,15 @@ public class DuplicateScreeningTests
 
     private static byte[] Compressed(byte[] original,int quality=75)
     {
-        using var image=Image.Load<Rgba32>(original);
-        image.Mutate(x=>x.Resize(image.Width/2,image.Height/2));
-        using var memory=new MemoryStream();
-        image.SaveAsJpeg(memory,new JpegEncoder{Quality=quality});
-        return memory.ToArray();
+        using var source=SKBitmap.Decode(original);
+        using var half=source.Resize(new SKSizeI(source.Width/2,source.Height/2),new SKSamplingOptions(SKFilterMode.Linear));
+        return Encode(half,SKEncodedImageFormat.Jpeg,quality);
+    }
+    private static byte[] Encode(SKBitmap bitmap,SKEncodedImageFormat format=SKEncodedImageFormat.Png,int quality=100)
+    {
+        using var image=SKImage.FromBitmap(bitmap);
+        using var encoded=image.Encode(format,quality);
+        return encoded.ToArray();
     }
 
     [TestMethod] public void SimilaritySurvivesResizingAndJpegCompressionInEitherOrder()
@@ -137,11 +138,10 @@ public class DuplicateScreeningTests
     {
         foreach(int width in new[]{32,512,10001})
         {
-            using var image=new Image<Rgba32>(width,180,new Rgba32(255,255,255));
-            if(width!=512)for(int y=0;y<90;y++)for(int x=0;x<width;x++)image[x,y]=new Rgba32(20,20,20);
-            using var memory=new MemoryStream();
-            image.SaveAsPng(memory);
-            Assert.IsNull(DocumentImage.Read(memory.ToArray()));
+            using var image=new SKBitmap(width,180);
+            image.Erase(SKColors.White);
+            if(width!=512)image.Erase(SKColors.Black,new SKRectI(0,0,width,90));
+            Assert.IsNull(DocumentImage.Read(Encode(image)));
         }
         Assert.IsNull(DocumentImage.Read(Cover()[..26]));
         Assert.IsNull(DocumentImage.Read(new byte[]{255,216,255}.Concat(new byte[100]).ToArray()));
@@ -150,12 +150,12 @@ public class DuplicateScreeningTests
 
     [TestMethod] public void LocalPatchDoesNotDisappearInWholePageAverage()
     {
-        using var image=new Image<Rgba32>(512,512,new Rgba32(255,255,255));
-        for(int y=32;y<100;y++)for(int x=40;x<470;x++)image[x,y]=new Rgba32(10,10,10);
-        using var a=new MemoryStream();image.SaveAsPng(a);
-        for(int y=192;y<200;y++)for(int x=192;x<200;x++)image[x,y]=new Rgba32(0,0,0);
-        using var b=new MemoryStream();image.SaveAsPng(b);
-        Assert.IsFalse(DocumentImage.Read(a.ToArray())!.SimilarTo(DocumentImage.Read(b.ToArray())!));
+        using var image=new SKBitmap(512,512);
+        image.Erase(SKColors.White);
+        image.Erase(SKColors.Black,new SKRectI(40,32,470,100));
+        var original=DocumentImage.Read(Encode(image))!;
+        image.Erase(SKColors.Black,new SKRectI(192,192,200,200));
+        Assert.IsFalse(original.SimilarTo(DocumentImage.Read(Encode(image))!));
     }
 
     [TestMethod] public void SimilarImagesRequireCurrentLeaseAndRevisionAndCanBeReferred()

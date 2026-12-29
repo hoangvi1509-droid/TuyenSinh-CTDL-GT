@@ -24,7 +24,7 @@
 
 * Cán bộ mở **Hồ sơ có thể trùng** khi đang giữ phiếu. Với JPG và PNG, hệ thống có thể nhận ra ảnh đã thu nhỏ hoặc nén lại. Cảnh báo cho biết loại chứng từ, mã tệp và kích thước ở hai bên. Tệp trùng từng byte vẫn được ưu tiên.
 * Chỉ đối chiếu phiên bản hiện hành trong cùng đợt. Kiểm tra chứng từ gốc trước khi kết luận. Các giấy tờ cùng mẫu có thể trông giống nhau. Không tự đổi trạng thái hồ sơ hoặc thứ tự FIFO.
-* [Cách thử với ảnh mẫu, thuật toán và giới hạn](Docs/V6_1_DUPLICATES.md). Visual Studio cần khôi phục gói NuGet SixLabors.ImageSharp 3.2.1 trong lần dựng đầu tiên. Không cần đặt lại cơ sở dữ liệu.
+* [Cách thử với ảnh mẫu, thuật toán và giới hạn](Docs/V6_1_DUPLICATES.md). Visual Studio cần khôi phục các gói NuGet SkiaSharp 3.119.4 trong lần dựng đầu tiên. Không cần đặt lại cơ sở dữ liệu.
 
 ## V10.5
 
