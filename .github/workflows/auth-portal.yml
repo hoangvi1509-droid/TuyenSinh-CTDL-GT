@@ -1,0 +1,53 @@
+name: Auth portal visual smoke
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: auth-portal-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  portal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test dependency
+        run: |
+          python -m pip install playwright==1.57.0
+          if ! command -v google-chrome; then python -m playwright install --with-deps chromium; fi
+      - name: Build and verify actual public routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d "$RUNNER_TEMP/tuyensinh-auth-XXXXXX")
+          export TUYENSINH_ACCEPTANCE_DB="$tmp/acceptance.sqlite3"
+          export TUYENSINH_STORE_PROVIDER=Sqlite
+          export ASPNETCORE_ENVIRONMENT=Development
+          mkdir -p Results/auth-portal
+          dotnet build TuyenSinh.Web -c Release
+          dotnet run --project TuyenSinh.Web -c Release --no-build --no-launch-profile --urls http://127.0.0.1:5217 > Results/auth-portal/web.log 2>&1 &
+          webpid=$!
+          trap 'kill "$webpid" 2>/dev/null || true; wait "$webpid" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+          for attempt in {1..60}; do
+            if curl -fsS http://127.0.0.1:5217/ >/dev/null; then break; fi
+            if ! kill -0 "$webpid" 2>/dev/null; then cat Results/auth-portal/web.log; exit 1; fi
+            sleep 1
+          done
+          python -u Tools/check_auth_portal.py http://127.0.0.1:5217 | tee Results/auth-portal/browser.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thanh-auth-portal-${{ github.run_id }}
+          path: Results/auth-portal/
+          retention-days: 14

@@ -1,0 +1,75 @@
+.review-alerts,.routing,.second-check{min-width:0;overflow-wrap:anywhere}
+.review-alerts summary,.second-check summary{cursor:pointer;padding-block:.55rem;font-weight:600}
+.review-signal{border-inline-start:3px solid #c58a21;padding:.55rem .9rem;margin-block:.75rem;background:rgba(197,138,33,.07)}
+.review-signal p{margin:.25rem 0;line-height:1.55}
+.review-signal[data-rule=repeat]{border-inline-start-color:#487f97}
+.demo-id{min-width:0;overflow-wrap:anywhere}
+.demo-id summary{font-weight:650;cursor:pointer;color:var(--seal-text)}
+.demo-id .actions{align-items:end;flex-wrap:wrap;gap:.7rem}
+.demo-id input[type=file],.demo-id label,.demo-id textarea{min-width:0;max-width:100%}
+.demo-id textarea{width:100%}
+.demo-id document-preview{display:block;margin-block:.75rem}
+.demo-id-field{display:flex;align-items:center;gap:.8rem;padding:.6rem;border-top:1px solid var(--line)}
+.demo-id-field input[type=checkbox]{flex:none;width:1.15rem;height:1.15rem}
+.demo-id-field small{display:block;margin-top:.25rem}
+.demo-id button{height:auto;white-space:normal}
+
+.officer-work,.officer-work .tablewrap{max-width:100%;min-width:0;overflow-wrap:anywhere}
+.officer-work .tablewrap{overflow-x:auto}
+.officer-work table{min-width:720px;font-variant-numeric:tabular-nums}
+.officer-work th[scope=row]{text-align:left}
+.officer-work .work-expiring{display:block;color:var(--seal-text)}
+.work-filters{display:flex;flex-wrap:wrap;gap:.75rem;margin-block:.85rem}
+.work-filters label{min-width:0;max-width:100%}
+.work-filters select{width:100%;max-width:100%}
+.work-total{padding:.7rem;border-radius:9px;background:var(--seal-soft);color:var(--seal-text);font-weight:600}
+@media(max-width:540px){.work-filters label{width:100%}}
+
+.live-notices{min-width:0;max-width:100%;margin:.7rem 0 1rem;color:var(--seal-text);background:var(--seal-soft);border:1px solid var(--line);border-radius:var(--r-ctl);overflow-wrap:anywhere}
+.live-notices summary{cursor:pointer;padding:.75rem 1rem;line-height:1.65}
+.live-notices summary:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.live-notices .notices-title{font-weight:700;margin-inline-end:.75rem}
+.live-notices .notices-count{display:inline-block;color:white;background:#9b3427;font-size:.84rem;padding:.02rem .6rem;border-radius:1rem;margin-right:.5rem}
+.live-notices .notices-body{border-top:1px solid var(--line);padding:.75rem 1rem}
+.live-notices .notices-body p{margin:.1rem 0 .45rem}
+.live-notices ol{list-style:none;padding:0;margin:0;max-height:19rem;overflow:auto}
+.live-notices li{border-inline-start:3px solid transparent;padding:.45rem .75rem;margin:.35rem 0;line-height:1.5}
+.live-notices li.is-new{border-inline-start-color:currentColor;font-weight:650}
+.live-notices li small{font-weight:400}
+.live-notices .actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.6rem}
+@media(max-width:540px){.live-notices .notices-preview{display:block}.live-notices .actions button{width:100%}}
+
+/* Selection simulation shares the application palette and focus styles. */
+.selection-line, .selection-summary {
+    display:grid; gap:.75rem; align-items:end; margin:1rem 0;
+    padding:1rem; border:1px solid var(--line); border-radius:var(--r-ctl);
+}
+.selection-line {grid-template-columns:minmax(6rem,1fr) minmax(10rem,2.3fr) 1fr 1fr auto}
+.selection-summary {grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); background:var(--seal-soft); color:var(--seal-text)}
+.selection-summary strong {display:block; font-size:1.125rem}
+.selection-desk .actions, .candidate-choices .actions {margin-block:.85rem; flex-wrap:wrap}
+.selection-line label, .candidate-choices .fields label {display:grid; gap:.35rem; min-width:0}
+.selection-line input, .candidate-choices select {width:100%; min-width:0; max-width:100%}
+.selection-desk .selection-lock {display:flex; gap:.6rem; align-items:center; margin:1rem 0}
+.selection-lock input {width:1.1rem; height:1.1rem}
+.selection-results {border-top:1px solid var(--line); padding-top:1rem}
+.selection-summary, .selection-message, .choices-message {overflow-wrap:anywhere}
+@media(max-width:1050px){.selection-line {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.selection-line, .candidate-choices .fields {grid-template-columns:minmax(0,1fr)}}
+
+.round-manager,.allocation-lab,.round-live {margin-top:1.4rem;padding-top:1.2rem;border-top:1px solid var(--line);min-width:0}
+.round-manager .fields,.lab-plot {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.round-manager .fields label,.round-manager .fields select,.round-manager input,.allocation-lab input {min-width:0;max-width:100%;width:100%}
+.round-manager .fields label,.round-details label,.allocation-lab label {display:grid;gap:.45rem}
+.round-manager .actions,.seat-outcome .actions,.lab-control {display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;margin-block:.85rem}
+.round-details summary,.allocation-lab summary {padding:.7rem 0;font-weight:650;cursor:pointer}
+.round-message,.lab-step,.round-live,.seat-outcome {overflow-wrap:anywhere}
+.round-message:empty,.seat-outcome p:empty {display:none}
+.round-details td {white-space:normal;min-width:9rem;overflow-wrap:anywhere}
+.round-export,.seat-letter {display:inline-block;font-weight:650;padding:.65rem .8rem;border:1px solid var(--line);border-radius:var(--r-ctl);color:var(--seal-text);margin-right:.5rem}
+.lab-plot {align-items:center;padding:1rem;background:var(--seal-soft);border-radius:var(--r-ctl);overflow-wrap:anywhere}
+.lab-plot svg {display:block;width:100%;max-width:420px;margin:auto}
+.lab-plot rect {fill:#174c68}
+.lab-plot .heap-root rect {fill:#096957}
+.lab-plot text {fill:white;font-size:17px;font-weight:700}
+@media(max-width:760px){.round-manager .fields,.lab-plot{grid-template-columns:minmax(0,1fr)}.round-manager .actions button,.seat-outcome button{white-space:normal}}

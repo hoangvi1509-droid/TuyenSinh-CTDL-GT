@@ -5,6 +5,18 @@ namespace TuyenSinh.Tests;
 {
     private static Applicant Form(bool ielts=false){var f=Exam2026.Sample();if(ielts){f.LanguageCertificate="IELTS";f.IeltsBand=6.5m;}return new("HS037","Thí sinh mẫu","Nhóm A",8.4m,8.5m,9,false,Registration:new("2008-01-01","THPT mô phỏng","0900000001",RegistrationRules.FamilyPriority,f));}
     private static ReviewDocuments Docs(Applicant a){var d=a.Registration!;var f=d.Form2026!;var e=new ExtendedEvidence{TranscriptName=a.Name,TranscriptBirth=d.BirthDate,TranscriptSex=f.Sex,TranscriptBirthplace=f.Birthplace,TranscriptEthnicity=f.Ethnicity,Years=f.Copy().Years,HasFamilyCertificate=true,HasMeritCertificate=true,FamilyMartyr="Người ghi công mẫu",MeritMartyr="Người ghi công mẫu",FamilyReference="BANG-MAU",MeritReference="BANG-MAU",RelationshipReviewed=true,HasIelts=true,IeltsName="THI SINH MAU",IeltsBirth=d.BirthDate,IeltsIdentity=f.Identity,IeltsBand=f.IeltsBand,IeltsTrf="TRF-MAU"};e.Relatives.Add(new(){Name=a.Name,Birth="2008",Relationship="Con (mẫu)"});return new(new(a.Id,a.Name,d.BirthDate,d.School,a.Score1,a.Score2,a.Score3),null,e);}
+    [TestMethod] public void RecheckOfVerifiedFormKeepsHistoricalResult()
+    {
+        var a=Form();var phone=a.Registration!.Phone;
+        var otp=new DemoPhoneVerification();
+        Assert.IsTrue(otp.Confirm(otp.Issue("Demo@12345",a.Id,phone),a.Id,phone));
+        var ws=new AdmissionWorkspace();ws.SubmitRegistration(a,otp);
+        Assert.AreEqual(FileStatus.Verified,ws.ReviewNext(Docs(a)).Status);
+        ws.ReopenReview(a.Id,1,ws.ReviewHistory(a.Id).Single().Sequence);
+        Assert.AreEqual(FileStatus.Pending,ws.Find(a.Id)!.Status);
+        Assert.AreEqual(FileStatus.Verified,ws.ReviewHistory(a.Id).Single().Outcome);
+        Assert.IsTrue(ws.CheckInvariant());
+    }
     [TestMethod] public void ThreeYearsAndFamilyMatch(){var a=Form();Assert.IsTrue(DocumentVerifier.Compare(a,Docs(a)).Passed);}
     [TestMethod] public void GradeTenMismatch(){var a=Form();var d=Docs(a);d.Extended!.Years[0].Marks[0]=5;Assert.IsFalse(DocumentVerifier.Compare(a,d).Passed);}
     [TestMethod] public void MissingDeclaredMark(){var a=Form();var d=Docs(a);d.Extended!.Years[1].Marks[1]=null;Assert.IsFalse(DocumentVerifier.Compare(a,d).Passed);}

@@ -1,0 +1,57 @@
+@implements IDisposable
+@inject DemoAccounts Accounts
+@if(Accounts.IsAdmin(Actor))
+{
+    <section class="panel scale-lab">
+        <h2>Thử tải hồ sơ mô phỏng</h2>
+        <p>Tạo bộ dữ liệu tách biệt trong bộ nhớ, xử lý 40 hồ sơ đầu rồi kiểm tra toàn bộ FIFO, 10.000 lượt tìm mã bằng bảng băm và Merge Sort theo điểm. Không ghi vào kho tuyển sinh.</p>
+        <div class="actions">
+            <label>Số hồ sơ
+                <select disabled="@busy" @bind="size">
+                    <option value="10000">10.000</option><option value="50000">50.000</option><option value="100000">100.000</option>
+                </select>
+            </label>
+            <button type="button" class="run-scale" disabled="@busy" @onclick="Run">Chạy thử tải</button>
+            @if(busy){<button class="secondary" @onclick="Stop">Dừng thử</button>}
+        </div>
+        <p role="status" aria-live="polite">@status</p>
+        @if(rows.Count>0)
+        {
+            <div class="tablewrap"><table><thead><tr><th>Hồ sơ</th><th>Tạo và xử lý 40</th><th>Kiểm tra</th><th>Tìm mã</th><th>Sắp xếp</th><th>Còn chờ</th></tr></thead>
+            <tbody>@foreach(var row in rows)
+            {
+                <tr><td>@row.Size</td><td>@row.SeedMs ms</td><td>@row.CheckMs ms</td><td>@row.LookupsMs ms</td><td>@row.SortMs ms</td><td>@row.Pending</td></tr>
+            }</tbody></table></div>
+            <p class="muted">Mỗi dòng là một lần chạy trên máy chủ. Thời gian dưới 1 ms hiển thị 0 ms. Không gồm ảnh, OCR, mạng hay thời gian SQL.</p>
+        }
+    </section>
+}
+@code{
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=default!;
+    private static readonly SemaphoreSlim slot=new(1,1);
+    private readonly List<TrialTimes> rows=[];
+    private CancellationTokenSource? stop;
+    private bool busy;
+    private int size=10000;
+    private string status="";
+    private async Task Run()
+    {
+        if(busy||!Accounts.IsAdmin(Actor))return;
+        if(!slot.Wait(0)){status="Đã có bài thử khác đang chạy. Vui lòng thử lại sau.";return;}
+        using var run=new CancellationTokenSource();
+        stop=run;busy=true;status="Đang tạo dữ liệu thử…";
+        try
+        {
+            int count=size;
+            var result=await Task.Run(()=>ScaleTrial.Run(count,run.Token),run.Token);
+            run.Token.ThrowIfCancellationRequested();Accounts.RequireAdmin(Actor);
+            rows.Insert(0,result);if(rows.Count>6)rows.RemoveAt(6);
+            status=$"Đạt · {result.Matched} lượt tìm đúng, FIFO và thứ tự điểm hợp lệ.";
+        }
+        catch(OperationCanceledException){status="Đã dừng thử.";}
+        catch(Exception){status="Không thể hoàn tất bài thử. Kiểm tra tài nguyên và quyền quản trị.";}
+        finally{stop=null;busy=false;slot.Release();}
+    }
+    private void Stop()=>stop?.Cancel();
+    public void Dispose()=>Stop();
+}

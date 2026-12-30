@@ -1,0 +1,124 @@
+@implements IDisposable
+@inject DemoAccounts Accounts
+@inject RegistrationMonitor WatchService
+
+@if (snapshot is { } data)
+{
+    var counts = showFifteen ? data.Total : data.Recent;
+    <section class="panel reg-watch" aria-labelledby="registration-watch-title">
+        <div class="report-heading">
+            <h2 id="registration-watch-title">Theo dõi đăng ký thí sinh</h2>
+            <button class="small secondary" type="button" @onclick="Refresh">Cập nhật lượt đăng ký</button>
+        </div>
+        <p class="muted">@Name · Cập nhật mỗi 10 giây · @data.At.ToOffset(Intake.Vietnam).ToString("HH:mm:ss") giờ Việt Nam</p>
+        <div class="reg-signal" aria-live="polite" data-alert="@(data.Alert ? "yes" : "no")">
+            @if (data.Alert)
+            {
+                <strong>Cần kiểm tra · @data.Recent.Failures lượt xác thực thất bại trong 5 phút</strong>
+                <p>@Advice(data.Recent) Nhiều thí sinh có thể cùng gặp lỗi. Cảnh báo không tự khóa hồ sơ.</p>
+            }
+            else
+            {
+                <strong>@data.Recent.Failures lượt xác thực thất bại trong 5 phút</strong>
+                <span> · Cảnh báo từ @RegistrationSnapshot.Threshold lượt</span>
+            }
+        </div>
+        <div class="reg-range" role="group" aria-label="Khoảng thời gian thống kê">
+            <button type="button" class="small secondary" aria-pressed="@(!showFifteen ? "true" : "false")"
+                @onclick="()=>SelectRange(false)">5 phút</button>
+            <button type="button" class="small secondary" aria-pressed="@(showFifteen ? "true" : "false")"
+                @onclick="()=>SelectRange(true)">15 phút</button>
+        </div>
+        <dl class="reg-counts">
+            <div><dt>Kích hoạt thành công</dt><dd data-reg="activated">@counts.Activated</dd></div>
+            <div><dt>Mở lại hồ sơ</dt><dd data-reg="reopened">@counts.Reopened</dd></div>
+            <div><dt>Kích hoạt bị từ chối</dt><dd data-reg="invitation">@counts.Invitation</dd></div>
+            <div><dt>OTP bị từ chối</dt><dd data-reg="otp">@counts.Otp</dd></div>
+            <div><dt>Đăng nhập hoặc tra cứu thất bại</dt><dd data-reg="lookup">@counts.Lookup</dd></div>
+        </dl>
+        <p class="reg-global" data-alert="@(data.PortalAlert ? "yes" : "no")">
+            <strong>Toàn cổng · 5 phút</strong> · <b data-reg="limited">@data.Unassigned.Limited</b> lượt bị giới hạn tốc độ
+            · <b data-reg="unknown">@data.Unassigned.Otp</b> lượt xác nhận thiếu phiên OTP hợp lệ.
+            @if (data.PortalAlert)
+            {
+                <span>Kiểm tra giờ cao điểm và hướng dẫn thí sinh đợi trước khi thử lại.</span>
+            }
+        </p>
+        <details>
+            <summary>Diễn biến và cách đọc cảnh báo</summary>
+            <ul>
+                <li>5 phút vừa qua · @data.Recent.Failures lượt thất bại</li>
+                <li>5–10 phút trước · @data.Previous.Failures lượt thất bại</li>
+                <li>10–15 phút trước · @data.Earlier.Failures lượt thất bại</li>
+            </ul>
+            <p>Mỗi lần kích hoạt, xác thực OTP, đăng nhập hoặc tra cứu bị từ chối là một lượt. Một người có thể thử nhiều lần.
+                Hai số liệu toàn cổng chưa xác định được đợt nên được tính riêng. Cảnh báo luôn xét 5 phút gần nhất.</p>
+            <p>Chỉ tính lượt trên máy chủ đang chạy. Khởi động lại ứng dụng sẽ xóa các bộ đếm.</p>
+            <a class="guide-link" href="/admin/candidate-roster?intake=@IntakeId" data-enhance-nav="false">Kiểm tra danh sách cấp mã</a>
+        </details>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal Actor { get; set; } = null!;
+    [Parameter, EditorRequired] public int IntakeId { get; set; }
+    [Parameter] public string Name { get; set; } = "";
+    private RegistrationSnapshot? snapshot;
+    private bool showFifteen, disposed;
+    private PeriodicTimer? timer;
+
+    protected override void OnParametersSet() => Refresh();
+
+    private static string Advice(RegistrationCounts counts)
+    {
+        if (counts.Invitation >= counts.Otp && counts.Invitation >= counts.Lookup)
+            return "Kiểm tra đợt, hạn mã, tình trạng kích hoạt và tên đăng nhập trùng.";
+        if (counts.Otp >= counts.Lookup)
+            return "Kiểm tra thời hạn OTP và hướng dẫn nhập đúng mã của phiên đang mở.";
+        return "Nhắc thí sinh chọn đúng đợt và kiểm tra tài khoản hoặc mã tra cứu.";
+    }
+
+    private void SelectRange(bool fifteen)
+    {
+        showFifteen = fifteen;
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        try { snapshot = WatchService.Read(Actor, Accounts, IntakeId); }
+        catch (UnauthorizedAccessException) { snapshot = null; }
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+            _ = Poll(timer);
+        }
+    }
+
+    private async Task Poll(PeriodicTimer ticks)
+    {
+        try
+        {
+            while (await ticks.WaitForNextTickAsync())
+            {
+                await InvokeAsync(() =>
+                {
+                    if (disposed) return;
+                    Refresh();
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (Exception e) when (disposed && (e is InvalidOperationException or OperationCanceledException)) { }
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        timer?.Dispose();
+    }
+}

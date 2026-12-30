@@ -146,11 +146,12 @@ main.candidate-main { max-width:1160px; }
 .sidebar__nav { flex:1; overflow-y:auto; padding:4px 12px 16px; scrollbar-width:thin; scrollbar-color:rgb(255 255 255 / .12) transparent; overscroll-behavior:contain; }
 .sidebar__group { margin:18px 10px 6px; color:var(--ink-faint); font-size:11.5px; font-weight:600; }
 .sidebar__nav ul { list-style:none; margin:0; padding:0; display:grid; gap:1px; }
-a.sidebar__link { position:relative; display:flex; align-items:center; text-decoration:none; font-family:var(--font); line-height:1.3; width:100%; gap:11px; min-height:38px; padding:6px 10px; border-radius:var(--r-ctl); background:transparent; color:#dbe6ff; font-size:13.5px; font-weight:500; transition:background-color .15s ease,color .15s ease; }
-a.sidebar__link:hover { background:rgb(255 255 255 / .09); color:#fff; }
-a.sidebar__link[aria-current="page"],a.sidebar__link[aria-current="page"]:hover { background:rgb(255 255 255 / .16); color:#fff; font-weight:600; box-shadow:inset 0 0 0 1px var(--ink-line); }
-a.sidebar__link[aria-current="page"]::before { content:""; position:absolute; left:-12px; top:10px; bottom:10px; width:3px; border-radius:0 3px 3px 0; background:var(--signal); box-shadow:0 0 12px var(--signal); }
-a.sidebar__link:focus-visible { outline-color:#fff; outline-offset:-2px; }
+:is(a,button).sidebar__link { position:relative; display:flex; align-items:center; text-decoration:none; font-family:var(--font); line-height:1.3; width:100%; gap:11px; min-height:38px; padding:6px 10px; border-radius:var(--r-ctl); background:transparent; color:#dbe6ff; font-size:13.5px; font-weight:500; transition:background-color .15s ease,color .15s ease; }
+:is(a,button).sidebar__link:hover { background:rgb(255 255 255 / .09); color:#fff; }
+:is(a,button).sidebar__link[aria-current="page"],:is(a,button).sidebar__link[aria-current="page"]:hover { background:rgb(255 255 255 / .16); color:#fff; font-weight:600; box-shadow:inset 0 0 0 1px var(--ink-line); }
+:is(a,button).sidebar__link[aria-current="page"]::before { content:""; position:absolute; left:-12px; top:10px; bottom:10px; width:3px; border-radius:0 3px 3px 0; background:var(--signal); box-shadow:0 0 12px var(--signal); }
+:is(a,button).sidebar__link:focus-visible { outline-color:#fff; outline-offset:-2px; }
+
 .sidebar__foot { padding:12px; border-top:1px solid var(--ink-line); display:grid; gap:10px; }
 .sidebar__user { display:flex; align-items:center; gap:10px; padding:4px; min-width:0; }
 .sidebar__user > span:last-child { display:grid; min-width:0; line-height:1.3; }
@@ -223,8 +224,8 @@ html[data-theme="dark"] .theme-text--to-light { display:inline; }
 .chip--lg .icon { width:21px; height:21px; }
 .chip--nav { width:auto; height:auto; background:none; box-shadow:none; color:inherit; opacity:.8; }
 .chip--nav .icon { width:17px; height:17px; }
-a.sidebar__link:hover .chip--nav { opacity:1; }
-a.sidebar__link[aria-current="page"] .chip--nav { color:var(--signal); opacity:1; }
+:is(a,button).sidebar__link:hover .chip--nav { opacity:1; }
+:is(a,button).sidebar__link[aria-current="page"] .chip--nav { color:var(--signal); opacity:1; }
 
 /* Page head on every tab except the overview */
 .page-hero { padding:0 0 20px; border-bottom:1px solid var(--line); flex-wrap:nowrap; }
@@ -871,3 +872,8 @@ html[data-theme="dark"] .auth-layout--photo::after { filter:brightness(.5); }
 /* the browser's own reveal button (Edge) would sit next to ours */
 .pw-field input::-ms-reveal,.pw-field input::-ms-clear { display:none; }
 
+
+.auth-card .pw-field {position:relative;display:block}
+.auth-card .pw-field input {padding-right:3.25rem!important}
+.auth-card form .pw-field > button.pw-toggle {min-width:0!important;width:40px!important;height:40px!important;top:50%;transform:translateY(-50%);right:4px;padding:0!important}
+.auth-card .pw-field .pw-toggle svg {position:static;transform:none}

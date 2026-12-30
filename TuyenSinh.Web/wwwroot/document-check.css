@@ -1,0 +1,10 @@
+.document-check{border:1px solid var(--line);border-left:4px solid var(--seal-text);border-radius:var(--r-ctl);padding:1rem 1.15rem;margin:.8rem 0 1rem;background:var(--subtle);overflow-wrap:anywhere}
+.document-check h3{margin:0 0 .4rem}
+.document-check .type-mismatch,.document-check li,.grade-photo .photo-check{color:var(--st-fix)}
+.document-check strong{display:block;margin:.65rem 0 0}
+.document-check ul,.grade-photo .photo-check{padding-left:1.25rem;margin:.55rem 0}
+.document-check li+li,.grade-photo .photo-check li+li{margin-top:.35rem}
+.document-check p{margin:.3rem 0 .6rem}
+.document-check small{display:block;line-height:1.5}
+.document-check button{white-space:normal;height:auto;min-height:44px;max-width:100%;margin:0 0 .6rem}
+.document-archive input[type=file]{max-width:100%}

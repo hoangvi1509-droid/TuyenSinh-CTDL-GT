@@ -1,0 +1,138 @@
+@inject DemoAccounts Accounts
+@inject IJSRuntime JS
+@implements IDisposable
+
+<section class="panel live-queue" aria-labelledby="queue-heading">
+    <div class="report-heading">
+        <h2 id="queue-heading">Hàng chờ thẩm định</h2>
+        <button type="button" class="secondary refresh-queue" @onclick="Refresh">Làm mới hàng chờ</button>
+    </div>
+    @if(report is { } p)
+    {
+        <p class="muted">Cập nhật mỗi 15 giây · @p.At.ToOffset(Intake.Vietnam).ToString("HH:mm:ss") giờ Việt Nam</p>
+        <dl class="report-numbers">
+            <div><dt>Chưa có người nhận</dt><dd data-live="waiting">@p.Waiting</dd></div>
+            <div><dt>Đang thẩm định</dt><dd data-live="active">@p.InProgress</dd></div>
+            @if(p.AwaitingLead>0){<div><dt>Chờ trưởng ban</dt><dd>@p.AwaitingLead</dd></div>}
+            <div><dt>Lượt xong trong 60 phút</dt><dd data-live="done">@p.Completed</dd></div>
+        </dl>
+        @if(p.Pending==0){<p>Đã xử lý hết hàng chờ.</p>}
+        else if(p.MinutesLeft is long minutes)
+        {
+            <p>Ước tính sau 30 phút còn <strong>@p.AfterThirty hồ sơ</strong>. Cần khoảng <strong>@minutes phút</strong> để xử lý hết.</p>
+            <small>Giả sử giữ tốc độ của 60 phút qua và không có hồ sơ mới. Tính cả hồ sơ đang xử lý.</small>
+        }
+        else{<p>Chưa đủ dữ liệu dự báo. Chưa có lượt hoàn tất trong 60 phút qua.</p>}
+        <details class="queue-details officer-work">
+            <summary>@(Accounts.IsAdmin(Actor)?"Hoạt động theo cán bộ":"Hoạt động của tôi") · @PeriodLabel</summary>
+            <div class="work-filters">
+                <label>Khoảng thời gian
+                    <select disabled="@exporting" @bind="period" @bind:after="ChangePeriod">
+                        <option value="Hour">60 phút qua</option>
+                        <option value="Today">Hôm nay</option>
+                        <option value="SevenDays">7 ngày gồm hôm nay</option>
+                    </select>
+                </label>
+                @if(Accounts.IsAdmin(Actor))
+                {
+                    <label>Sắp xếp
+                        <select @bind="sort">
+                            <option value="attention">Sắp hết hạn giữ trước</option>
+                            <option value="results">Nhiều lượt hoàn tất trước</option>
+                            <option value="name">Tên tài khoản</option>
+                        </select>
+                    </label>
+                    <button type="button" class="secondary export-work" disabled="@exporting" @onclick="DownloadWork">
+                        @(exporting?"Đang tạo tệp…":"Xuất Excel công việc")
+                    </button>
+                }
+            </div>
+            @if(Accounts.IsAdmin(Actor))
+            {
+                <p class="muted">Tệp tính đến lúc bấm xuất, gồm tổng hợp, từng cán bộ và chi tiết theo mã hồ sơ.</p>
+                <div role="status">@exportNotice</div>
+            }
+            @if(p.Officers.Length==0){<p>Chưa có lượt hoàn tất trong khoảng đã chọn hoặc hồ sơ đang giữ.</p>}
+            else
+            {
+                <p class="work-total" aria-live="polite">@p.Officers.Sum(x=>x.Completed) lượt hoàn tất · @p.Officers.Sum(x=>x.Corrected) lượt yêu cầu bổ sung · @p.Officers.Sum(x=>x.Expiring) lượt giữ còn tối đa 1 phút</p>
+                <div class="tablewrap" tabindex="0" role="region" aria-label="Khối lượng thẩm định, cuộn ngang để xem thêm">
+                    <table>
+                        <thead><tr><th>Cán bộ</th><th>Đang giữ</th><th>Hoàn tất</th><th>Hồ sơ riêng biệt</th><th>Lượt lặp lại</th><th>Cần bổ sung</th><th>Ghi gần nhất</th></tr></thead>
+                        <tbody>
+                            @foreach(var row in Ordered(p.Officers))
+                            {
+                                <tr @key="row.Code">
+                                    <th scope="row">@row.Code</th>
+                                    <td>@row.Active @if(row.Expiring>0){<strong class="work-expiring">@row.Expiring sắp hết hạn</strong>}</td>
+                                    <td data-work="results">@row.Completed</td>
+                                    <td data-work="files">@row.DistinctFiles</td>
+                                    <td data-work="repeat">@row.RepeatResults</td>
+                                    <td>@row.Corrected</td>
+                                    <td>@(row.Latest?.ToOffset(Intake.Vietnam).ToString("dd/MM HH:mm")??"—")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <small>Mỗi cán bộ được tính một hồ sơ riêng biệt cho mỗi mã phiếu trong khoảng đã chọn. Ghi thêm kết quả cho cùng mã là lượt lặp lại. Cần bổ sung là một phần của lượt hoàn tất. Đang giữ là số hiện tại. Ngày tính từ 0 giờ Việt Nam.</small>
+        </details>
+    }
+    else{<p role="status">Không tải được hàng chờ. Kiểm tra phiên đăng nhập và quyền xem đợt.</p>}
+</section>
+
+@code {
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=null!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=null!;
+    private QueuePulse? report;
+    private WorkPeriod period;
+    private string sort="attention";
+    private string PeriodLabel=>QueuePulse.PeriodLabel(period);
+    private bool exporting;
+    private string exportNotice="";
+    private async Task DownloadWork()
+    {
+        if(exporting)return;
+        exporting=true;
+        exportNotice="";
+        try
+        {
+            var selected=period;
+            var bytes=Store.ExportWorkload(Actor,Accounts,selected);
+            using var stream=new DotNetStreamReference(new MemoryStream(bytes,writable:false));
+            await JS.InvokeVoidAsync("downloadStoredDocument",$"CongViec-Dot{Store.IntakeId}-{selected}.xlsx",stream);
+            exportNotice="Đã tạo tệp công việc · "+QueuePulse.PeriodLabel(selected)+".";
+        }
+        catch(UnauthorizedAccessException){exportNotice="Cần phiên quản trị viên hợp lệ của đợt này.";}
+        catch(InvalidOperationException){exportNotice="Hãy làm mới hàng chờ rồi xuất lại. Nếu có quá nhiều lượt, chọn khoảng ngắn hơn.";}
+        catch(Exception){exportNotice="Không tải được tệp. Hãy kiểm tra kết nối rồi thử lại.";}
+        finally{exporting=false;}
+    }
+    private IEnumerable<OfficerLoad> Ordered(OfficerLoad[] rows)=>sort switch
+    {
+        "results"=>rows.OrderByDescending(x=>x.Completed).ThenBy(x=>x.Code,StringComparer.Ordinal),
+        "name"=>rows,
+        _=>rows.OrderByDescending(x=>x.Expiring).ThenByDescending(x=>x.Active).ThenBy(x=>x.Code,StringComparer.Ordinal)
+    };
+    private readonly PeriodicTimer timer=new(TimeSpan.FromSeconds(15));
+    private bool disposed;
+    protected override void OnParametersSet()=>Refresh();
+    protected override void OnAfterRender(bool firstRender){if(firstRender)_=Poll();}
+    private void ChangePeriod(){exportNotice="";Refresh();}
+    private void Refresh()
+    {
+        try{report=Store.ReadPulse(Actor,Accounts,period);}
+        catch(Exception ex) when(ex is UnauthorizedAccessException or InvalidOperationException or System.Data.Common.DbException){report=null;}
+    }
+    private async Task Poll()
+    {
+        try
+        {
+            while(await timer.WaitForNextTickAsync())
+                await InvokeAsync(()=>{if(!disposed){Refresh();StateHasChanged();}});
+        }
+        catch(Exception e) when(disposed && e is InvalidOperationException or OperationCanceledException){}
+    }
+    public void Dispose(){disposed=true;timer.Dispose();}
+}

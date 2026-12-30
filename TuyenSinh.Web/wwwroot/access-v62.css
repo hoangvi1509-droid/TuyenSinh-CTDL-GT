@@ -1,0 +1,12 @@
+.intake-security>summary {cursor:pointer;font-size:1.12rem;font-weight:650;color:var(--seal-text)}
+.intake-security [role=status] {font-weight:600;color:var(--seal-text)}
+.grant-controls,.grant-row {display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap}
+.grant-controls {align-items:end;margin:16px 0}
+.grant-controls label {width:min(100%,28rem);min-width:0}
+.grant-controls select {width:100%}
+.grant-row {padding:12px 14px;background:var(--seal-soft);border-radius:var(--r-ctl);margin:.65rem 0}
+.grant-row strong {min-width:6rem}
+.grant-row button {margin-inline-start:auto}
+.intake-security h3 {margin-top:22px}
+.access-log td {white-space:normal;overflow-wrap:anywhere}
+@media(max-width:600px){.grant-row {gap:8px}.grant-row button {width:100%}.grant-row span{font-size:.9rem}}

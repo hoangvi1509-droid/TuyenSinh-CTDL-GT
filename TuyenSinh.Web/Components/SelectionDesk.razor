@@ -1,0 +1,161 @@
+@inject DemoAccounts Accounts
+<section class="panel selection-desk">
+    <p class="eyebrow">V12.0 / Mô phỏng theo nguyện vọng</p>
+    <h2>Phân bổ chỉ tiêu theo ngành</h2>
+    <p>Xét hồ sơ đã kiểm tra, đủ điểm cả năm lớp 10–12 của ba môn tổ hợp. Điểm xét tuyển gồm tổng ba điểm trung bình và ưu tiên mẫu. Nếu bằng điểm, xét môn đầu cao hơn rồi mã hồ sơ tăng dần.</p>
+    @if(plan is not null)
+    {
+        <div class="actions">
+            <strong>Cấu hình #@plan.Version</strong>
+            @if(plan.Version==0){<span>Chưa thiết lập</span>}
+            else{<span>@(plan.Locked?"Đã khóa nguyện vọng":"Cho sửa theo lịch đợt")</span>}
+            @if(dirty){<span>Đang sửa · cần lưu trước khi chạy</span>}
+        </div>
+        @if(admin && !published)
+        {
+            <div class="fields">
+                <label>Điểm xét tuyển tối thiểu / 30<input type="number" min="0" max="30" step="0.01" @bind="total" @bind:after="Changed" /></label>
+                <label>Trung bình mỗi môn tối thiểu / 10<input type="number" min="0" max="10" step="0.01" @bind="subject" @bind:after="Changed" /></label>
+            </div>
+            <label class="selection-lock"><input type="checkbox" @bind="locked" @bind:after="Changed" /> Khóa chỉnh sửa nguyện vọng</label>
+            @foreach(var line in lines)
+            {
+                <div class="selection-line" @key="line">
+                    <label>Mã ngành<input maxlength="16" disabled="@line.Saved" @bind="line.Key" @bind:after="Changed" /></label>
+                    <label>Tên ngành<input maxlength="100" disabled="@line.Saved" @bind="line.Title" @bind:after="Changed" /></label>
+                    <label>Chỉ tiêu<input class="selection-seats" type="number" min="0" max="10000" @bind="line.Seats" @bind:after="Changed" /></label>
+                    <label>Điểm sàn<input type="number" min="0" max="30" step="0.01" @bind="line.Floor" @bind:after="Changed" /></label>
+                    @if(!line.Saved){<button class="secondary small" @onclick="()=>Remove(line)">Bỏ dòng</button>}
+                </div>
+            }
+            <p>Mã và tên ngành được giữ cố định sau khi lưu. Đặt chỉ tiêu bằng 0 để dừng nhận ngành đó.</p>
+            <div class="actions">
+                @if(plan.Version==0 && lines.Count==0){<button class="secondary selection-example" @onclick="Example">Điền cấu hình mẫu</button>}
+                <button class="secondary" disabled="@(lines.Count>=AdmissionPlan.MaxTracks)" @onclick="Add">Thêm ngành</button>
+                <button class="selection-save" disabled="@(!dirty || lines.Count==0)" @onclick="Save">Lưu cấu hình</button>
+            </div>
+        }
+        else if(plan.Version>0)
+        {
+            <p>Điểm xét tuyển tối thiểu @plan.Criteria.MinimumTotal · Mỗi môn từ @plan.Criteria.MinimumSubject</p>
+            @foreach(var item in plan.Tracks){<p>@item.Code · @item.Title · @item.Seats chỗ · Sàn @item.Floor</p>}
+        }
+        else{<p>Quản trị viên cần thiết lập chỉ tiêu cho đợt này.</p>}
+    }
+    <div class="actions">
+        <button class="selection-run" disabled="@(dirty || plan is null || plan.Version==0)" @onclick="Run">Chạy mô phỏng</button>
+        <button class="secondary" @onclick="Reload">@(dirty?"Bỏ thay đổi và tải lại":"Tải lại cấu hình")</button>
+    </div>
+    <p role="status" class="selection-message">@message</p>
+    @if(snapshot is { } snap)
+    {
+        var result=snap.Result;
+        <div class="selection-results">
+            <h3>Kết quả mô phỏng · @snap.At.ToOffset(Intake.Vietnam).ToString("dd/MM HH:mm:ss") (giờ Việt Nam)</h3>
+            <p>Kho #@snap.StoreVersion · Cấu hình #@snap.Plan.Version · Chạy lại khi dữ liệu thay đổi. Lưu lần xét để so sánh hoặc trình duyệt.</p>
+            <div class="selection-summary">
+                <span><strong>@result.Rows.Length</strong> hồ sơ</span>
+                <span><strong>@result.Qualified</strong> đạt điều kiện</span>
+                <span><strong>@result.Placed</strong> được xếp</span>
+                <span><strong>@(result.Qualified-result.Placed)</strong> đạt nhưng chưa xếp</span>
+            </div>
+            <div class="tablewrap" tabindex="0" role="region" aria-label="Sử dụng chỉ tiêu">
+                <table><thead><tr><th>Ngành</th><th>Đã xếp / Chỉ tiêu</th><th>Còn lại</th><th>Điểm thấp nhất đã xếp</th></tr></thead><tbody>
+                @foreach(var item in result.Tracks)
+                {
+                    <tr><td>@item.Track.Code · @item.Track.Title</td><td>@item.Filled / @item.Track.Seats</td><td>@(item.Track.Seats-item.Filled)</td><td>@(item.LastScore?.ToString("0.##")??"—")</td></tr>
+                }
+                </tbody></table>
+            </div>
+            <div class="fields">
+                <label>Tìm mã hồ sơ<input type="search" @bind="query" @bind:after="Filter" /></label>
+                <label>Kết quả<select @bind="mode" @bind:after="Filter"><option value="">Tất cả</option><option value="yes">Được xếp</option><option value="no">Đạt nhưng chưa xếp</option><option value="miss">Chưa đủ điều kiện</option></select></label>
+            </div>
+            @if(matches.Length==0){<p>Không có hồ sơ phù hợp.</p>}
+            else
+            {
+                <div class="tablewrap" tabindex="0" role="region" aria-label="Chi tiết xét nguyện vọng">
+                    <table><thead><tr><th>Hạng</th><th>Mã hồ sơ</th><th>Tổng</th><th>Nguyện vọng</th><th>Xếp vào</th><th>Lý do</th></tr></thead><tbody>
+                    @foreach(var row in matches.Skip(offset).Take(PageSize))
+                    {
+                        <tr class="selection-row"><td>@(row.Rank?.ToString()??"—")</td><td>@row.Id</td><td>@(row.Points?.ToString("0.##")??"—")</td>
+                            <td>@(row.Choices.Length==0?"—":string.Join(" → ",row.Choices))</td>
+                            <td class="selection-slot">@(row.Track is null?"—":$"{row.Track} · NV{row.Preference}")</td><td>@row.Explanation</td></tr>
+                    }
+                    </tbody></table>
+                </div>
+                <div class="actions">
+                    <button class="small secondary" disabled="@(offset==0)" @onclick="()=>offset-=PageSize">Trang trước</button>
+                    <span>@(offset+1)–@Math.Min(matches.Length,offset+PageSize) / @matches.Length</span>
+                    <button class="small secondary" disabled="@(offset+PageSize>=matches.Length)" @onclick="()=>offset+=PageSize">Trang sau</button>
+                </div>
+            }
+        </div>
+    }
+    <RoundManager Actor="Actor" Store="Store" Current="snapshot" Dirty="dirty" Sealed="OnPublished" @key="Store.IntakeId" />
+    <AllocationLab />
+</section>
+
+@code {
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=null!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=null!;
+    private sealed class Line(string key="",string title="",int seats=1,decimal floor=0,bool saved=false)
+    {
+        public string Key=key,Title=title;
+        public int Seats=seats;
+        public decimal Floor=floor;
+        public bool Saved=saved;
+    }
+    private const int PageSize=20;
+    private List<Line> lines=[];
+    private AdmissionPlan? plan;
+    private SelectionRun? snapshot;
+    private Placement[] matches=[];
+    private int offset;
+    private string message="",query="",mode="";
+    private bool dirty,locked,admin,published;
+    private decimal total,subject;
+    protected override void OnInitialized()=>Reload();
+    private void Apply(AdmissionPlan saved)
+    {
+        plan=saved; dirty=false; locked=saved.Locked;
+        total=saved.Criteria.MinimumTotal; subject=saved.Criteria.MinimumSubject;
+        lines=saved.Tracks.Select(x=>new Line(x.Code,x.Title,x.Seats,x.Floor,true)).ToList();
+    }
+    private void OnPublished(bool value){published=value;if(value && dirty)Reload();}
+    private void Changed(){dirty=true;message="";snapshot=null;matches=[];}
+    private void Example()
+    {
+        total=18;subject=5;locked=false;
+        lines=[new("AT","An toàn thông tin",1,18),new("KT","Kỹ thuật máy tính",2,18),new("DL","Khoa học dữ liệu",1,18)];
+        Changed();
+    }
+    private void Add(){lines.Add(new());Changed();}
+    private void Remove(Line line){lines.Remove(line);Changed();}
+    private void Reload()=>Attempt(()=>{admin=Accounts.IsAdmin(Actor);Apply(Store.StaffPlan(Actor,Accounts));});
+    private void Save()=>Attempt(()=>{
+        var tracks=lines.Select(x=>new StudyTrack(x.Key.Trim().ToUpperInvariant(),x.Title.Trim(),x.Seats,x.Floor)).ToArray();
+        Apply(Store.SavePlan(Actor,Accounts,new(plan!.Version,new(total,subject),locked,tracks)));
+        message="Đã lưu cấu hình #"+plan.Version+".";
+    });
+    private void Run()=>Attempt(()=>{
+        snapshot=Store.SimulateSelection(Actor,Accounts,plan!.Version);
+        query=mode="";Filter();
+    });
+    private void Attempt(Action action)
+    {
+        snapshot=null;matches=[];message="";
+        try{action();}
+        catch(UnauthorizedAccessException){plan=null;message="Phiên không còn quyền. Hãy đăng nhập lại.";}
+        catch(ArgumentException ex){message=ex.Message;}
+        catch(InvalidOperationException ex){message=ex.Message;}
+        catch(System.Data.Common.DbException){message="Kho dữ liệu đang bận. Hãy tải lại cấu hình.";}
+    }
+    private void Filter()
+    {
+        offset=0;
+        string id=query.Trim();
+        matches=snapshot!.Result.Rows.Where(x=>x.Id.Contains(id,StringComparison.OrdinalIgnoreCase) &&
+            (mode switch {"yes"=>x.Track!=null,"no"=>x.Rank!=null && x.Track==null,"miss"=>x.Rank==null,_=>true})).ToArray();
+    }
+}

@@ -1,0 +1,91 @@
+@inject DemoAccounts Accounts
+<section class="panel candidate-choices">
+    <h2>Nguyện vọng xét tuyển mẫu</h2>
+    @if(state is { } data && data.Plan.Version>0)
+    {
+        <p>Chọn tối đa 3 ngành theo thứ tự ưu tiên. Mỗi hồ sơ chỉ được xếp vào một ngành. Lựa chọn này dùng riêng cho mô phỏng, không sửa nội dung phiếu đã nộp.</p>
+        <p>Tổ hợp đã đăng ký, trung bình cả năm lớp 10–12 · Điểm xét tuyển từ @data.Plan.Criteria.MinimumTotal · Trung bình mỗi môn từ @data.Plan.Criteria.MinimumSubject</p>
+        <div class="selection-summary">
+            <strong>@data.Eligibility.Explanation</strong>
+            <span class="choices-current">Đã lưu · @(data.Choices.Codes.Length==0?"Chưa chọn ngành":string.Join(" → ",data.Choices.Codes))</span>
+        </div>
+        @if(data.Choices.Revision!=data.Revision && data.Choices.Codes.Length>0)
+        {
+            <p role="alert">Phiếu đã thay đổi. Cần lưu lại nguyện vọng cho phiếu v@(data.Revision) để được xét.</p>
+        }
+        @if(data.CanEdit)
+        {
+            <div class="fields">
+            @for(int i=0;i<3;i++)
+            {
+                int index=i;
+                <label>Nguyện vọng @(index+1)
+                    <select @bind="values[index]" @bind:after="Changed">
+                        <option value="">Chưa chọn</option>
+                        @foreach(var item in data.Plan.Tracks)
+                        {
+                            <option value="@item.Code" disabled="@(item.Seats==0)">@item.Code · @item.Title · @(item.Seats==0?"Dừng nhận":$"{item.Seats} chỗ, sàn {item.Floor:0.##}")</option>
+                        }
+                    </select>
+                </label>
+            }
+            </div>
+            <div class="actions">
+                <button class="choices-save" @onclick="Save">Lưu nguyện vọng</button>
+                @if(data.Choices.Codes.Length>0)
+                {
+                    @if(confirm)
+                    {
+                        <button class="secondary" @onclick="Withdraw">Xác nhận rút tất cả</button>
+                        <button class="secondary" @onclick="Changed">Giữ nguyện vọng</button>
+                    }
+                    else{<button class="secondary" @onclick="()=>confirm=true">Rút nguyện vọng</button>}
+                }
+            </div>
+        }
+        else{<p>Đã khóa nguyện vọng hoặc ngoài thời gian nhận phiếu.</p>}
+    }
+    else if(state is not null){<p>Đợt này chưa thiết lập ngành xét tuyển mẫu.</p>}
+    <p class="choices-message" role="status">@message</p>
+    <button class="secondary small" @onclick="Reload">Tải lại nguyện vọng</button>
+</section>
+@code {
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=null!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=null!;
+    private ChoiceView? state;
+    private string[] values=["","",""];
+    private bool confirm;
+    private string message="";
+    protected override void OnInitialized()=>Reload();
+    private void Changed(){confirm=false;message="";}
+    private void Reload()=>Apply(()=>Store.MyChoices(Actor,Accounts),"");
+    private void Withdraw()=>Write([]);
+    private void Save()
+    {
+        var codes=values.TakeWhile(x=>!string.IsNullOrEmpty(x)).ToArray();
+        if(codes.Length==0 || values.Skip(codes.Length).Any(x=>!string.IsNullOrEmpty(x)))
+        {message="Chọn liên tiếp từ nguyện vọng 1, không bỏ trống ở giữa.";return;}
+        Write(codes);
+    }
+    private void Write(string[] codes)
+    {
+        if(state is not { } current)return;
+        Apply(()=>Store.SaveChoices(Actor,Accounts,current.Plan.Version,current.Revision,current.Choices.Version,codes),
+            codes.Length==0?"Đã rút nguyện vọng.":"Đã lưu nguyện vọng cho phiếu v"+current.Revision+".");
+    }
+    private void Apply(Func<ChoiceView> action,string success)
+    {
+        Changed();
+        try
+        {
+            state=action();
+            values=["","",""];
+            state.Choices.Codes.CopyTo(values,0);
+            message=success;
+        }
+        catch(UnauthorizedAccessException){state=null;message="Vui lòng đăng nhập lại để xem nguyện vọng.";}
+        catch(InvalidOperationException ex){message=ex.Message;}
+        catch(ArgumentException ex){message=ex.Message;}
+        catch(System.Data.Common.DbException){message="Kho dữ liệu đang bận. Hãy tải lại nguyện vọng.";}
+    }
+}

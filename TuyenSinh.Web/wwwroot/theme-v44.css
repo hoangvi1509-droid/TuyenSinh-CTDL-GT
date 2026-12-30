@@ -1,0 +1,28 @@
+/* V4.4 RC1: task-first guidance. Presentation only. */
+.session-tools { flex-wrap:wrap; gap:8px 12px; }
+.nav button { justify-content:center; align-items:center; text-align:center; min-height:52px; padding:10px 8px; }
+.nav button:nth-child(9) { border-left:1px solid var(--line); }
+.task-start { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 20px; }
+.task-start h2 { margin-bottom:5px; }
+.task-start p { margin:0; color:var(--muted); max-width:52ch; }
+.task-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.task-actions button { min-height:44px; }
+.guide-main { max-width:1000px; }
+.guide-warning { border-left:3px solid var(--accent); }
+.guide-nav { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+.guide-nav a,.guide-link { display:inline-flex; align-items:center; min-height:44px; padding:8px 14px; border:1px solid var(--line); background:white; border-radius:4px; }
+.guide-nav a:hover,.guide-link:hover { background:var(--accent-soft); }
+.guide-list { margin:0; padding-inline-start:1.6em; }
+.guide-list li { margin-bottom:10px; padding-inline-start:4px; }
+.guide-main details { border-top:1px solid var(--line); padding:10px 0; }
+.guide-main summary { cursor:pointer; font-weight:600; padding:8px 0; }
+.guide-main details p { margin-bottom:8px; }
+.guide-main section[id] { scroll-margin-top:16px; }
+@media(max-width:800px) {
+    .session-tools { justify-content:flex-start; }
+    .session-tools .tag { flex:1 0 100%; }
+    .nav button { min-height:48px; padding:8px 14px; }
+    .task-actions { width:100%; }
+    .task-actions button { flex:1 1 auto; }
+    .guide-nav a { flex:1 1 120px; justify-content:center; }
+}

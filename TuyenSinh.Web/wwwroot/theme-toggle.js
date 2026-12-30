@@ -25,6 +25,7 @@
       const title = dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối';
       if (b.hasAttribute('aria-pressed')) b.removeAttribute('aria-pressed');
       if (b.title !== title) b.title = title;
+      if (b.getAttribute('aria-label') !== title) b.setAttribute('aria-label', title);
       const label = b.querySelector('.theme-label'), text = dark ? 'Giao diện sáng' : 'Giao diện tối';
       // Only write when different, so the DOM observer below cannot loop.
       if (label && label.textContent !== text) label.textContent = text;
@@ -58,7 +59,7 @@
 
   // The toggle button is a direct child of <body>; re-sync only if <body>'s children are replaced,
   // not on every Blazor render deeper in the page.
-  new MutationObserver(sync).observe(document.body, { childList: true });
+  new MutationObserver(sync).observe(document.body, { childList: true, subtree: true });
 
   try {
     localStorage.removeItem('ts-theme'); // key of the old, permanent choice
