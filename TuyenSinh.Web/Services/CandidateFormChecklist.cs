@@ -34,7 +34,7 @@ public static class CandidateFormChecklist
         if(!DateOnly.TryParseExact(draft.Birth,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out var birth)||
            birth<new DateOnly(1900,1,1)||birth>DateOnly.FromDateTime(DateTime.Today))
             Add(1,"Ngày sinh (yyyy-MM-dd)","Nhập ngày hợp lệ theo dạng yyyy-MM-dd.");
-        if(!Labels.Groups.Contains(draft.Group))Add(1,"Nhóm xếp hạng mô phỏng","Chọn một nhóm trong danh sách.");
+        if((!Labels.Groups.Contains(draft.Group) && !Labels.LegacyGroups.Contains(draft.Group)))Add(1,"Nhóm xếp hạng mô phỏng","Chọn một nhóm trong danh sách.");
         if(!RegistrationRules.Priorities.Contains(draft.Priority))Add(1,"Ưu tiên khai báo","Chọn diện ưu tiên mẫu trong danh sách.");
         if(!RegistrationRules.IsDemoPhone(phone))Add(1,"Điện thoại mẫu","Phiên không có điện thoại mẫu hợp lệ; mở lại bằng mã tra cứu.");
 

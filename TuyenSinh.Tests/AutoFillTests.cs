@@ -117,4 +117,61 @@ public class AutoFillTests
         Assert.AreEqual(0,TranscriptAutoFill.ParseCloudJson(Reply("annual","null",""),12,T).Fields.Count);
         Assert.AreEqual(0,TranscriptAutoFill.ParseCloudJson(Reply("","12",""),12,T).Fields.Count);
     }
+    private sealed class OllamaServer(string tags, Func<string, (HttpStatusCode, string)> chat) : HttpMessageHandler
+    {
+        public List<string> Paths = new(); public string Sent = "";
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Paths.Add(request.RequestUri!.GetLeftPart(UriPartial.Path));
+            if (request.RequestUri.AbsolutePath == "/api/tags") return new(HttpStatusCode.OK) { Content = new StringContent(tags, Encoding.UTF8, "application/json") };
+            Sent = await request.Content!.ReadAsStringAsync(ct);
+            var (code, body) = chat(Sent);
+            return new(code) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        }
+    }
+    private static TranscriptAutoFill LocalService(HttpMessageHandler server, string? model = null)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Ai:LocalModel"] = model }).Build();
+        return new(config, new LocalOcrService(config), new HttpClient(server));
+    }
+    private const string Tags = """{"models":[{"name":"qwen2.5vl:7b","model":"qwen2.5vl:7b"},{"name":"llava:latest","model":"llava:latest"}]}""";
+    private static string Chat(string content, string reason = "stop") => "{\"model\":\"qwen2.5vl:7b\",\"message\":{\"role\":\"assistant\",\"content\":" + System.Text.Json.JsonSerializer.Serialize(content) + "},\"done\":true,\"done_reason\":\"" + reason + "\"}";
+
+    [TestMethod] public async Task LocalAiReadsOnThisComputerWithSchemaAndNoUpload()
+    {
+        string json = """{"page_kind":"annual","grade":12,"fields":[{"name":"school","value":"THPT Mẫu","confidence":0.97}],"marks":[{"name":"Toán","value":8.5,"confidence":0.98},{"name":"Vật lí","value":7,"confidence":0.6}]}""";
+        var server = new OllamaServer(Tags, _ => (HttpStatusCode.OK, Chat(json)));
+        var service = LocalService(server);
+        Assert.IsFalse(service.CloudAvailable); Assert.IsTrue(await service.CheckLocalAiAsync());
+        byte[] png = [137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3];
+        var r = await service.ReadAsync(new FakeFile("hocba.png", png), 12, false, CancellationToken.None);
+        Assert.AreEqual("AI trên máy (qwen2.5vl:7b)", r.Engine);
+        Assert.AreEqual("8.5", r.Fields.Single(f => f.Key == "12:mark-0").Value); Assert.IsTrue(r.Fields.Single(f => f.Key == "12:mark-1").Uncertain);
+        Assert.AreEqual("THPT Mẫu", r.Fields.Single(f => f.Key == "12:school").Value);
+        Assert.IsTrue(server.Paths.All(u => u.StartsWith("http://localhost:11434/")));
+        StringAssert.Contains(server.Sent, "\"format\":{"); StringAssert.Contains(server.Sent, "\"stream\":false"); StringAssert.Contains(server.Sent, Convert.ToBase64String(png));
+        StringAssert.Contains(r.Warnings.Last(), "tự chấm độ tin cậy");
+    }
+    [TestMethod] public async Task LocalAiNeedsTheModelAndCanBeTurnedOff()
+    {
+        Assert.IsTrue(TranscriptAutoFill.HasModel(Tags, "llava")); Assert.IsTrue(TranscriptAutoFill.HasModel(Tags, "QWEN2.5VL:7B"));
+        Assert.IsFalse(TranscriptAutoFill.HasModel(Tags, "qwen2.5vl")); Assert.IsFalse(TranscriptAutoFill.HasModel("{}", "llava"));
+        Assert.IsFalse(await LocalService(new OllamaServer(Tags, _ => (HttpStatusCode.OK, "")), "gemma3:4b").CheckLocalAiAsync());
+        var off = new OllamaServer(Tags, _ => (HttpStatusCode.OK, ""));
+        Assert.IsFalse(await LocalService(off, "off").CheckLocalAiAsync()); Assert.AreEqual(0, off.Paths.Count);
+    }
+    [TestMethod] public async Task LocalAiErrorsBecomePlainMessages()
+    {
+        Assert.ThrowsException<InvalidOperationException>(() => TranscriptAutoFill.ParseOllamaReply(Chat("{\"page_kind\":", "length")));
+        Assert.ThrowsException<InvalidOperationException>(() => TranscriptAutoFill.ParseOllamaReply("not json"));
+        foreach (var (code, body, words) in new[] { (HttpStatusCode.NotFound, "{\"error\":\"model not found\"}", "ollama pull"), (HttpStatusCode.InternalServerError, "{\"error\":\"model requires more system memory (9 GiB) than is available\"}", "RAM") })
+        {
+            var service = LocalService(new OllamaServer(Tags, _ => (code, body)));
+            // Máy có Tesseract thì Tesseract đọc thay và lỗi của AI đứng đầu phần cảnh báo; không có thì lỗi được báo thẳng.
+            string message;
+            try { message = (await service.ReadAsync(new FakeFile("a.png", [137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]), 12, false, CancellationToken.None)).Warnings[0]; }
+            catch (InvalidOperationException e) { message = e.Message; }
+            StringAssert.Contains(message, words);
+        }
+    }
 }

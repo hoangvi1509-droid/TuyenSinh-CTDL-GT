@@ -1,0 +1,7 @@
+sdk: PASS
+build: PASS
+test: PASS
+TRX: PASS {'total': 153, 'executed': 153, 'passed': 153, 'failed': 0}
+http: PASS
+isolated SQLite: PASS test database exists; normal v22 path unused by runner
+AUTOMATED GATE: PASS Build + MSTest + HTTP/SSR; manual Blazor and OCR checklist still required

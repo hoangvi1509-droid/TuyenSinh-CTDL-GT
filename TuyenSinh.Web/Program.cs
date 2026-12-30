@@ -67,7 +67,7 @@ builder.Services.AddSingleton<LocalOcrService>();
 builder.Services.AddSingleton(new CandidateStartOtp(TimeProvider.System));
 builder.Services.AddSingleton(new RegistrationMonitor(TimeProvider.System));
 // Cloud OCR is disabled by default and only available for explicitly consented synthetic practice images.
-builder.Services.AddHttpClient("TranscriptPractice", c=>{ c.Timeout=TimeSpan.FromSeconds(30); c.MaxResponseContentBufferSize=1024*1024; })
+builder.Services.AddHttpClient("TranscriptPractice", c=>{ c.Timeout=TimeSpan.FromSeconds(300); c.MaxResponseContentBufferSize=1024*1024; })
     .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler { AllowAutoRedirect=false });
 builder.Services.AddSingleton(sp=>new TranscriptAutoFill(sp.GetRequiredService<IConfiguration>(),
     sp.GetRequiredService<LocalOcrService>(),sp.GetRequiredService<IHttpClientFactory>().CreateClient("TranscriptPractice")));

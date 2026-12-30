@@ -16,5 +16,6 @@
     <InternalsVisibleTo Include="TuyenSinh.SqlSandbox" />
     <InternalsVisibleTo Include="TuyenSinh.Tests" />
     <EmbeddedResource Include="Practice/*.png" LogicalName="Practice.%(Filename)%(Extension)" />
+    <None Update="tessdata/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

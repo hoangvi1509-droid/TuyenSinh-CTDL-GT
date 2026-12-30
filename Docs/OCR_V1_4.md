@@ -2,7 +2,7 @@
 
 ## Cài đặt
 - Chạy ứng dụng Blazor trên máy cá nhân (localhost), chỉ dùng hồ sơ giả lập hoặc đã ẩn danh. Không triển khai công khai: chưa có phân quyền và bảo mật dữ liệu thật.
-- Cài .NET 8 SDK, Visual Studio 2022 như trước. Cài Tesseract OCR 5.x với language data `vie` và `eng`. Đưa thư mục executable vào PATH; mở lại Visual Studio sau khi cập nhật PATH. Kiểm tra `tesseract --version` và `tesseract --list-langs` có cả hai ngôn ngữ.
+- Cài .NET 8 SDK, Visual Studio 2022 như trước. Cài Tesseract OCR 5.x. Từ V5.3, gói `vie` và `eng` đi kèm dự án (`TuyenSinh.Web/tessdata`; đổi bằng `Ocr__TessData`) và ứng dụng tự tìm Tesseract trong PATH hoặc `C:\Program Files\Tesseract-OCR`. Nếu vừa sửa PATH thì mở lại Visual Studio.
 - Để đọc PDF ảnh, cài Poppler có `pdftoppm`, thêm vào PATH, kiểm tra `pdftoppm -v`. Nếu chỉ đọc PNG/JPG/WebP thì không cần Poppler. Có thể đặt biến môi trường `Ocr__Tesseract` và `Ocr__PdfToPpm` là đường dẫn đầy đủ tới các executable trên máy chủ; không lấy đường dẫn từ người dùng Web. Không tự tải phần mềm khi chạy.
 - Khi thiếu công cụ, giao diện vẫn cho nhập/dán văn bản thủ công và chạy bộ gợi ý; các nghiệp vụ V1.3 không phụ thuộc OCR.
 

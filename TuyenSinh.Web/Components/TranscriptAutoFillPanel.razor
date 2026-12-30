@@ -4,20 +4,23 @@
 <details class="ai-preview">
     <summary>AI đọc học bạ từ ảnh (thử nghiệm)</summary>
     <p>Chế độ đọc trên máy ở trên vẫn là lựa chọn mặc định. AI có thể gợi ý thêm trường, mã trường, xếp loại và điểm cả năm. Luôn đối chiếu bản gốc.</p>
-    @if(!Reader.CloudAvailable)
+    <button type="button" class="secondary small" disabled="@busy" @onclick="DetectLocal">Kiểm tra AI trên máy</button>
+    @if(probed){<p>@(local?"Đã tìm thấy "+Reader.LocalEngine:"Chưa có mô hình tại máy chủ. Có thể dùng Tesseract.")</p>}
+    @if(!Reader.CloudAvailable && !local)
     {
         <p role="status">AI trực tuyến đang tắt. Dùng tính năng đọc ảnh trên máy hoặc nhập tay.</p>
     }
     else
     {
-        <p class="uncertain">Chỉ dùng ảnh học bạ giả lập. Khi đọc, ảnh được gửi tới dịch vụ AI Anthropic bên ngoài máy chủ; có thể phát sinh chi phí API.</p>
+        @if(local){<p>Đọc bằng @Reader.LocalEngine. Nếu mô hình không sẵn sàng, hệ thống dùng Tesseract.</p>}
+        else{<p class="uncertain">Chỉ gửi ảnh mẫu tới Anthropic khi đồng ý. Có thể phát sinh chi phí API.</p>}
         <div class="fields inline">
             <label>Lớp cần gợi ý AI
                 <select value="@grade" @onchange="ChangeGrade" disabled="@busy"><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select>
             </label>
             <label>Ảnh mẫu cho AI <InputFile OnChange="SelectFile" accept=".jpg,.jpeg,.png,.webp" disabled="@busy" /></label>
         </div>
-        <label><input type="checkbox" @bind="consent" disabled="@busy" /> Tôi xác nhận ảnh chỉ chứa dữ liệu giả lập và đồng ý gửi ảnh tới Anthropic.</label>
+        <label><input type="checkbox" @bind="consent" disabled="@busy" /> @(local?"Tôi đồng ý đọc ảnh mẫu trên máy.":"Tôi đồng ý gửi ảnh mẫu tới Anthropic.")</label>
         <button type="button" @onclick="Read" disabled="@(busy || !consent || file is null || Rows[grade-10].Period!=SchoolYear.FullYear)">Đọc ảnh bằng AI</button>
         <p role="status">@status</p>
         @if(result is not null)
@@ -45,7 +48,14 @@
     private readonly CancellationTokenSource lifetime=new();
     private int grade=12;
     private IBrowserFile? file;
-    private bool busy,consent,disposed;
+    private bool busy,consent,disposed,local,probed;
+    private async Task DetectLocal()
+    {
+        busy=true;Reset();consent=false;file=null;
+        try{local=await Reader.CheckLocalAiAsync(lifetime.Token);probed=true;}
+        catch(OperationCanceledException){}
+        finally{busy=false;}
+    }
     private string status="";
     private AutoFillResult? result;
     private SchoolYear? target;
@@ -57,12 +67,12 @@
     private void SelectField(string key,ChangeEventArgs e){if(e.Value is true)selected.Add(key);else selected.Remove(key);}
     private async Task Read()
     {
-        if(busy || !consent || file is null || !Reader.CloudAvailable || Rows[grade-10].Period!=SchoolYear.FullYear)return;
+        if(busy || !consent || file is null || (!local && !Reader.CloudAvailable) || Rows[grade-10].Period!=SchoolYear.FullYear)return;
         Reset();busy=true;
         var row=Rows[grade-10];var snapshot=row.Copy();int g=grade;
         try
         {
-            var r=await Reader.ReadAsync(file,g,true,lifetime.Token);
+            var r=await Reader.ReadAsync(file,g,!local,lifetime.Token);
             if(disposed)return;
             if(!ReferenceEquals(row,Rows[g-10]) || row.Period!=SchoolYear.FullYear){status="Phiếu đã thay đổi. Đọc lại ảnh.";return;}
             before=r.Fields.ToDictionary(f=>f.Key,f=>TranscriptAutoFill.CurrentValue(snapshot,g,f.Key));

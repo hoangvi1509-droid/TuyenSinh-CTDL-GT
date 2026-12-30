@@ -118,6 +118,24 @@ public sealed partial class DemoAccounts
     {
         lock(gate)sessions.RemoveAll(s=>s.Role==AdmissionRoles.Staff && s.Name==name && s.Intake==intake);
     }
+    /// <summary>Confirm the active officer's own password before issuing a form OTP.</summary>
+    public bool VerifyPassword(ClaimsPrincipal user,string password)
+    {
+        var session=ActiveSession(user);
+        if(session is null || session.Role is not (AdmissionRoles.Staff or AdmissionRoles.Admin) ||
+           password.Length is 0 or >128)return false;
+        if(PersonalOnly || OfficerName(session.Name))
+        {
+            var profile=permissions?.PersonalLoginFor(session.Name);
+            return profile is not null && passwords.VerifyHashedPassword(session.Name,profile.Hash,password)
+                !=Microsoft.AspNetCore.Identity.PasswordVerificationResult.Failed;
+        }
+        var account=accounts.Find(a=>a.Name==session.Name);
+        if(account is null)return false;
+        var actual=Derive(password,account.Salt);
+        try{return CryptographicOperations.FixedTimeEquals(actual,account.Hash);}
+        finally{CryptographicOperations.ZeroMemory(actual);}
+    }
     public void Revoke(ClaimsPrincipal user)
     {
         string? sid=user.FindFirstValue(AdmissionRoles.SessionClaim);
