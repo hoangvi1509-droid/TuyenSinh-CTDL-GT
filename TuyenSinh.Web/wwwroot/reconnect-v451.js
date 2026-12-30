@@ -13,6 +13,8 @@
         if (next === lastState) return;
         if (lastState === 'hide') previousFocus = document.activeElement;
         workspace.inert = next !== 'hide';
+        if(next==='hide' && modal.open)modal.close();
+        else if(next!=='hide' && !modal.open)modal.showModal();
         if (next === 'hide') {
             if (previousFocus?.isConnected) previousFocus.focus({preventScroll:true});
             previousFocus = null;
@@ -20,6 +22,7 @@
         else title.focus({preventScroll:true});
         lastState = next;
     };
+    modal.addEventListener('cancel',event=>event.preventDefault());
     const observer = new MutationObserver(updateAccessibility);
     observer.observe(modal, {attributes:true, attributeFilter:['class']});
     const show = next => {
@@ -64,3 +67,4 @@
         }
     }).catch(() => { error.style.display = 'block'; console.warn('Blazor startup failed. Check the server Output.'); });
 })();
+

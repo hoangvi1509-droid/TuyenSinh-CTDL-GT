@@ -130,6 +130,8 @@ app.Use(async (context,next) => {
     await next(context);
 });
 app.UseStaticFiles();app.UseRouting();app.UseAuthentication();app.UseAuthorization();app.UseRateLimiter();app.UseAntiforgery();
+app.MapGet("/documents/upload-token",DocumentUploadEndpoints.Token).RequireAuthorization();
+app.MapPost("/documents/upload",DocumentUploadEndpoints.Handle).RequireAuthorization();
 app.MapGet("/selection/list.xlsx",SelectionDocuments.ListFile).RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Admin));
 app.MapGet("/selection/letter.pdf",SelectionDocuments.LetterFile).RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Candidate));
 app.MapGet("/print/sheet",ApplicationPrinting.Sheet).RequireAuthorization();
@@ -167,3 +169,4 @@ app.MapPost("/logout", AuthPages.SignOut).RequireAuthorization();
 app.MapGet("/denied", AuthPages.Denied).AllowAnonymous();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 app.Run();
+

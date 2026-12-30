@@ -254,9 +254,12 @@ else if (Head is null) {<section class="panel"><p>Không còn hồ sơ chờ.</p
     int issues=result.Items.Count(x=>!x.Matches);
     var history=workspace.ReviewHistory(checkedId);
     int previousIndex=history.Count-(ownsReview?1:2);
-    <section class="panel review-outcome" tabindex="-1" id="review-outcome">
-        <h2>@(ownsReview?"Xem trước":"Đã ghi kết quả") · @checkedId</h2>
+    <button type="button" class="secondary" @onclick="()=>revealReview=true">Mở kết quả đối chiếu</button>
+    <dialog class="work-dialog review-outcome" @ref="reviewResultDialog" id="review-outcome" aria-label="Kết quả đối chiếu">
+        <header>
+        <h2>@(ownsReview?"Xem trước":"Đã ghi kết quả") · @checkedId</h2><button type="button" class="secondary small" @onclick="CloseReviewResult">Đóng kết quả</button></header>
         @if(previewWarning.Length!=0){<p class="check-fail" role="alert">@previewWarning</p>}
+        <p class="muted" role="status">@message</p>
         <p class="@(result.Passed ? "integrity" : "check-fail")" role="status">
             @(result.Passed ? "Thông tin khớp" : $"Cần xử lý {issues} mục") · @(result.Items.Length-issues)/@result.Items.Length mục khớp
         </p>
@@ -285,7 +288,7 @@ else if (Head is null) {<section class="panel"><p>Không còn hồ sơ chờ.</p
             }
             @if(ownsReview)
             {
-                <a href="#review-guide">Quay lại nhập liệu</a>
+                <button type="button" class="secondary" @onclick="CloseReviewResult">Quay lại nhập liệu</button>
                 <button @onclick="ReviewNext">@(leader.Length==0?"Ghi kết quả kiểm tra":"Trình trưởng ban duyệt")</button>
             }
         </div>
@@ -313,7 +316,7 @@ else if (Head is null) {<section class="panel"><p>Không còn hồ sơ chờ.</p
             </tbody></table>
         </div>
         <p class="muted">Đối chiếu dữ liệu mô phỏng. Cán bộ vẫn cần kiểm tra giấy tờ gốc.</p>
-    </section>
+    </dialog>
 }
 <section class="panel"><h2>Nhật ký phân công gần đây</h2>
 @if (reviewActivity.Count==0) { <p>Chưa có thao tác phân công.</p> }
@@ -666,8 +669,14 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
     }
     if(!revealReview)return;
     revealReview=false;
-    try{await JS.InvokeVoidAsync("scrollReviewResult");}
-    catch(JSDisconnectedException){}
+    if(lastCheck is not null)await SetReviewResult(true);
+}
+private ElementReference reviewResultDialog;
+private Task CloseReviewResult()=>SetReviewResult(false);
+private async Task SetReviewResult(bool show)
+{
+    try{await JS.InvokeVoidAsync("tsWorkDialog",reviewResultDialog,show);}
+    catch(Exception e) when(e is JSException or OperationCanceledException){}
 }
 private readonly CancellationTokenSource stopWork=new();
 private Task? workLoop;
@@ -776,3 +785,4 @@ private void SubmitRegistration(){try{Accounts.RequireStaff(actor);if(AdmissionR
 private Applicant[] Visible(){List<Applicant> rows;if(searchMode=="trie")rows=workspace.SearchPrefix(query);else if(searchMode=="hash"||searchMode=="binary"){rows=new();var a=searchMode=="hash"?workspace.Find(query):workspace.FindBinary(query);if(a is not null)rows.Add(a);}else rows=workspace.All();return ApplicantAlgorithms.MergeSort(rows,sortMode=="score"?ApplicantAlgorithms.CompareScore:ApplicantAlgorithms.CompareId);}
 private async Task Export(){try{Accounts.RequireAdmin(actor);Accounts.RequireIntake(actor,Store.IntakeId);var json=workspace.ExportJson();Store.RecordExport(actor.Identity!.Name!,dirty?"Tạo JSON có thay đổi chưa lưu":"Tạo bản JSON",storeVersion);await JS.InvokeVoidAsync("exportAdmission",json);message="Đã xuất bản chụp dữ liệu mô phỏng.";}catch(Exception){message="Không xuất được dữ liệu. Kiểm tra quyền quản trị và kết nối.";}}
 }
+
