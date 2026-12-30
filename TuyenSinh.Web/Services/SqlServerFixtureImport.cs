@@ -150,6 +150,11 @@ public sealed partial class SqliteWorkspaceStore
             AssertFixture(copied.Count==sourceRows[i].Count && copied.Zip(sourceRows[i]).All(pair=>
                 pair.First.Zip(pair.Second).All(cell=>EqualFixtureValue(cell.First,cell.Second))),"đọc lại từng cột "+table.Name);
         }
+        if(HasLegacyRanking(snapshot))
+        {
+            UpgradeRanking(target,tx,snapshot,ws,false);
+            snapshot=ws.SnapshotJson();
+        }
         UpgradeRelational(target,tx,ws);
         var saved=ReadWorkspace(target,tx);
         AssertFixture(saved.Version==version && EqualJson(saved.Workspace.SnapshotJson(),snapshot),"snapshot và quan hệ");

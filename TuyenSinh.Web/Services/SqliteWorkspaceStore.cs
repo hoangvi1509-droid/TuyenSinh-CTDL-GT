@@ -119,10 +119,11 @@ public sealed partial class SqliteWorkspaceStore
         if(IntakeId==0)EnsureDirectory(c,t,sqlServer);
         PurgeExpiredDrafts(c,t);
         StoredWorkspace? stored=null;
+        string? original=null;
         using(var cmd=Command(c,t,"SELECT version,snapshot FROM workspace WHERE id=1"))
         using(var reader=cmd.ExecuteReader())
         {
-            if(reader.Read())stored=new(reader.GetInt64(0),AdmissionWorkspace.Restore(reader.GetString(1)));
+            if(reader.Read()){original=reader.GetString(1);stored=new(reader.GetInt64(0),AdmissionWorkspace.Restore(original));}
         }
         if(stored is null)
         {
@@ -133,7 +134,9 @@ public sealed partial class SqliteWorkspaceStore
         }
         if(sqlServer)
         {
-            if(SchemaVersion(c,t)==1)UpgradeRelational(c,t,stored.Workspace);
+            int schema=SchemaVersion(c,t);
+            if(original is not null && HasLegacyRanking(original))UpgradeRanking(c,t,original,stored.Workspace,schema==2);
+            if(schema==1)UpgradeRelational(c,t,stored.Workspace);
             stored=ReadWorkspace(c,t);
         }
         return stored;

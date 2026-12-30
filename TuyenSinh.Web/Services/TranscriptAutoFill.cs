@@ -298,11 +298,8 @@ public sealed class TranscriptAutoFill
             var root = doc.RootElement; var fields = new List<AutoFillField>(); var warnings = new List<string>();
             string kind = root.TryGetProperty("page_kind", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString()! : "";
             int? detected = root.TryGetProperty("grade", out var g) && g.ValueKind == JsonValueKind.Number && g.TryGetInt32(out int gi) && gi is >= 10 and <= 12 ? gi : null;
-            if(kind!="annual" || detected!=grade)
-            {
-                warnings.Add("Không xác nhận được lớp và bảng điểm cả năm, không áp dụng.");
-                return new(engine,detected,fields,warnings);
-            }
+            if (kind != "annual") { warnings.Add("Không xác nhận được bảng điểm cả năm; ảnh học kỳ hoặc ảnh khác bị bỏ qua."); return new(engine, detected, fields, warnings); }
+            if (detected != grade) { warnings.Add($"Không xác nhận đúng lớp {grade} (AI đọc: {(detected is int d ? "lớp "+d : "chưa rõ")}). Không áp dụng."); return new(engine, detected, fields, warnings); }
             string? pageDoubt=null;
             var texts = root.TryGetProperty("fields", out var list) && list.ValueKind == JsonValueKind.Array ? list : root;
             for (int i = 0; i < JsonNames.Length; i++)
@@ -321,7 +318,7 @@ public sealed class TranscriptAutoFill
                     if (value is not decimal m) { warnings.Add($"{Exam2026.Subjects[i]}: AI đọc ra giá trị không phải số, đã bỏ qua."); continue; }
                     string? reason = pageDoubt;
                     if (m < 0 || m > 10) { warnings.Add($"{Exam2026.Subjects[i]}: AI đọc ra {m}, ngoài thang 0–10, đã bỏ qua."); continue; }
-                    if (decimal.Round(m, 1) != m) { m = decimal.Round(m, 1, MidpointRounding.AwayFromZero); reason ??= "Điểm có nhiều hơn 1 chữ số thập phân, đã làm tròn."; }
+                    if (decimal.Round(m, 1) != m) { warnings.Add($"{Exam2026.Subjects[i]}: điểm nhiều hơn một chữ số thập phân, đã bỏ qua."); continue; }
                     Add(fields, Key(grade, $"mark-{i}"), Exam2026.Subjects[i], m.ToString(CultureInfo.InvariantCulture), conf, threshold, reason);
                 }
             return new(engine, detected, fields, warnings);
