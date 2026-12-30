@@ -86,7 +86,7 @@ jobs:
             Copy-Item (Join-Path $tmp "web.out") Results/windows-web/
             Copy-Item (Join-Path $tmp "web.err") Results/windows-web/
             $trace=Join-Path $env:LOCALAPPDATA "TuyenSinhBTL/ocr-trace.log"
-            if (Test-Path $trace) { Copy-Item $trace Results/windows-web/ }
+            if (Test-Path $trace) { Copy-Item $trace Results/windows-web/; Get-Content $trace -Tail 30 }
             Remove-Item $tmp -Recurse -Force
           }
       - uses: actions/upload-artifact@v4
