@@ -67,7 +67,9 @@ public sealed class LocalOcrService(IConfiguration config)
     public Task<LocalOcrResult> ReadStoredAsync(DocumentContent document,int page,CancellationToken cancellationToken)
         => ReadSourceAsync(document.Info.Name,document.Data.LongLength,_=>new MemoryStream(document.Data,writable:false),page,cancellationToken);
     public Task<ScanPreview> PreviewAsync(IBrowserFile file,CancellationToken cancellationToken)
-        =>WithSourceAsync<ScanPreview>(file.Name,file.Size,ct=>file.OpenReadStream(MaxBytes,ct),1,cancellationToken,
+        =>PreviewStreamAsync(file.Name,file.Size,ct=>file.OpenReadStream(MaxBytes,ct),cancellationToken);
+    public Task<ScanPreview> PreviewStreamAsync(string name,long size,Func<CancellationToken,Stream> open,CancellationToken cancellationToken)
+        =>WithSourceAsync<ScanPreview>(name,size,open,1,cancellationToken,
             async (input,dir,ext,ct)=>
             {
                 int? pages=1;
@@ -262,3 +264,4 @@ public sealed class LocalOcrService(IConfiguration config)
         }
     }
 }
+

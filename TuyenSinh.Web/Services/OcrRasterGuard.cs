@@ -9,9 +9,9 @@ public static class OcrRasterGuard
     public const int MaxSide=10_000;
     public static void Check(string path,string extension)
     {
-        if(extension is not (".jpeg" or ".jpg" or ".png"))return;
+        if(extension is not (".jpeg" or ".jpg" or ".png" or ".webp"))return;
         using var input=File.OpenRead(path);
-        var (width,height)=extension==".png"?Png(input):Jpeg(input);
+        var (width,height)=extension==".png"?Png(input):extension==".webp"?WebP(input):Jpeg(input);
         if(width<=0 || height<=0)
             throw new InvalidOperationException("Không xác định được kích thước ảnh. Hãy lưu lại ảnh dưới dạng JPG hoặc PNG.");
         if(width>MaxSide || height>MaxSide || (long)width*height>MaxPixels)
@@ -26,6 +26,23 @@ public static class OcrRasterGuard
             !header[12..16].SequenceEqual("IHDR"u8) || BinaryPrimitives.ReadUInt32BigEndian(header[8..12])!=13)
             return (0,0);
         return (BinaryPrimitives.ReadInt32BigEndian(header[16..20]),BinaryPrimitives.ReadInt32BigEndian(header[20..24]));
+    }
+    private static (int,int) WebP(Stream s)
+    {
+        Span<byte> h=stackalloc byte[30];
+        if(s.Length<25)return (0,0);
+        int count=s.Read(h);
+        if(count<25 || !h[..4].SequenceEqual("RIFF"u8) || !h[8..12].SequenceEqual("WEBP"u8))return (0,0);
+        if(h[12..16].SequenceEqual("VP8X"u8) && count>=30 && (h[20]&2)==0)
+            return (1+h[24]+(h[25]<<8)+(h[26]<<16),1+h[27]+(h[28]<<8)+(h[29]<<16));
+        if(h[12..16].SequenceEqual("VP8L"u8) && h[20]==0x2f)
+        {
+            uint bits=BinaryPrimitives.ReadUInt32LittleEndian(h[21..25]);
+            return (1+(int)(bits&0x3fff),1+(int)((bits>>14)&0x3fff));
+        }
+        if(h[12..16].SequenceEqual("VP8 "u8) && count>=30 && h[23]==0x9d && h[24]==1 && h[25]==0x2a)
+            return (BinaryPrimitives.ReadUInt16LittleEndian(h[26..28])&0x3fff,BinaryPrimitives.ReadUInt16LittleEndian(h[28..30])&0x3fff);
+        return (0,0);
     }
     private static (int,int) Jpeg(Stream s)
     {
@@ -53,3 +70,4 @@ public static class OcrRasterGuard
         return (0,0);
     }
 }
+

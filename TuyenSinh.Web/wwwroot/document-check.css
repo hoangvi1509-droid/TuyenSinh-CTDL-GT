@@ -8,3 +8,25 @@
 .document-check small{display:block;line-height:1.5}
 .document-check button{white-space:normal;height:auto;min-height:44px;max-width:100%;margin:0 0 .6rem}
 .document-archive input[type=file]{max-width:100%}
+
+
+/* Modal panels follow the site's existing color tokens, including dark mode. */
+dialog.work-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,680px);max-height:88dvh;
+    overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:0 20px 20px;
+    color:var(--ink);background:var(--paper,#fff);border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 68px #00102c55}
+dialog.work-dialog:not([open]){display:none}
+dialog.work-dialog::backdrop{background:rgb(8 23 50 / .55)}
+dialog.work-dialog>header{display:flex;justify-content:space-between;align-items:center;gap:12px;
+    position:sticky;top:0;padding:16px 0 12px;background:inherit;border-bottom:1px solid var(--line);z-index:1}
+dialog.work-dialog>header h2,dialog.work-dialog>header h3{margin:0;font-size:1.12rem;min-width:0;overflow-wrap:anywhere}
+dialog.work-dialog>header button{flex:none;margin:0}
+dialog.work-dialog.review-outcome{width:min(96vw,1050px)}
+dialog.work-dialog .file-name{overflow-wrap:anywhere}
+dialog.work-dialog .actions{display:flex;flex-wrap:wrap;gap:8px}
+dialog.work-dialog select{width:100%;max-width:100%;min-width:0}
+dialog.work-dialog .stored-ocr{max-height:50dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+html[data-theme="dark"] dialog.work-dialog{background:var(--paper,#172334);color:var(--ink,#e9eef5)}
+@media(max-width:520px){dialog.work-dialog{max-height:94dvh;padding:0 12px 14px}dialog.work-dialog .actions>button{width:100%;min-height:44px}}
+
+#components-reconnect-modal{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;box-sizing:border-box;color:var(--ink)}
+#components-reconnect-modal::backdrop{background:transparent}

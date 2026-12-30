@@ -81,7 +81,7 @@
                 row.Data=bytes;
                 try
                 {
-                    var preview=DocumentPreflight.Inspect(await Ocr.PreviewAsync(file,token));
+                    var preview=DocumentPreflight.Inspect(await Ocr.PreviewStreamAsync(file.Name,bytes.LongLength,_=>new MemoryStream(bytes,writable:false),token));
                     row.Kind=preview.Kind??"";
                     row.Reason=preview.Reason+" "+string.Join(" ",preview.Notes);
                 }
@@ -108,3 +108,4 @@
     private Task Clear(){stop.Cancel();items.Clear();return Done.InvokeAsync(0);}
     public void Dispose(){stop.Cancel();stop.Dispose();items.Clear();}
 }
+

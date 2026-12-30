@@ -61,3 +61,45 @@ window.reviewPdfPage = (host,page) => {
     link.href=host.url+'#page='+page;
     link.textContent='Mở PDF tại trang '+page;
 };
+
+
+// Native dialog provides keyboard focus, Escape and backdrop without moving the page.
+window.tsWorkDialog=(dialog,show)=>{
+    if(!dialog?.isConnected)return;
+    if(show&&!dialog.open)dialog.showModal();
+    if(!show&&dialog.open)dialog.close();
+};
+
+// Keep binary data off the interactive SignalR circuit. The File stays in the
+// browser until the user explicitly requests OCR or saves it.
+const tsDocumentRequests=new WeakMap();
+window.tsCancelDocumentRequest=root=>tsDocumentRequests.get(root)?.abort();
+window.tsDocumentRequest=async(root,mode,intake,id,revision,version,kind)=>{
+    const input=root.querySelector('.single-upload input[type=file]');
+    const file=input?.files?.[0];
+    if(!file||file.size<1||file.size>10*1024*1024)return {ok:false,message:'Chọn lại tệp hợp lệ, tối đa 10 MB.'};
+    const previous=tsDocumentRequests.get(root);
+    if(previous)return {ok:false,message:'Lượt xử lý trước chưa hoàn tất.'};
+    const controller=new AbortController();
+    tsDocumentRequests.set(root,controller);
+    const timer=setTimeout(()=>controller.abort(),100000);
+    try {
+        const opts={credentials:'same-origin',cache:'no-store',signal:controller.signal,redirect:'error'};
+        const tokenResponse=await fetch('/documents/upload-token',opts);
+        if(!tokenResponse.ok)return {ok:false,message:'Phiên đã hết hạn. Hãy đăng nhập lại.'};
+        const {token}=await tokenResponse.json();
+        if(!token||file!==input.files[0]||!root.isConnected)return {ok:false,message:'Tệp hoặc phiên đã thay đổi.'};
+        const body=new FormData();
+        for(const [key,value] of Object.entries({mode,intake,id,revision,version,kind}))body.append(key,String(value));
+        body.append('file',file);
+        const result=await fetch('/documents/upload',{...opts,method:'POST',headers:{'RequestVerificationToken':token},body});
+        if(!(result.headers.get('content-type')||'').includes('application/json'))
+            return {ok:false,message:'Máy chủ chưa xử lý được tệp. Hãy kiểm tra phiên và thử lại.'};
+        return await result.json();
+    }catch(e){
+        return {ok:false,message:e.name==='AbortError'?'Đã dừng hoặc quá thời gian.':'Mất kết nối khi xử lý tệp. Hãy thử lại.'};
+    }finally{
+        clearTimeout(timer);
+        if(tsDocumentRequests.get(root)===controller)tsDocumentRequests.delete(root);
+    }
+};

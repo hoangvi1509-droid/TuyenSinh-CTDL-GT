@@ -7,7 +7,7 @@
 </head>
 <body>
     <div id="interactive-workspace"><Routes @rendermode="InteractiveServer" /></div>
-    <div id="components-reconnect-modal" class="components-reconnect-hide" role="dialog" aria-modal="true" aria-labelledby="reconnect-title">
+    <dialog id="components-reconnect-modal" class="components-reconnect-hide" role="dialog" aria-modal="true" aria-labelledby="reconnect-title">
         <section class="connection-card">
             <h2 id="reconnect-title" tabindex="-1">Kết nối với hệ thống</h2>
             <p id="network-offline" role="status" hidden>Bạn đang ngoại tuyến. Hãy kiểm tra Wi-Fi hoặc dây mạng. Hệ thống sẽ thử nối lại khi có mạng.</p>
@@ -26,9 +26,10 @@
                 <button type="button" data-reload-confirm>Tải lại trang</button>
             </div>
         </section>
-    </div>
+    </dialog>
     <div id="blazor-error-ui" role="alert"><strong>Phiên làm việc gặp lỗi.</strong> Nội dung chưa lưu có thể mất. Kiểm tra Output của Visual Studio hoặc tải lại khi đã sẵn sàng. <button type="button" data-reload-confirm>Tải lại trang</button></div>
     <script src="app.js"></script><script src="routing.js"></script><script src="appeal.js"></script><script src="region.js"></script><script src="photo-check.js"></script><script src="grade-photo.js"></script><script src="ui-v43.js"></script><script src="theme-toggle.js"></script><script src="checklist-v47.js"></script>
     <script src="_framework/blazor.web.js" autostart="false"></script><script src="reconnect-v451.js"></script>
 </body>
 </html>
+
