@@ -10,7 +10,7 @@ public sealed class AdmissionWorkspace
     private readonly List<ReviewRound> rounds = new();
     // Trie tên được giữ suốt phiên và cập nhật khi thêm/sửa hồ sơ, không dựng lại mỗi lần tìm.
     // Mỗi tên được thêm dưới mọi hậu tố theo từ ("NGUYEN VAN AN", "VAN AN", "AN") để tìm được theo tên gọi.
-    private NameTrie? names;
+    private readonly NameTrie names = new();
     // Bản sao đã sắp xếp dùng cho Binary Search, chỉ sắp lại khi dữ liệu đổi (sắp một lần, tra nhiều lần).
     private Applicant[]? byId, verifiedByTotal;
     private static List<string> NameKeys(string name)
@@ -20,11 +20,12 @@ public sealed class AdmissionWorkspace
         for (int i = 0; i < words.Length; i++) keys.Add(string.Join(" ", words, i, words.Length - i));
         return keys;
     }
-    private void Insert(Applicant a)
+    private ApplicantList.Node Insert(Applicant a)
     {
-        index.Add(a.Id, list.Add(a));
-        if(names is not null)foreach (var key in NameKeys(a.Name)) names.Add(key, a);
+        var node = list.Add(a); index.Add(a.Id, node);
+        foreach (var key in NameKeys(a.Name)) names.Add(key, a);
         byId = null; verifiedByTotal = null;
+        return node;
     }
     /// <summary>Duyệt lịch sử theo thứ tự ghi; trả bản sao để không sửa kết quả cũ.</summary>
     public List<ReviewRound> ReviewHistory(string? id = null)
@@ -136,7 +137,7 @@ public sealed class AdmissionWorkspace
         var previous = node.Value;
         string changed = ChangedFields(previous, a);
         node.Value=a with {Revision=checked(previous.Revision+1)};
-        if(names is not null && previous.Name!=a.Name)
+        if(previous.Name!=a.Name)
         {
             foreach(var key in NameKeys(previous.Name))names.Remove(key,previous.Id);
             foreach(var key in NameKeys(a.Name))names.Add(key,node.Value);
@@ -212,11 +213,6 @@ public sealed class AdmissionWorkspace
     {
         string key=AdmissionScoring.SearchKey(query);
         if(key.Length==0)return All();
-        if(names is null)
-        {
-            names=new();
-            foreach(var file in list.Items())foreach(var part in NameKeys(file.Name))names.Add(part,file);
-        }
         var found=new List<Applicant>();
         foreach(var hit in names.Prefix(key))if(index.Find(hit.Id)?.Value is Applicant current)found.Add(current);
         var sorted=ApplicantAlgorithms.MergeSort(found,ApplicantAlgorithms.CompareId);
@@ -323,13 +319,13 @@ public sealed class AdmissionWorkspace
             var validated = Validate(a);
             if (validated.Id != a.Id || validated.Name != a.Name || a.Revision < 1 || !Enum.IsDefined(a.Status) || ws.index.Find(a.Id) is not null)
                 throw new InvalidDataException("Hồ sơ lưu không hợp lệ hoặc trùng mã.");
-            // Keep the saved status, audit and revision. Derive the current combination from the form.
-            ws.Insert(a with { Group=validated.Group, Score1=validated.Score1, Score2=validated.Score2, Score3=validated.Score3 });
+            // Giữ trạng thái, kết quả và revision đã lưu; điểm và tổ hợp của phiếu được tính lại theo công thức hiện hành.
+            var node=ws.Insert(a with { Group=validated.Group, Score1=validated.Score1, Score2=validated.Score2, Score3=validated.Score3 });
             if(a.Registration?.Form2026 is Exam2026 f)
             {
                 string key=NormalizeId(f.Identity);
                 if(seenIdentities.Find(key) is not null)throw new InvalidDataException("Kho cũ có căn cước mẫu trùng giữa các hồ sơ; sao lưu và rà soát trước khi dùng.");
-                seenIdentities.Add(key,ws.index.Find(a.Id)!);
+                seenIdentities.Add(key,node);
             }
         }
         foreach (string id in snapshot.Pending)

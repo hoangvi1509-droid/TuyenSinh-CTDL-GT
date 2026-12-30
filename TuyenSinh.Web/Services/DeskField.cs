@@ -20,7 +20,7 @@ public sealed class DeskField(string key,string label,string declared,string bef
         {
             case 0:
                 Row("cover.name","Họ và tên",a.Name,e.TranscriptName);
-                Row("cover.birth","Ngày sinh (yyyy-MM-dd)",d.BirthDate,e.TranscriptBirth);
+                Row("cover.birth","Ngày sinh (năm-tháng-ngày)",d.BirthDate,e.TranscriptBirth);
                 Row("cover.sex","Giới tính",f.Sex,e.TranscriptSex);
                 Row("cover.place","Nơi sinh",f.Birthplace,e.TranscriptBirthplace);
                 Row("cover.ethnicity","Dân tộc",f.Ethnicity,e.TranscriptEthnicity);break;
@@ -39,7 +39,7 @@ public sealed class DeskField(string key,string label,string declared,string bef
                 Row(key+"reference","Số bằng","Kiểm tra hai giấy tờ",family?e.FamilyReference:e.MeritReference);break;
             case 7:
                 Row("ielts.name","Tên trên IELTS",a.Name,e.IeltsName);
-                Row("ielts.birth","Ngày sinh (yyyy-MM-dd)",d.BirthDate,e.IeltsBirth);
+                Row("ielts.birth","Ngày sinh (năm-tháng-ngày)",d.BirthDate,e.IeltsBirth);
                 Row("ielts.identity","Candidate ID",f.Identity,e.IeltsIdentity);
                 Row("ielts.overall","Overall Band",N(f.IeltsBand),N(e.IeltsBand));
                 Row("ielts.trf","Số TRF","Theo bản gốc",e.IeltsTrf);break;

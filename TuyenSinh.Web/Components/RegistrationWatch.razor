@@ -7,7 +7,7 @@
     var counts = showFifteen ? data.Total : data.Recent;
     <section class="panel reg-watch" aria-labelledby="registration-watch-title">
         <div class="report-heading">
-            <h2 id="registration-watch-title">Theo dõi đăng ký thí sinh</h2>
+            <h2 id="registration-watch-title">@Ui.Chip("user-plus","teal","chip--sm")Theo dõi đăng ký thí sinh</h2>
             <button class="small secondary" type="button" @onclick="Refresh">Cập nhật lượt đăng ký</button>
         </div>
         <p class="muted">@Name · Cập nhật mỗi 10 giây · @data.At.ToOffset(Intake.Vietnam).ToString("HH:mm:ss") giờ Việt Nam</p>

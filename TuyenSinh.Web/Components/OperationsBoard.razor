@@ -2,7 +2,7 @@
 @inject DemoAccounts Accounts
 <section class="panel ops-board" aria-labelledby="traffic-heading">
     <div class="report-heading">
-        <h2 id="traffic-heading">Tiếp nhận và xử lý · @Name</h2>
+        <h2 id="traffic-heading">@Ui.Chip("activity","teal","chip--sm")Tiếp nhận và xử lý · @Name</h2>
         <button class="secondary small" type="button" @onclick="Refresh">Cập nhật ngay</button>
     </div>
     @if(data is { } d)
@@ -12,7 +12,7 @@
         <dl class="report-numbers">
             <div><dt>Lượt tiếp nhận</dt><dd data-flow="in">@d.Received</dd></div>
             <div><dt>Lượt ghi kết quả</dt><dd data-flow="out">@d.Completed</dd></div>
-            <div><dt>Đang thẩm định</dt><dd data-flow="held">@d.Held</dd></div>
+            <div><dt>Đang kiểm tra</dt><dd data-flow="held">@d.Held</dd></div>
             <div><dt>Chờ duyệt cấp hai</dt><dd data-flow="lead">@d.Lead</dd></div>
             <div><dt>Đề nghị cần xử lý</dt><dd data-flow="appeals">@d.Appeals</dd></div>
         </dl>
@@ -30,7 +30,7 @@
         </div>
         <div class="ops-axis"><span>60 phút trước</span><span>30 phút trước</span><span>Hiện tại</span></div>
         <p class="ops-focus"><strong>@focus.Range</strong> · Nhận @focus.Received lượt · Ghi @focus.Completed kết quả</p>
-        @if(d.Lead>0){<p>Trưởng ban xem @d.Lead đề xuất tại <strong>Thẩm định → Duyệt cấp hai</strong>.</p>}
+        @if(d.Lead>0){<p>Trưởng ban xem @d.Lead đề xuất tại <strong>Kiểm tra → Duyệt cấp hai</strong>.</p>}
         @if(d.Appeals>0){<p>Kiểm tra các đề nghị chờ tiếp nhận hoặc đang xem xét tại <strong>Bổ sung &amp; tiến độ</strong>.</p>}
         @if(d.Version!=Version)
         {

@@ -20,7 +20,7 @@ public sealed partial class SqliteWorkspaceStore
     {
         if(draft.Step is <1 or >5 || draft.Name is null || draft.Name.Length>100 ||
            draft.Birth is null || draft.Birth.Length>32 ||
-           (!Labels.Groups.Contains(draft.Group) && !Labels.LegacyGroups.Contains(draft.Group)) || !RegistrationRules.Priorities.Contains(draft.Priority) ||
+           !(Labels.Groups.Contains(draft.Group) || Labels.LegacyGroups.Contains(draft.Group)) || !RegistrationRules.Priorities.Contains(draft.Priority) ||
            draft.Exam is null || draft.Exam.Years is null || draft.Exam.Years.Length!=3)
             throw new ArgumentException("Cấu trúc phiếu nháp không hợp lệ.");
         // Permit incomplete fields, but do not store real identity numbers in this demo.

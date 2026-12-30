@@ -30,13 +30,12 @@ public static class CandidateFormChecklist
         void Add(int step,string field,string message,bool blocks=true)=>items.Add(new(step,field,message,blocks));
         void Required(int step,string field,string? value){if(string.IsNullOrWhiteSpace(value))Add(step,field,"Chưa nhập thông tin.");}
         if(string.IsNullOrWhiteSpace(draft.Name)||draft.Name.Trim().Length>100)
-            Add(1,"Họ tên mẫu","Nhập họ tên mẫu từ 1 đến 100 ký tự.");
+            Add(1,"Họ tên","Nhập họ tên từ 1 đến 100 ký tự.");
         if(!DateOnly.TryParseExact(draft.Birth,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out var birth)||
            birth<new DateOnly(1900,1,1)||birth>DateOnly.FromDateTime(DateTime.Today))
-            Add(1,"Ngày sinh (yyyy-MM-dd)","Nhập ngày hợp lệ theo dạng yyyy-MM-dd.");
-        if((!Labels.Groups.Contains(draft.Group) && !Labels.LegacyGroups.Contains(draft.Group)))Add(1,"Nhóm xếp hạng mô phỏng","Chọn một nhóm trong danh sách.");
-        if(!RegistrationRules.Priorities.Contains(draft.Priority))Add(1,"Ưu tiên khai báo","Chọn diện ưu tiên mẫu trong danh sách.");
-        if(!RegistrationRules.IsDemoPhone(phone))Add(1,"Điện thoại mẫu","Phiên không có điện thoại mẫu hợp lệ; mở lại bằng mã tra cứu.");
+            Add(1,"Ngày sinh (năm-tháng-ngày)","Nhập ngày hợp lệ theo dạng năm-tháng-ngày, ví dụ 2008-01-01.");
+        if(!RegistrationRules.Priorities.Contains(draft.Priority))Add(1,"Diện ưu tiên","Chọn diện ưu tiên mẫu trong danh sách.");
+        if(!RegistrationRules.IsDemoPhone(phone))Add(1,"Số điện thoại","Phiên không có điện thoại mẫu hợp lệ; mở lại bằng mã tra cứu.");
 
         var f=draft.Exam;
         if(f is null){Add(2,"Phiếu chi tiết","Không đọc được phiếu. Nạp lại trang.");return items;}
@@ -44,7 +43,7 @@ public static class CandidateFormChecklist
         Required(2,"Giới tính",f.Sex);
         if(string.IsNullOrWhiteSpace(f.Identity)||!f.Identity.StartsWith("CC-MAU-",StringComparison.Ordinal)||
            f.Identity.Length is <8 or >64||f.Identity!=f.Identity.Trim())
-            Add(2,"Mã căn cước giả lập (CC-MAU-...)","Dùng mã mẫu có tiền tố CC-MAU-, từ 8 đến 64 ký tự, không có khoảng trắng đầu/cuối.");
+            Add(2,"Số căn cước (mã giả)","Dùng mã mẫu có tiền tố CC-MAU-, từ 8 đến 64 ký tự, không có khoảng trắng đầu/cuối.");
         Required(2,"Nơi đăng ký thường trú",f.Residence);
         if(f.Height is <=0 or >300)Add(2,"Chiều cao (cm)","Nếu khai, chiều cao phải lớn hơn 0 và không quá 300 cm.");
         if(f.Weight is <=0 or >500)Add(2,"Cân nặng (kg)","Nếu khai, cân nặng phải lớn hơn 0 và không quá 500 kg.");
@@ -62,7 +61,7 @@ public static class CandidateFormChecklist
                     Add(3,"Trường lớp 12","Tên trường mẫu không quá 100 ký tự.");
                 bool full=y.Period==SchoolYear.FullYear;
                 bool incomplete=i==2&&(y.Period==SchoolYear.FirstSemester||y.Period==SchoolYear.Missing);
-                if(!full&&!incomplete)Add(3,i==2?"Tình trạng dữ liệu lớp 12":$"Lớp {grade}","Chỉ lớp 12 được khai chưa đủ cả năm; kiểm tra lại dữ liệu.");
+                if(!full&&!incomplete)Add(3,i==2?"Điểm lớp 12 đã có":$"Lớp {grade}","Chỉ lớp 12 được khai chưa đủ cả năm; kiểm tra lại dữ liệu.");
                 if(full)
                 {
                     Required(3,$"Học tập lớp {grade}",y.Academic);
@@ -84,22 +83,25 @@ public static class CandidateFormChecklist
                         if(mark is <0 or >10)Add(3,field,"Điểm phải từ 0 đến 10 hoặc bỏ trống.");
                         else if(incomplete&&mark.HasValue)Add(3,field,"Chưa đủ cả năm: xóa điểm cả năm, không thay bằng điểm HK I.");
                     }
-                    if(full && AdmissionScoring.Find(f.Combination) is { } combo && combo.Subjects.Any(j=>y.Marks[j] is null))
-                        Add(3,$"Tình trạng dữ liệu lớp {grade}",$"Thiếu điểm tổ hợp {combo.Code}. Vẫn có thể nộp, chưa xếp hạng.",false);
+                    // Every year counts: the admission score is the three-year average of the chosen combination.
+                    if(full && AdmissionScoring.Find(f.Combination) is { } combination)
+                        foreach(int subject in combination.Subjects)
+                            if(y.Marks[subject] is null)
+                                Add(3,$"{Exam2026.Subjects[subject]} lớp {grade}",$"Thiếu điểm môn thuộc tổ hợp {combination.Code}; vẫn có thể nộp, chưa xếp hạng.",false);
                 }
                 foreach(var (marks,label) in new[]{(y.Term1Marks,"HK I"),(y.Term2Marks,"HK II"),(y.ReassessmentMarks,"đánh giá lại")})
                 {
                     if(marks is null||marks.Length!=Exam2026.Subjects.Length||marks.Any(x=>x is <0 or >10))
                         Add(3,$"Dữ liệu {label} lớp {grade}","Sai cấu trúc hoặc điểm ngoài 0–10. Liên hệ cán bộ để rà soát.");
                 }
-                if(incomplete)Add(3,"Tình trạng dữ liệu lớp 12","Được nộp phiếu chưa đủ cả năm; cần bổ sung kết quả khi có, không thay điểm cả năm bằng HK I.",false);
+                if(incomplete)Add(3,"Điểm lớp 12 đã có","Được nộp phiếu chưa đủ cả năm; cần bổ sung kết quả khi có, không thay điểm cả năm bằng HK I.",false);
             }
         }
 
-        if(!AdmissionScoring.IsRegion(f.PriorityRegion))Add(3,"Khu vực ưu tiên","Chọn KV1, KV2-NT, KV2 hoặc KV3.");
+        if(!AdmissionScoring.IsRegion(f.PriorityRegion))Add(3,"Khu vực ưu tiên","Chọn khu vực ưu tiên trong danh sách.");
         Required(4,"Địa chỉ liên hệ",f.ContactAddress);
         Required(4,"Ngành dự tuyển",f.Major);
-        if(AdmissionScoring.Find(f.Combination) is null)Add(4,"Tổ hợp THPT","Chọn tổ hợp trong danh sách.");
+        if(AdmissionScoring.Find(f.Combination) is null)Add(4,"Tổ hợp xét tuyển","Chọn một tổ hợp trong danh sách.");
         if(f.LanguageCertificate=="IELTS"&&(f.IeltsBand is null or <0 or >9||f.IeltsBand.Value*2!=decimal.Truncate(f.IeltsBand.Value*2)))
             Add(4,"IELTS Overall","Khai band từ 0 đến 9, theo bước 0,5.");
         if(f.LanguageCertificate=="Khác"&&string.IsNullOrWhiteSpace(f.OtherCertificate))

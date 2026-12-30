@@ -6,6 +6,7 @@
     <LangVersion>12.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.25.0" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
     <PackageReference Include="QRCoder" Version="1.7.0" />
@@ -16,6 +17,6 @@
     <InternalsVisibleTo Include="TuyenSinh.SqlSandbox" />
     <InternalsVisibleTo Include="TuyenSinh.Tests" />
     <EmbeddedResource Include="Practice/*.png" LogicalName="Practice.%(Filename)%(Extension)" />
-    <None Update="tessdata/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="tessdata/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

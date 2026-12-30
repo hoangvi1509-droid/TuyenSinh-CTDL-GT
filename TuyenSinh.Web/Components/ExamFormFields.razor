@@ -1,22 +1,114 @@
-<section class="panel" hidden="@(VisibleStep != 0 && VisibleStep != 2)"><h2>Sơ tuyển và định danh</h2><div class="fields form-columns">
-<label>Mã ban sơ tuyển<input placeholder="MAU-24" @bind="Form.BoardCode" /></label>
+@using Microsoft.AspNetCore.Components.Forms
+@inject TranscriptAutoFill AutoFill
+@implements IDisposable
+<section class="panel" hidden="@(VisibleStep != 0 && VisibleStep != 2)"><h2>Thông tin phiếu 2026 · mục 1–10</h2><div class="fields form-columns">
+<label>Mã ban sơ tuyển<input @bind="Form.BoardCode" /></label>
 <label>Đối tượng đăng ký<select @bind="Form.CandidateType"><option>Đối tượng khác</option><option>CSNV Công an tại ngũ</option><option>CSNV Công an tại ngũ, T11 chỉ tham gia kỳ thi đánh giá</option></select></label>
 <label>Giới tính<select @bind="Form.Sex"><option value="">Chọn</option><option>Nam</option><option>Nữ</option></select></label>
-<label>Chiều cao (cm)<input type="number" step="0.1" placeholder="160" @bind="Form.Height" /></label><label>Cân nặng (kg)<input type="number" step="0.1" placeholder="50" @bind="Form.Weight" /></label><label>BMI (tự tính)<output>@(Form.BMI?.ToString("0.0") ?? "—")</output></label>
-<label>Nơi sinh<input placeholder="Tỉnh mẫu" @bind="Form.Birthplace" /></label><label>Dân tộc (mẫu)<input placeholder="Dữ liệu mẫu" @bind="Form.Ethnicity" /></label><label>Mã căn cước giả lập (CC-MAU-...)<input placeholder="CC-MAU-01" @bind="Form.Identity" readonly="@IdentityLocked" /></label><label>Nơi đăng ký thường trú<input placeholder="Địa chỉ giả lập" @bind="Form.Residence" /></label><label>Mã tỉnh<input placeholder="MAU" @bind="Form.ProvinceCode" /></label><label>Mã xã<input placeholder="MAU-01" @bind="Form.CommuneCode" /></label>
-</div><details class="review-round"><summary>Thông tin nhập ngũ và T11 (nếu có)</summary><div class="fields form-columns"><label>Năm nhập ngũ (nếu có)<input @bind="Form.ServiceYear" /></label><label>Nơi đóng quân lâu nhất<input @bind="Form.ServiceLocation" /></label><label>Mã tỉnh đóng quân<input @bind="Form.ServiceProvince" /></label><label>Mã xã đóng quân<input @bind="Form.ServiceCommune" /></label><label>Địa phương tuyển sinh T11<input @bind="Form.T11Location" /></label><label>Mã ban T11<input @bind="Form.T11Board" /></label></div></details></section>
-<section class="panel" hidden="@(VisibleStep != 0 && VisibleStep != 3)"><h2>Quá trình học THPT</h2><p>Nhập từng năm. Điểm không khai có thể để trống. Mô phỏng xếp hạng cũ sử dụng ba điểm Toán, Vật lí, Hóa học lớp 12, không phải công thức xét tuyển.</p><div class="fields form-columns"><label>Tình trạng dữ liệu lớp 12<select @bind="Form.Years[2].Period"><option value="@SchoolYear.FullYear">Đã có cả năm</option><option value="@SchoolYear.FirstSemester">Mới có học kỳ I</option><option value="@SchoolYear.Missing">Chưa có kết quả</option></select></label><button type="button" class="secondary danger" @onclick="ClearAnnual12">Xóa dữ liệu cả năm lớp 12</button></div><p class="muted">Nếu mới có HK I, để trống điểm và xếp loại cả năm lớp 12. Hệ thống tiếp nhận nhưng sẽ yêu cầu bổ sung trước khi xác nhận hồ sơ.</p>@if(VisibleStep==3)
+<label>Chiều cao (cm)<input type="number" step="0.1" @bind="Form.Height" /></label><label>Cân nặng (kg)<input type="number" step="0.1" @bind="Form.Weight" /></label><label>Chỉ số BMI (tự tính)<output>@(Form.BMI?.ToString("0.0") ?? "—")</output></label>
+<label>Nơi sinh<input @bind="Form.Birthplace" /></label><label>Dân tộc (mẫu)<input @bind="Form.Ethnicity" /></label><label>Số căn cước (mã giả)<input @bind="Form.Identity" placeholder="Ví dụ: CC-MAU-001" readonly="@IdentityLocked" /></label><label>Nơi đăng ký thường trú<input @bind="Form.Residence" /></label><label>Mã tỉnh<input @bind="Form.ProvinceCode" inputmode="numeric" /></label><label>Mã xã<input @bind="Form.CommuneCode" inputmode="numeric" /></label>
+<label>Năm nhập ngũ (nếu có)<input @bind="Form.ServiceYear" inputmode="numeric" /></label><label>Nơi đóng quân lâu nhất<input @bind="Form.ServiceLocation" /></label><label>Mã tỉnh đóng quân<input @bind="Form.ServiceProvince" inputmode="numeric" /></label><label>Mã xã đóng quân<input @bind="Form.ServiceCommune" inputmode="numeric" /></label><label>Địa phương tuyển sinh T11<input @bind="Form.T11Location" /></label><label>Mã ban T11<input @bind="Form.T11Board" /></label></div></section>
+<section class="panel" hidden="@(VisibleStep != 0 && VisibleStep != 3)"><h2>Mục 11–16 · Quá trình học THPT</h2><p>Nhập điểm cả năm của từng lớp; môn không học thì để trống. Điểm xét tuyển = trung bình 3 năm của từng môn trong tổ hợp đã chọn ở bước đăng ký ngành, cộng lại (thang 30), rồi cộng điểm ưu tiên khu vực và đối tượng. Môn nào thiếu điểm ở một năm thì hồ sơ chưa xếp hạng được.</p><div class="fields form-columns"><label>Điểm lớp 12 đã có<select @bind="Form.Years[2].Period"><option value="@SchoolYear.FullYear">Đã có cả năm</option><option value="@SchoolYear.FirstSemester">Mới có học kỳ I</option><option value="@SchoolYear.Missing">Chưa có kết quả</option></select></label>@if(askClear12){<div class="actions"><span>Xóa điểm và xếp loại cả năm lớp 12?</span><button type="button" class="danger" @onclick="ClearAnnual12">Xóa</button><button type="button" class="secondary" @onclick="@(() => askClear12=false)">Hủy</button></div>}else{<button type="button" class="secondary danger" @onclick="@(() => askClear12=true)">Xóa dữ liệu cả năm lớp 12</button>}</div><p class="muted">Nếu lớp 12 mới có điểm HK I, hãy để trống điểm và xếp loại cả năm. Phiếu vẫn được nhận, nhưng bạn sẽ phải bổ sung điểm cả năm trước khi hồ sơ được xác nhận.</p><section class="ai-fill" aria-labelledby="ai-fill-title">
+<div class="ai-fill-head"><h3 id="ai-fill-title">Tự điền từ ảnh học bạ <small class="term">AI</small></h3><p>Chọn ảnh một trang học bạ (bảng điểm cả năm của một lớp). Máy đọc ảnh rồi điền vào bảng bên dưới. <strong class="ai-legend">Ô tô đỏ</strong> là chỗ máy chưa chắc chắn: hãy so với ảnh và sửa nếu cần.</p></div>
+<div class="fields form-columns"><label>Điền vào lớp<select @bind="aiGrade" disabled="@aiBusy"><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select></label><label>Ảnh trang học bạ (JPG, PNG, WebP)<InputFile OnChange="AiChoose" accept=".jpg,.jpeg,.png,.webp" disabled="@aiBusy" /></label></div>
+@if(AutoFill.CloudAvailable){<label class="check"><input type="checkbox" @bind="aiConsent" disabled="@aiBusy" /> Đọc bằng AI Claude: gửi ảnh này tới Anthropic, đọc được cả tên trường và xếp loại. Chỉ dùng ảnh giả hoặc đã che thông tin cá nhân. Không đánh dấu thì ảnh được đọc ngay trên máy này bằng @(localAi ? AutoFill.LocalEngine : "Tesseract"), không gửi ra ngoài.</label>}
+else if(localAi){<p class="muted">Ảnh được đọc bằng AI chạy ngay trên máy này <small class="term">@AutoFill.LocalModel</small>, không gửi ra ngoài. AI đọc được cả điểm, tên trường và xếp loại. Máy yếu có thể mất 1–3 phút cho mỗi ảnh.</p>}
+else if(AutoFill.LocalAvailable){<p class="muted">Ảnh được đọc ngay trên máy này bằng Tesseract, không gửi ra ngoài. Tesseract chỉ điền được điểm cả năm của các môn. Muốn AI đọc giúp: cài Ollama và tải mô hình @AutoFill.LocalModel (chạy trên máy), hoặc khai báo API key của Claude.</p>}
+else{<p class="muted">Máy này chưa có công cụ đọc ảnh. Hãy cài Ollama và tải mô hình @AutoFill.LocalModel, hoặc cài Tesseract 5, rồi tải lại trang. Cũng có thể nhập điểm bằng tay.</p>}
+<div class="actions"><button type="button" @onclick="AiRead" disabled="@(aiBusy || aiFile is null)">@(aiBusy ? "Đang đọc ảnh…" : "Đọc ảnh và điền")</button>@if(aiUncertain.Count>0 || aiFilled.Count>0){<button type="button" class="secondary" @onclick="AiClearMarks" disabled="@aiBusy">Đã kiểm tra, bỏ tô màu</button>}</div>
+@if(!string.IsNullOrEmpty(aiStatus)){<p role="status" class="ai-status">@aiStatus</p>}
+@if(aiWarnings.Count>0){<ul class="ai-warnings">@foreach(var w in aiWarnings){<li>@w</li>}</ul>}
+@if(aiUncertain.Count>0){<p class="ai-check" role="status">Còn <strong>@aiUncertain.Count</strong> ô tô đỏ cần kiểm tra: @string.Join(", ", AiUncertainLabels()). Sửa ô nào sai (ô vừa sửa sẽ hết đỏ). Kiểm tra xong thì bấm “Đã kiểm tra, bỏ tô màu”.</p>}
+</section>
+@if(VisibleStep==3)
 {
-    <GradePhoto Rows="Form.Years" Changed="MarksChanged" @key="Form" />
-    <TranscriptAutoFillPanel Rows="Form.Years" Changed="MarksChanged" @key="Form.Years" />
-    <CandidateYears Rows="Form.Years" Corrections="Corrections" ScoreEdited="ScoreEdited" />
+    <GradePhoto Rows="Form.Years" Changed="PhotoApplied" @key="Form" />
 }
-else if(VisibleStep==0)
+<AcademicGrid Rows="Form.Years" ShowCodes="true" Uncertain="aiUncertain" Filled="aiFilled" OnEdited="AiEdited" Corrections="Corrections"/>
+@if(VisibleStep==3)
 {
-    <AcademicGrid Rows="Form.Years" ShowCodes="true"/>
-}<div class="fields form-columns"><label>Năm tốt nghiệp<input @bind="Form.GraduationYear" /></label><label>Số báo danh THPT (mẫu)<input placeholder="SBD-MAU-01" @bind="Form.ExamNumber" /></label><label>Khu vực ưu tiên<select @bind="Form.PriorityRegion"><option value="">Chọn khu vực</option>@foreach(var area in AdmissionScoring.Regions){<option value="@area.Code">@area.Label</option>}</select></label><label>Ngoại ngữ THPT<input @bind="Form.ForeignLanguage" /></label></div></section>
-<section class="panel" hidden="@(VisibleStep != 0 && VisibleStep != 4)"><h2>Chứng chỉ và đăng ký dự tuyển</h2><div class="fields form-columns"><label>Giải thưởng<input placeholder="Bỏ trống nếu không có" @bind="Form.Awards" /></label><label>Chứng chỉ ngoại ngữ<select @bind="Form.LanguageCertificate"><option>Không khai</option><option>IELTS</option><option>Khác</option></select></label>@if(Form.LanguageCertificate=="IELTS"){<label>IELTS Overall<input type="number" min="0" max="9" step="0.5" placeholder="6.5" @bind="Form.IeltsBand" @bind:after="NotifyScoreEdited" /></label>}else if(Form.LanguageCertificate=="Khác"){<label>Tên chứng chỉ<input placeholder="Tên trên chứng chỉ" @bind="Form.OtherCertificate" /></label>}<label>Địa chỉ liên hệ<input placeholder="Địa chỉ liên hệ mẫu" @bind="Form.ContactAddress" /></label><label>Phương thức đăng ký<select @bind="Form.Method"><option>1</option><option>2</option><option>3</option></select></label><label>Học viện<input @bind="Form.Academy" /></label><label>Ký hiệu trường<input @bind="Form.AcademyCode" /></label><label>Ngành dự tuyển<input @bind="Form.Major" /></label><label>Ký hiệu ngành<input @bind="Form.MajorCode" /></label><label>Mã bài thi<input @bind="Form.ExamCode" /></label><label>Tổ hợp THPT<select @bind="Form.Combination">@foreach(var entry in AdmissionScoring.Combinations){<option value="@entry.Code">@entry.Label</option>}</select></label></div><p class="muted">@ScorePreview()</p><label class="check"><input type="checkbox" @bind="Form.Declaration" /> Xác nhận thông tin khai báo mô phỏng; không thay chữ ký hoặc xác nhận của cơ quan có thẩm quyền.</label><LocalDocument Title="Ảnh thí sinh mẫu (xem cục bộ)"/><p class="muted">Phiếu giấy có các vùng xác nhận của thí sinh, cán bộ sơ tuyển, cán bộ tuyển sinh và đơn vị sơ tuyển. Bản demo không sinh chữ ký, con dấu hoặc xác nhận có giá trị pháp lý.</p></section>
+    <TermMarks Rows="Form.Years" ScoreEdited="NotifyScoreEdited" />
+}
+<div class="fields form-columns"><label>Năm tốt nghiệp<input @bind="Form.GraduationYear" inputmode="numeric" /></label><label>Số báo danh thi THPT (số giả)<input @bind="Form.ExamNumber" /></label><label>Khu vực ưu tiên<select @bind="Form.PriorityRegion"><option value="">Chọn khu vực</option>@foreach(var r in AdmissionScoring.Regions){<option value="@r.Code">@r.Label</option>}@if(!string.IsNullOrWhiteSpace(Form.PriorityRegion) && !AdmissionScoring.Regions.Any(r=>r.Code==Form.PriorityRegion)){<option value="@Form.PriorityRegion">@Form.PriorityRegion (dữ liệu cũ)</option>}</select></label><label>Ngoại ngữ THPT<input @bind="Form.ForeignLanguage" /></label></div></section>
+<section class="panel" hidden="@(VisibleStep != 0 && VisibleStep != 4)"><h2>Mục 17–25 · Chứng chỉ và đăng ký dự tuyển</h2><div class="fields form-columns"><label>Giải thưởng<input @bind="Form.Awards" /></label><label>Chứng chỉ ngoại ngữ<select @bind="Form.LanguageCertificate"><option>Không khai</option><option>IELTS</option><option>Khác</option></select></label>@if(Form.LanguageCertificate=="IELTS"){<label>IELTS Overall<input type="number" min="0" max="9" step="0.5" @bind="Form.IeltsBand" @bind:after="NotifyScoreEdited" /></label>}else if(Form.LanguageCertificate=="Khác"){<label>Tên chứng chỉ<input @bind="Form.OtherCertificate" /></label>}<label>Địa chỉ liên hệ<input @bind="Form.ContactAddress" /></label><label>Phương thức đăng ký<select @bind="Form.Method"><option>1</option><option>2</option><option>3</option></select></label><label>Học viện<input @bind="Form.Academy" /></label><label>Ký hiệu trường<input @bind="Form.AcademyCode" /></label><label>Ngành dự tuyển<input @bind="Form.Major" /></label><label>Ký hiệu ngành<input @bind="Form.MajorCode" /></label><label>Mã bài thi<input @bind="Form.ExamCode" /></label><label>Tổ hợp xét tuyển<select @bind="Form.Combination">@foreach(var c in AdmissionScoring.Combinations){<option value="@c.Code">@c.Label</option>}@if(!AdmissionScoring.Combinations.Any(c=>c.Code==Form.Combination)){<option value="@Form.Combination">@(string.IsNullOrWhiteSpace(Form.Combination)?"Chọn tổ hợp":Form.Combination+" (dữ liệu cũ)")</option>}</select></label></div><p class="muted" role="status">@ScorePreview()</p><label class="check"><input type="checkbox" @bind="Form.Declaration" /> Xác nhận thông tin khai báo mô phỏng; không thay chữ ký hoặc xác nhận của cơ quan có thẩm quyền.</label><LocalDocument Title="Ảnh thí sinh mẫu (xem cục bộ)"/><p class="muted">Phiếu giấy có các vùng xác nhận của thí sinh, cán bộ sơ tuyển, cán bộ tuyển sinh và đơn vị sơ tuyển. Bản demo không sinh chữ ký, con dấu hoặc xác nhận có giá trị pháp lý.</p></section>
 @code {
+    // ---- Auto-fill from a transcript image (values only go into this draft form; nothing is saved)
+    private IBrowserFile? aiFile; private int aiGrade=12; private bool aiConsent, aiBusy; private string aiStatus="";
+    private readonly Dictionary<string,string?> aiUncertain=new(); private readonly HashSet<string> aiFilled=new(); private readonly Dictionary<string,string> aiLabels=new();
+    private List<string> aiWarnings=new(); private int aiCalls; private CancellationTokenSource? aiCancel;
+    private bool localAi;
+    protected override async Task OnInitializedAsync(){localAi=await AutoFill.CheckLocalAiAsync();}
+    private void AiChoose(InputFileChangeEventArgs e){aiFile=e.File;aiStatus=$"Đã chọn ảnh {e.File.Name}. Bấm Đọc ảnh và điền.";aiWarnings=new();}
+    private async Task AiRead()
+    {
+        if(aiFile is null||aiBusy)return;
+        if(++aiCalls>20){aiStatus="Đã đọc quá 20 ảnh trong lần làm việc này. Tải lại trang để tiếp tục.";return;}
+        aiBusy=true;aiWarnings=new();var rows=Form.Years;
+        bool cloud=aiConsent&&AutoFill.CloudAvailable;
+        if(!cloud){aiStatus="Đang chuẩn bị đọc ảnh…";localAi=await AutoFill.CheckLocalAiAsync();}
+        aiStatus=cloud?"Đang gửi ảnh tới AI và chờ kết quả…":localAi?"AI trên máy đang đọc ảnh. Máy yếu có thể mất 1–3 phút…":"Đang đọc ảnh trên máy…";
+        aiCancel?.Dispose();aiCancel=new CancellationTokenSource(TimeSpan.FromSeconds(cloud||!localAi?120:330));
+        try
+        {
+            var result=await AutoFill.ReadAsync(aiFile,aiGrade,aiConsent,aiCancel.Token);
+            if(!ReferenceEquals(rows,Form.Years)){aiStatus="Phiếu đã thay đổi trong lúc đọc ảnh. Hãy đọc lại.";return;}
+            if(result.DetectedGrade is int seen && seen!=aiGrade){aiStatus=$"Ảnh có vẻ là bảng điểm lớp {seen}, không phải lớp {aiGrade}. Chưa điền ô nào; hãy chọn lại lớp hoặc ảnh.";return;}
+            Apply(result);
+            if(result.Fields.Count>0)await MarksChanged.InvokeAsync();
+        }
+        catch(Exception e) when(e is InvalidOperationException or ArgumentException or IOException){aiStatus=e.Message;}
+        catch(OperationCanceledException){aiStatus="Đọc ảnh quá lâu nên đã dừng. Thử ảnh nhỏ hơn hoặc nhập tay.";}
+        finally{aiBusy=false;}
+    }
+    private void Apply(AutoFillResult result)
+    {
+        var y=Form.Years[aiGrade-10];int filled=0;bool anyMark=false;
+        foreach(var f in result.Fields)
+        {
+            string field=f.Key[(f.Key.IndexOf(':')+1)..];
+            switch(field)
+            {
+                case "school": y.School=f.Value;break;
+                case "region": y.Region=f.Value;break;
+                case "province": y.ProvinceCode=f.Value;break;
+                case "schoolCode": y.SchoolCode=f.Value;break;
+                case "academic": y.Academic=f.Value;break;
+                case "conduct": y.Conduct=f.Value;break;
+                default:
+                    if(!field.StartsWith("mark-",StringComparison.Ordinal)||!int.TryParse(field.AsSpan(5),out int i)||i<0||i>=y.Marks.Length||!decimal.TryParse(f.Value,System.Globalization.NumberStyles.AllowDecimalPoint,System.Globalization.CultureInfo.InvariantCulture,out var mark))continue;
+                    y.Marks[i]=mark;anyMark=true;break;
+            }
+            filled++;aiLabels[f.Key]=$"{f.Label} lớp {aiGrade}";
+            aiUncertain.Remove(f.Key);aiFilled.Remove(f.Key);
+            if(f.Uncertain)aiUncertain[f.Key]=f.Reason;else aiFilled.Add(f.Key);
+        }
+        if(anyMark&&y.Period!=SchoolYear.FullYear)y.Period=SchoolYear.FullYear;
+        aiWarnings=result.Warnings;
+        int unsure=0;foreach(var f in result.Fields)if(f.Uncertain)unsure++;
+        aiStatus=filled==0?$"{result.Engine}: chưa điền được ô nào.":$"{result.Engine} đã điền {filled} ô cho lớp {aiGrade}; {unsure} ô cần kiểm tra lại (tô đỏ).";
+    }
+    private Task AiEdited(string key)
+    {
+        if(aiUncertain.Remove(key))aiFilled.Add(key);
+        return key.Contains(":mark-",StringComparison.Ordinal)?NotifyScoreEdited():Task.CompletedTask;
+    }
+    // Values put in by the photo tool were chosen one by one; old auto-fill marks no longer describe them.
+    private Task PhotoApplied(){aiUncertain.Clear();aiFilled.Clear();aiStatus="";return MarksChanged.InvokeAsync();}
+    private Task NotifyScoreEdited()=>ScoreEdited.InvokeAsync();
+    private Exam2026? shownForm;
+    protected override void OnParametersSet()
+    {
+        if(ReferenceEquals(shownForm,Form))return;
+        shownForm=Form;aiUncertain.Clear();aiFilled.Clear();aiWarnings=new();aiStatus="";
+    }
+    [Parameter] public bool IdentityLocked {get;set;}
+    [Parameter] public List<CorrectionRow> Corrections {get;set;}=[];
+    [Parameter] public EventCallback ScoreEdited {get;set;}
+    [Parameter] public EventCallback MarksChanged {get;set;}
+    public void Dispose(){aiCancel?.Cancel();aiCancel?.Dispose();}
+    private void AiClearMarks(){aiUncertain.Clear();aiFilled.Clear();aiWarnings=new();aiStatus="";}
+    private IEnumerable<string> AiUncertainLabels(){foreach(var k in aiUncertain.Keys)yield return aiLabels.TryGetValue(k,out var l)?l:k;}
+    /// <summary>Live preview of the admission score from what has been typed so far (draft only, nothing saved).</summary>
     private string ScorePreview()
     {
         var c=AdmissionScoring.Find(Form.Combination);
@@ -28,9 +120,4 @@ else if(VisibleStep==0)
         decimal region=AdmissionScoring.RegionBonus(Form.PriorityRegion);
         return $"Tổ hợp {c.Code} (trung bình 3 năm): {string.Join(" · ",parts)} = {sum:0.00} điểm. Khu vực ưu tiên tối đa +{region:0.00}; điểm đối tượng cộng thêm khi giấy tờ được xác minh; điểm ưu tiên giảm dần nếu điểm 3 môn từ 22,5.";
     }
-
-    [Parameter] public bool IdentityLocked {get;set;}
-    [Parameter] public List<CorrectionRow> Corrections {get;set;}=[];
-    [Parameter] public EventCallback ScoreEdited {get;set;}
-    private Task NotifyScoreEdited()=>ScoreEdited.InvokeAsync();
-    [Parameter] public EventCallback MarksChanged {get;set;} [Parameter] public int VisibleStep {get;set;}=0; private void ClearAnnual12(){var y=Form.Years[2];y.Academic=y.Conduct="";Array.Clear(y.Marks,0,y.Marks.Length);}  [Parameter,EditorRequired] public Exam2026 Form {get;set;}=new(); }
+    [Parameter] public int VisibleStep {get;set;}=0; private bool askClear12; private void ClearAnnual12(){askClear12=false;var y=Form.Years[2];y.Academic=y.Conduct="";Array.Clear(y.Marks,0,y.Marks.Length);foreach(var k in aiUncertain.Keys.Where(k=>k.StartsWith("12:")).ToList())aiUncertain.Remove(k);aiFilled.RemoveWhere(k=>k.StartsWith("12:"));}  [Parameter,EditorRequired] public Exam2026 Form {get;set;}=new(); }

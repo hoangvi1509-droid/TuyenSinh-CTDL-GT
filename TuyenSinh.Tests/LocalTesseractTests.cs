@@ -57,10 +57,13 @@ public class LocalTesseractTests
         var r = TranscriptAutoFill.FromLocalOcr(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Bang_KeO_gia_lap.tsv")), 12, 0.85);
         CheckRuled(r);
     }
-    [TestMethod] public void RepeatedScoreKeepsItsLowestConfidence()
+    [TestMethod] public void RepeatedScoreFlagsOnlyTheDoubtfulCell()
     {
         var r = TranscriptAutoFill.FromLocalOcr(Header("I", "II") + Row("Toán", 100, 2, "7.7") + W(100, 150, "Tin học", 3) + W(620, 150, "7.7", 3, 65), 12, 0.85);
-        Assert.AreEqual(2, r.Fields.Count); Assert.IsTrue(r.Fields.All(f => f.Uncertain));
+        Assert.AreEqual(2, r.Fields.Count);
+        // Confidence follows the cell's position, so an equal mark in another row cannot hide or spread the doubt.
+        Assert.IsFalse(r.Fields.Single(f => f.Key == "12:mark-0").Uncertain);
+        Assert.IsTrue(r.Fields.Single(f => f.Key != "12:mark-0").Uncertain);
     }
     [TestMethod] public async Task MissingProgramGivesAPlainMessage()
     {

@@ -4,7 +4,7 @@
 <section class="panel intake-report" aria-labelledby="intake-report-title">
     <div class="report-heading">
         <div>
-            <h2 id="intake-report-title">Tiến độ thẩm định · @Current.Name</h2>
+            <h2 id="intake-report-title">@Ui.Chip("chart","sky","chip--sm")Tiến độ kiểm tra · @Current.Name</h2>
             <p class="muted">Bản lưu @Version · @report.Generated.ToOffset(Intake.Vietnam).ToString("dd/MM/yyyy HH:mm") (giờ Việt Nam)</p>
         </div>
         <div class="actions">
@@ -35,9 +35,9 @@
     <p role="status">@notice</p>
     <dl class="report-numbers">
         <div><dt>Tổng hồ sơ</dt><dd data-stat="total">@report.Total</dd></div>
-        <div><dt>Hồ sơ từng thẩm định</dt><dd data-stat="reviewed">@report.UniqueReviewed</dd></div>
-        <div><dt>Lượt thẩm định</dt><dd data-stat="rounds">@report.Reviews</dd></div>
-        <div><dt>Lượt thẩm định lại</dt><dd data-stat="repeat">@report.Rechecks</dd></div>
+        <div><dt>Hồ sơ từng kiểm tra</dt><dd data-stat="reviewed">@report.UniqueReviewed</dd></div>
+        <div><dt>Lượt kiểm tra</dt><dd data-stat="rounds">@report.Reviews</dd></div>
+        <div><dt>Lượt kiểm tra lại</dt><dd data-stat="repeat">@report.Rechecks</dd></div>
     </dl>
     <div class="report-columns">
         <section>
@@ -56,7 +56,7 @@
             <h3>Các mục thường chưa khớp</h3>
             @if(report.Issues.Count==0)
             {
-                <p>@(report.Reviews==0?"Chưa có lượt thẩm định.":"Chưa ghi nhận mục nào sai lệch.")</p>
+                <p>@(report.Reviews==0?"Chưa có lượt kiểm tra.":"Chưa ghi nhận mục nào sai lệch.")</p>
             }
             else
             {
@@ -75,7 +75,7 @@
         </section>
     </div>
     <details><summary>Cách đọc báo cáo</summary>
-        <p>Ví dụ, một hồ sơ được kiểm tra hai lần tính là một hồ sơ từng thẩm định, hai lượt thẩm định và một lượt thẩm định lại. Đếm theo mã hồ sơ, kể cả khi phiếu giữ nguyên phiên bản.</p>
+        <p>Ví dụ, một hồ sơ được kiểm tra hai lần tính là một hồ sơ từng kiểm tra, hai lượt kiểm tra và một lượt kiểm tra lại. Đếm theo mã hồ sơ, kể cả khi phiếu giữ nguyên phiên bản.</p>
         <p>Quản trị viên có thể tải báo cáo của đợt này. Tệp chỉ gồm thống kê và danh sách theo mã hồ sơ, không kèm họ tên, số điện thoại, nội dung khai báo hoặc tệp đính kèm.</p>
     </details>
 </section>

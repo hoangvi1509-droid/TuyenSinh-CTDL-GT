@@ -17,7 +17,8 @@ public sealed record Intake(int Id,string Name,DateTimeOffset Opens,DateTimeOffs
     public static readonly TimeSpan Vietnam=TimeSpan.FromHours(7);
     public bool Accepts(DateTimeOffset now)=>Enabled && Opens<=now && now<Closes;
     public string State(DateTimeOffset now)=>!Enabled?"Tạm đóng":now<Opens?"Chưa mở":now>=Closes?"Đã kết thúc":"Đang nhận phiếu";
-    public string Schedule=>$"{Opens.ToOffset(Vietnam):dd/MM/yyyy HH:mm} – {Closes.ToOffset(Vietnam):dd/MM/yyyy HH:mm} (giờ Việt Nam)";
+    // The built-in intake is open from 1970 to 2100: say so instead of showing those dates.
+    public string Schedule=>Closes.Year>=2100?"không giới hạn thời gian":$"{Opens.ToOffset(Vietnam):dd/MM/yyyy HH:mm} – {Closes.ToOffset(Vietnam):dd/MM/yyyy HH:mm} (giờ Việt Nam)";
 }
 
 public sealed class IntakeDirectory(SqliteWorkspaceStore root,DemoAccounts accounts)

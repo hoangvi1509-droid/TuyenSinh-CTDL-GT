@@ -3,7 +3,7 @@
 @inject DemoAccounts Accounts
 @implements IDisposable
 <div class="upload-basket">
-    <h3>Thêm nhiều chứng từ</h3>
+    <h3>Thêm nhiều giấy tờ</h3>
     <p>Chọn tối đa 8 tệp, mỗi tệp tối đa 10 MB, tổng tối đa 30 MB. Máy chủ cục bộ đọc tạm nội dung để gợi ý loại. Kiểm tra từng dòng trước khi lưu.</p>
     <div hidden="@(items.Count>0 || reading)">
         <label class="batch-drop">Kéo tệp vào đây hoặc bấm để chọn
@@ -17,7 +17,7 @@
             <div><strong>@row.Name</strong><small>@row.Reason</small></div>
             @if(row.Data is not null)
             {
-                <label>Loại chứng từ
+                <label>Loại giấy tờ
                     <select @bind="row.Kind" disabled="@reading">
                         <option value="">Chọn loại</option>
                         @foreach(var type in SqliteWorkspaceStore.Kinds){<option value="@type">@type</option>}

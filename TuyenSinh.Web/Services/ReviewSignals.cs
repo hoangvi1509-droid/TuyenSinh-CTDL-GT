@@ -18,8 +18,8 @@ public static class ReviewSignals
         {
             if(!item.HasCurrent)
                 signals.Add(new(item.HasOlder?"previous":"missing",item.Kind,
-                    item.HasOlder?$"Chỉ có tệp của phiên bản trước, chưa có ở v{file.Revision}.":$"Chưa thấy tệp loại này ở v{file.Revision}.",
-                    "Mở kho chứng từ, kiểm tra tệp gộp hoặc chọn nhầm loại trước khi yêu cầu bổ sung."));
+                    item.HasOlder?$"Chỉ có tệp của phiên bản trước, chưa có ở lần nộp {file.Revision}.":$"Chưa thấy tệp loại này ở lần nộp {file.Revision}.",
+                    "Mở mục giấy tờ, kiểm tra tệp gộp hoặc chọn nhầm loại trước khi yêu cầu bổ sung."));
         }
         var current=docs.Where(d=>d.ApplicantId==file.Id && d.Revision==file.Revision);
         foreach(var group in current.GroupBy(d=>d.Name.Trim(),StringComparer.OrdinalIgnoreCase))

@@ -4,7 +4,7 @@
 {
     <section class="panel second-check">
         <div class="report-heading">
-            <h2>Duyệt cấp hai</h2>
+            <h2>@Ui.Chip("badge-check","violet","chip--sm")Duyệt cấp hai</h2>
             <button class="secondary small reload-board" @onclick="Refresh">Cập nhật danh sách duyệt</button>
         </div>
         @if(admin)
@@ -31,7 +31,7 @@
             @foreach(var row in board.Rows)
             {
                 <div class="actions">
-                    <span>@row.Code · Phiếu v@(row.Revision) · cán bộ @row.Officer · @DateTimeOffset.FromUnixTimeMilliseconds(row.Created).ToOffset(Intake.Vietnam).ToString("dd/MM HH:mm")</span>
+                    <span>@row.Code · Nộp lần @(row.Revision) · cán bộ @row.Officer · @DateTimeOffset.FromUnixTimeMilliseconds(row.Created).ToOffset(Intake.Vietnam).ToString("dd/MM HH:mm")</span>
                     <button class="small open-proposal" @onclick="()=>Open(row.Ticket)">Xem đề xuất</button>
                 </div>
             }

@@ -10,7 +10,7 @@ Bản học tập sử dụng hồ sơ giả lập. Chỉ chạy trên máy demo
 
 ## Chuẩn bị trước buổi trình bày
 
-Tạo đợt thử còn hạn tại **Tổng quan**. Chọn đúng đợt ở hai cửa sổ đăng nhập. Quản trị viên cấp mã qua danh sách mẫu. Thí sinh chọn **Đăng ký tài khoản**, dùng mã kích hoạt và OTP mô phỏng. Nộp bộ A, gắn đủ ảnh rồi để cán bộ đối chiếu và ghi kết quả khớp. Cần trạng thái **Đã kiểm tra** và đủ ba điểm tổ hợp cả năm của từng lớp 10, 11, 12. Để minh họa dự bị, chuẩn bị thêm hồ sơ đủ điều kiện với mã và giấy tờ mẫu riêng. Chỉ chọn AT cho cả hai khi thử tranh một suất.
+Tạo đợt thử còn hạn tại **Tổng quan**. Chọn đúng đợt ở hai cửa sổ đăng nhập. Quản trị viên cấp mã qua danh sách mẫu. Thí sinh chọn **Đăng ký tài khoản**, dùng mã kích hoạt và OTP mô phỏng. Nộp bộ A, gắn đủ ảnh rồi để cán bộ đối chiếu và ghi kết quả khớp. Cần trạng thái **Đã kiểm tra** và đủ ba điểm cả năm lớp 12. Để minh họa dự bị, chuẩn bị thêm hồ sơ đủ điều kiện với mã và giấy tờ mẫu riêng. Chỉ chọn AT cho cả hai khi thử tranh một suất.
 
 ## Kịch bản trình bày 7 phút
 
@@ -28,7 +28,7 @@ Nếu cần chứng minh cơ chế dự bị mà chỉ có một tài khoản, d
 
 ## Câu hỏi dễ gặp
 
-**Tại sao không dùng FIFO để chọn người trúng tuyển ngay từ đầu?** FIFO giữ thứ tự đến của hồ sơ khi thẩm định. Khi xét điểm, Max-Heap lấy điểm lớn nhất trước. Đồng điểm thì so điểm môn đầu giảm dần rồi mã hồ sơ tăng theo thứ tự ký tự. Mỗi người đi lần lượt qua tối đa ba nguyện vọng và dừng ngay khi được xếp.
+**Tại sao không dùng FIFO để chọn người trúng tuyển ngay từ đầu?** FIFO giữ thứ tự đến của hồ sơ khi thẩm định. Khi xét điểm, Max-Heap lấy điểm lớn nhất trước. Đồng điểm thì mã hồ sơ tăng theo thứ tự ký tự. Mỗi người đi lần lượt qua tối đa ba nguyện vọng và dừng ngay khi được xếp.
 
 **Điều gì xảy ra khi người đứng đầu từ chối?** Người đã nhận và người đang chờ trả lời vẫn giữ chỗ. Chỉ người chưa được xếp, đủ sàn và có nguyện vọng phù hợp mới vào danh sách dự bị. Quản trị viên chủ động chạy bổ sung. Hệ thống giữ thứ hạng ban đầu, xét theo FIFO đã sắp hạng. Mỗi lời mời chỉ được trả lời một lần. Chưa có thời hạn tự động thu hồi.
 

@@ -4,11 +4,11 @@
 @inject IJSRuntime JS
 
 <section class="panel bundle-review">
-    <h2>Đối chiếu tự động</h2>
-    <p>Đọc các tệp của phiếu v@(Applicant.Revision) trên máy chủ cục bộ. Kiểm tra kết quả với bản gốc trước khi ghi thẩm định.</p>
+    <h2>@Ui.Chip("sparkles","teal","chip--sm")Đối chiếu tự động</h2>
+    <p>Đọc các tệp của lần nộp @(Applicant.Revision) trên máy chủ cục bộ. Kiểm tra kết quả với bản gốc trước khi ghi kiểm tra.</p>
     <div class="actions">
         <FocusedReview @ref="desk" Store="Store" Actor="Actor" Applicant="Applicant" Evidence="Evidence" OnApplied="OnApplied" Version="Version" Token="@Token" />
-        <button class="scan-bundle" disabled="@(busy || drawing)" @onclick="Scan">@(busy?"Đang đọc…":"Đối chiếu toàn bộ chứng từ")</button>
+        <button class="scan-bundle" disabled="@(busy || drawing)" @onclick="Scan">@(busy?"Đang đọc…":"Đối chiếu toàn bộ giấy tờ")</button>
         @if(busy){<button class="secondary" @onclick="()=>scan?.Cancel()">Dừng đọc</button>}
     </div>
     <p class="scan-progress" aria-live="polite">@status</p>
@@ -43,7 +43,7 @@
                 {
                     <button class="small secondary transfer-focus" @onclick="()=>desk.Open(point)">Mở ô này trong bàn đối chiếu</button>
                 }
-                <canvas @ref="canvas" hidden="@(!shown)" aria-label="Ảnh chứng từ gốc có đánh dấu vị trí đọc"></canvas>
+                <canvas @ref="canvas" hidden="@(!shown)" aria-label="Ảnh giấy tờ gốc có đánh dấu vị trí đọc"></canvas>
             </div>
         </div>
     }
@@ -109,7 +109,7 @@
                         if(fields.Count==0)warnings.Add($"Tệp #{doc.Id}, trang {page} · cần đọc thủ công.");
                         found.AddRange(fields);
                     }
-                    catch(InvalidOperationException){warnings.Add($"Tệp #{doc.Id}, trang {page} · chưa đọc được. Kiểm tra ảnh và công cụ OCR.");}
+                    catch(InvalidOperationException){warnings.Add($"Tệp #{doc.Id}, trang {page} · chưa đọc được. Kiểm tra ảnh và công cụ đọc chữ.");}
                 }
             }
             run.Token.ThrowIfCancellationRequested();Guard();
@@ -139,7 +139,7 @@
             highlighted=field;shown=result>0;
             caption=$"{file.Info.Kind} · Trang {field.Page} · "+(result==2?"Khung đỏ là vị trí đọc.":result==1?"Chưa định vị được. Xem cả trang.":"Không mở được ảnh.");
         }
-        catch(Exception){caption="Kiểm tra phiên thẩm định và tệp gốc.";}
+        catch(Exception){caption="Kiểm tra phiên kiểm tra và tệp gốc.";}
         finally{drawing=false;}
     }
     public void Dispose(){lifetime.Cancel();lifetime.Dispose();}

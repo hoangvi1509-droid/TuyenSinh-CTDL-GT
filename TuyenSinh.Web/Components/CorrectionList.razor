@@ -7,7 +7,7 @@
     }
     else
     {
-        <p>Kiểm tra giấy tờ gốc. Nếu khai sai, hãy sửa phiếu trước rồi đính kèm tệp cho phiên bản mới. Nếu chỉ thiếu tệp, lưu tệp vào phiếu hiện tại rồi gửi yêu cầu thẩm định lại.</p>
+        <p>Kiểm tra giấy tờ gốc. Nếu khai sai, hãy sửa phiếu trước rồi đính kèm tệp cho phiên bản mới. Nếu chỉ thiếu tệp, lưu tệp vào phiếu hiện tại rồi gửi yêu cầu kiểm tra lại.</p>
     }
     <ul class="review-issues">
         @foreach(var item in Round.Items)
@@ -18,7 +18,7 @@
                 <strong>@item.Caption</strong>
                 <div class="correction-values">
                     <span>Phiếu đã nộp <b>@Value(item.Declared)</b></span>
-                    <span>Chứng từ <b>@Value(item.Evidence)</b></span>
+                    <span>Giấy tờ <b>@Value(item.Evidence)</b></span>
                 </div>
                 <div class="actions">
                     @if(ViewFile.HasDelegate && CorrectionGuide.Documents(item).Length>0)

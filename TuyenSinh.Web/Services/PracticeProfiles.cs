@@ -29,7 +29,7 @@ public static class PracticeProfiles
             for (int j = 0; j < Scores[i].Length; j++)
                 form.Years[i].Marks[j] = Scores[i][j];
         return new(a ? "Nguyễn Minh Anh" : "Trần Ngọc Linh", a ? "2008-01-01" : "2008-03-15",
-            "Nhóm A", RegistrationRules.FamilyPriority, form, 1);
+            form.Combination, RegistrationRules.FamilyPriority, form, 1);
     }
 
     public static PracticeCase? Identify(Applicant applicant)

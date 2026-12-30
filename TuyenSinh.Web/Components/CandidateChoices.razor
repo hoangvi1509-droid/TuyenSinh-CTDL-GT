@@ -4,7 +4,7 @@
     @if(state is { } data && data.Plan.Version>0)
     {
         <p>Chọn tối đa 3 ngành theo thứ tự ưu tiên. Mỗi hồ sơ chỉ được xếp vào một ngành. Lựa chọn này dùng riêng cho mô phỏng, không sửa nội dung phiếu đã nộp.</p>
-        <p>Tổ hợp đã đăng ký, trung bình cả năm lớp 10–12 · Điểm xét tuyển từ @data.Plan.Criteria.MinimumTotal · Trung bình mỗi môn từ @data.Plan.Criteria.MinimumSubject</p>
+        <p>Ba môn của tổ hợp đã chọn, trung bình 3 năm · Tổng từ @data.Plan.Criteria.MinimumTotal · Mỗi môn từ @data.Plan.Criteria.MinimumSubject</p>
         <div class="selection-summary">
             <strong>@data.Eligibility.Explanation</strong>
             <span class="choices-current">Đã lưu · @(data.Choices.Codes.Length==0?"Chưa chọn ngành":string.Join(" → ",data.Choices.Codes))</span>

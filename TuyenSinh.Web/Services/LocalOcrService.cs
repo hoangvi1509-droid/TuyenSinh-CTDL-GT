@@ -112,11 +112,12 @@ public sealed class LocalOcrService(IConfiguration config)
                 if (!File.Exists(input)) throw new InvalidOperationException("Không đọc được trang PDF đã chọn.");
             }
             string outputBase=Path.Combine(dir,"ocr");
+            // psm 4 giữ được bảng có đường kẻ ô như học bạ thật; psm 6 đọc cả đường kẻ thành chữ.
             await Run(FindTesseract() ?? throw new InvalidOperationException(Missing),[input,outputBase,"--tessdata-dir",TessData,"-l","vie+eng","--psm","4","-c","preserve_interword_spaces=1","-c","tessedit_create_txt=1","-c","tessedit_create_tsv=1"],ct);
             if(!File.Exists(outputBase+".txt") || !File.Exists(outputBase+".tsv"))
             {
                 Trace("ocr-output-incomplete");
-                throw new InvalidOperationException("OCR chưa tạo đủ dữ liệu chữ và tọa độ. Kiểm tra phiên bản Tesseract và gói ngôn ngữ eng/vie.");
+                throw new InvalidOperationException("Máy chưa đọc đủ dữ liệu chữ và tọa độ. Kiểm tra phiên bản Tesseract và gói ngôn ngữ eng/vie.");
             }
             if(new FileInfo(outputBase+".txt").Length>1_000_000)
                 throw new InvalidOperationException("Quá nhiều văn bản. Hãy cắt riêng bảng điểm hoặc nhập tay.");
@@ -133,7 +134,7 @@ public sealed class LocalOcrService(IConfiguration config)
         if (page is < 1 or > 30) throw new InvalidOperationException("Chỉ hỗ trợ chọn trang PDF từ 1 đến 30.");
         string ext = Path.GetExtension(name).ToLowerInvariant();
         if (ext is not (".pdf" or ".png" or ".jpg" or ".jpeg" or ".webp")) throw new InvalidOperationException("Chỉ hỗ trợ PDF, JPG, PNG, WebP.");
-        if (!await gate.WaitAsync(0, cancellationToken)) throw new InvalidOperationException("OCR đang bận. Thử lại sau khi lượt hiện tại hoàn tất.");
+        if (!await gate.WaitAsync(0, cancellationToken)) throw new InvalidOperationException("Máy đang đọc tệp khác. Thử lại sau khi lượt hiện tại hoàn tất.");
         string dir = Path.Combine(Path.GetTempPath(), "tuyensinh-ocr-" + Guid.NewGuid().ToString("N"));
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(60));
@@ -153,8 +154,8 @@ public sealed class LocalOcrService(IConfiguration config)
             Trace("operation-complete");
             return result;
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { Trace("timeout"); throw new InvalidOperationException("OCR quá thời gian 60 giây. Hãy thử trang nhỏ hơn."); }
-        catch (System.ComponentModel.Win32Exception) { Trace("tool-start-failed"); throw new InvalidOperationException("Chưa cài Tesseract/Poppler hoặc chưa cấu hình đường dẫn. Xem Docs/OCR_V1_4.md."); }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { Trace("timeout"); throw new InvalidOperationException("Đọc chữ quá thời gian 60 giây. Hãy thử trang nhỏ hơn."); }
+        catch (System.ComponentModel.Win32Exception) { Trace("tool-start-failed"); throw new InvalidOperationException("Không chạy được Tesseract, hoặc chưa cài Poppler (chỉ cần khi đọc PDF). Xem Docs/OCR_V1_4.md."); }
         finally { try { if (Directory.Exists(dir)) Directory.Delete(dir,true); } catch (IOException) { } catch (UnauthorizedAccessException) { } finally { gate.Release(); } }
     }
     public Task<int?> StoredPageCount(DocumentContent file,CancellationToken ct)

@@ -23,9 +23,9 @@ public class CorrectionGuideTests
     [TestMethod]
     public void FourIssuesHaveActionableDestinations()
     {
-        Assert.AreEqual(new CorrectionTarget(1,"Ngày sinh (yyyy-MM-dd)","Bìa học bạ"),CorrectionGuide.For("Học bạ / Ngày sinh"));
+        Assert.AreEqual(new CorrectionTarget(1,"Ngày sinh (năm-tháng-ngày)","Bìa học bạ"),CorrectionGuide.For("Học bạ / Ngày sinh"));
         Assert.AreEqual(new CorrectionTarget(3,"Toán lớp 12","Học bạ lớp 12"),CorrectionGuide.For("Lớp 12 / Toán"));
-        Assert.AreEqual(new CorrectionTarget(1,"Ưu tiên khai báo","Chứng nhận gia đình liệt sĩ"),CorrectionGuide.For("Giấy chứng nhận gia đình liệt sĩ"));
+        Assert.AreEqual(new CorrectionTarget(1,"Diện ưu tiên","Chứng nhận gia đình liệt sĩ"),CorrectionGuide.For("Giấy chứng nhận gia đình liệt sĩ"));
         Assert.AreEqual(new CorrectionTarget(4,"IELTS Overall","IELTS"),CorrectionGuide.For("IELTS / Overall"));
     }
 

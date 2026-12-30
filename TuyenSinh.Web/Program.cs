@@ -67,10 +67,14 @@ builder.Services.AddSingleton<LocalOcrService>();
 builder.Services.AddSingleton(new CandidateStartOtp(TimeProvider.System));
 builder.Services.AddSingleton(new RegistrationMonitor(TimeProvider.System));
 // Cloud OCR is disabled by default and only available for explicitly consented synthetic practice images.
-builder.Services.AddHttpClient("TranscriptPractice", c=>{ c.Timeout=TimeSpan.FromSeconds(300); c.MaxResponseContentBufferSize=1024*1024; })
+builder.Services.AddHttpClient("TranscriptPractice", c=>{ c.Timeout=TimeSpan.FromSeconds(30); c.MaxResponseContentBufferSize=1024*1024; })
     .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler { AllowAutoRedirect=false });
+// Vision model run by Ollama on this computer: slower than the cloud, and only loopback addresses are accepted.
+builder.Services.AddHttpClient("TranscriptLocal", c=>{ c.Timeout=TimeSpan.FromMinutes(5); c.MaxResponseContentBufferSize=1024*1024; })
+    .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler { AllowAutoRedirect=false, UseProxy=false });
 builder.Services.AddSingleton(sp=>new TranscriptAutoFill(sp.GetRequiredService<IConfiguration>(),
-    sp.GetRequiredService<LocalOcrService>(),sp.GetRequiredService<IHttpClientFactory>().CreateClient("TranscriptPractice")));
+    sp.GetRequiredService<LocalOcrService>(),sp.GetRequiredService<IHttpClientFactory>().CreateClient("TranscriptPractice"),
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient("TranscriptLocal")));
 // Separate store so an old V2.1 process cannot accidentally open the same demo file.
 var storePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TuyenSinhBTL","v22","admissions.sqlite3");
 // The acceptance runner sets a unique path in its own temporary directory. No migration or deletion of the regular store.
@@ -129,6 +133,7 @@ app.Use(async (context,next) => {
     if(!context.Request.Path.StartsWithSegments("/_framework"))context.Response.Headers["Cache-Control"]="no-store";
     await next(context);
 });
+app.UseStatusCodePages(AuthPages.NotFoundPage);
 app.UseStaticFiles();app.UseRouting();app.UseAuthentication();app.UseAuthorization();app.UseRateLimiter();app.UseAntiforgery();
 app.MapGet("/selection/list.xlsx",SelectionDocuments.ListFile).RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Admin));
 app.MapGet("/selection/letter.pdf",SelectionDocuments.LetterFile).RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Candidate));

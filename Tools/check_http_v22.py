@@ -7,7 +7,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from http.cookiejar import CookieJar
 from html.parser import HTMLParser
-import sys
+import html, sys
 from urllib.parse import urlparse
 BASE=sys.argv[1].rstrip("/") if len(sys.argv)>1 else "http://localhost:5217"
 parsed=urlparse(BASE)
@@ -36,7 +36,7 @@ def login(username,password,destination):
 import re
 anon=client()
 status,_,body=call(anon,'/')
-assert status==200 and 'Đăng ký tài khoản' in body and "name='username'" in body and '0900000001' not in body
+assert status==200 and 'Đăng ký tài khoản' in body and 'name="username"' in body and '0900000001' not in body
 status,_,signup=call(anon,'/?register=1')
 assert status==200 and "name='confirm'" in signup and "0900000001" not in signup and "name='phone'" not in signup
 assert call(anon,'/candidate')[0]==200
@@ -47,11 +47,11 @@ assert call(anon,'/candidate/access',{'receipt':'0'*32})[0]==400
 status,_,body=call(anon,'/huong-dan.html')
 assert status==200 and 'Hướng dẫn sử dụng' in body and 'Không nhập thông tin cá nhân thật' in body
 assert 'HS-TS01' not in body and 'HS-TS02' not in body
-assert call(anon,'/theme-v44.css')[0]==200
+assert call(anon,'/v98.css')[0]==200
 assert call(anon,'/reconnect-v451.css')[0]==200
 status,_,script=call(anon,'/reconnect-v451.js');assert status==200 and 'Blazor.reconnect()' in script
 status,_,body=call(anon,'/login')
-assert status==200 and 'Đăng nhập cán bộ' in body and '/huong-dan.html' in body
+assert status==200 and 'Dành cho cán bộ tuyển sinh và quản trị viên' in body and '/huong-dan.html' in body
 assert call(anon,'/login',{'username':'admin','password':'QuanTri!Demo22'})[0]==400
 d=token(anon,'/login');d.update(username='thisinh01',password='ThiSinh01!Demo')
 redirect(call(anon,'/login',d),'/login')
@@ -93,7 +93,7 @@ redirect(call(bad,'/admin/candidate-roster'),'/login')
 assert id1!=id2 and r1!=r2
 for o,own,other,receipt in [(one,id1,id2,r1),(two,id2,id1,r2)]:
     status,_,body=call(o,'/candidate/ho-so')
-    assert status==200 and 'Hồ sơ dự tuyển của tôi' in body and 'Việc cần làm' in body
+    assert status==200 and 'Hồ sơ dự tuyển của tôi' in body and 'Tiến độ hồ sơ' in body
     assert 'id="components-reconnect-modal"' in body and 'reconnect-v451.js' in body
     assert own in body and other not in body and receipt not in body
     redirect(call(o,'/staff'),'/denied')
@@ -112,9 +112,12 @@ redirect(call(fresh,'/candidate/access',d),'/candidate/ho-so')
 status,_,body=call(fresh,'/candidate/ho-so');assert status==200 and id1 in body and id2 not in body and r1 not in body
 for username,password,is_admin in [('canbo','CanBo!Demo22',False),('admin','QuanTri!Demo22',True)]:
     o=login(username,password,'/staff');status,_,body=call(o,'/staff')
-    assert status==200 and 'Quản lý hồ sơ tuyển sinh' in body
-    assert 'Bạn muốn làm gì hôm nay?' in body and '/huong-dan.html' in body
+    assert status==200 and 'Quản lý tuyển sinh' in body
+    assert 'Việc cần làm' in body and '/huong-dan.html' in body
     assert 'id="components-reconnect-modal"' in body and 'reconnect-v451.js' in body
+    assert ('Tài khoản & đợt' in html.unescape(body))==is_admin
+    front=body
+    status,_,body=call(o,'/staff?tab=tai-khoan');assert status==200
     assert ('Theo dõi đăng ký thí sinh' in body)==is_admin
     assert (bool(re.search(r'data-reg="activated"',body)))==is_admin
     if is_admin:
@@ -122,7 +125,8 @@ for username,password,is_admin in [('canbo','CanBo!Demo22',False),('admin','Quan
             assert re.search(fr'data-reg="{metric}"[^>]*>(?:<!--.*?-->)*{value}<',body),metric
         assert 'data-alert="yes"' in body
         assert not any(secret in body for secret in (invite1,invite2,r1,r2))
-    assert ('Bắt đầu phiên trống' in body)==is_admin;assert ('Xuất JSON phiên làm việc' in body)==is_admin
+    body=front
+    assert ('Xóa toàn bộ dữ liệu mẫu' in body)==is_admin;assert ('Tải bản sao lưu' in body)==is_admin
     redirect(call(o,'/candidate/ho-so'),'/denied')
     if not is_admin:
         redirect(call(o,'/admin/candidate-roster'),'/denied')

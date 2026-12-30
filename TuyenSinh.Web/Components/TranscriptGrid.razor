@@ -5,7 +5,7 @@
         <summary>Học bạ lớp @grade · @row.Period</summary>
         
         <label>Kỳ dữ liệu<select @bind="row.Period"><option value="@SchoolYear.FullYear">Cả năm</option><option value="@SchoolYear.FirstSemester">Học kỳ I</option><option value="@SchoolYear.Missing">Chưa có</option></select></label>
-        <details class="local-ocr"><summary>Đọc OCR từ tệp khác trên máy</summary><OcrDocument Title="@($"OCR bảng điểm lớp {grade}")" Year="row" DeclaredYear="@(i < DeclaredRows.Length ? DeclaredRows[i] : null)" OnApplied="Refresh" @key="row" /></details>
+        <details class="local-ocr"><summary>Đọc chữ từ tệp khác trên máy</summary><OcrDocument Title="@($"Đọc chữ: bảng điểm lớp {grade}")" Year="row" DeclaredYear="@(i < DeclaredRows.Length ? DeclaredRows[i] : null)" OnApplied="Refresh" @key="row" /></details>
         <details class="local-ocr"><summary>Xem tệp phụ trên máy</summary><LocalDocument Title="@($"Trang tổng hợp học tập/rèn luyện lớp {grade} (nếu có)")" /></details>
         <div class="fields form-columns">
             <label>Trường<input @bind="row.School" /></label>
@@ -15,7 +15,7 @@
             <label>Kết quả học tập HK I (tham khảo)<input @bind="row.Term1Academic" /></label>
             <label>Kết quả rèn luyện HK I (tham khảo)<input @bind="row.Term1Conduct" /></label>
         </div>
-        <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng dữ liệu, cuộn ngang nếu cần"><table class="transcript-marks"><thead><tr><th>Môn học</th><th>HK I</th><th>HK II</th><th>Cả năm</th><th>Sau đánh giá lại (tham khảo)</th></tr></thead><tbody>
+        <div class="tablewrap" tabindex="0" role="region" aria-label="Bảng điểm trên giấy tờ, lớp @grade"><table class="transcript-marks"><thead><tr><th>Môn học</th><th>HK I</th><th>HK II</th><th>Cả năm</th><th>Sau đánh giá lại (tham khảo)</th></tr></thead><tbody>
         @for(int j=0;j<Exam2026.Subjects.Length;j++)
         {
             int k=j;string subject=Exam2026.Subjects[j];

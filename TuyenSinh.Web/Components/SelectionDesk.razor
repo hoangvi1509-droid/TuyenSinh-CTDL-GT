@@ -2,7 +2,7 @@
 <section class="panel selection-desk">
     <p class="eyebrow">V12.0 / Mô phỏng theo nguyện vọng</p>
     <h2>Phân bổ chỉ tiêu theo ngành</h2>
-    <p>Xét hồ sơ đã kiểm tra, đủ điểm cả năm lớp 10–12 của ba môn tổ hợp. Điểm xét tuyển gồm tổng ba điểm trung bình và ưu tiên mẫu. Nếu bằng điểm, xét môn đầu cao hơn rồi mã hồ sơ tăng dần.</p>
+    <p>Xét hồ sơ đã kiểm tra, đủ điểm cả năm của ba môn tổ hợp ở cả 3 lớp. Tổng điểm (đã cộng ưu tiên) cao hơn được xét trước. Khi bằng điểm, mã hồ sơ nhỏ hơn được xét trước.</p>
     @if(plan is not null)
     {
         <div class="actions">
@@ -14,8 +14,8 @@
         @if(admin && !published)
         {
             <div class="fields">
-                <label>Điểm xét tuyển tối thiểu / 30<input type="number" min="0" max="30" step="0.01" @bind="total" @bind:after="Changed" /></label>
-                <label>Trung bình mỗi môn tối thiểu / 10<input type="number" min="0" max="10" step="0.01" @bind="subject" @bind:after="Changed" /></label>
+                <label>Tổng tối thiểu / 30<input type="number" min="0" max="30" step="0.01" @bind="total" @bind:after="Changed" /></label>
+                <label>Mỗi môn tối thiểu / 10<input type="number" min="0" max="10" step="0.01" @bind="subject" @bind:after="Changed" /></label>
             </div>
             <label class="selection-lock"><input type="checkbox" @bind="locked" @bind:after="Changed" /> Khóa chỉnh sửa nguyện vọng</label>
             @foreach(var line in lines)
@@ -37,7 +37,7 @@
         }
         else if(plan.Version>0)
         {
-            <p>Điểm xét tuyển tối thiểu @plan.Criteria.MinimumTotal · Mỗi môn từ @plan.Criteria.MinimumSubject</p>
+            <p>Tổng tối thiểu @plan.Criteria.MinimumTotal · Mỗi môn từ @plan.Criteria.MinimumSubject</p>
             @foreach(var item in plan.Tracks){<p>@item.Code · @item.Title · @item.Seats chỗ · Sàn @item.Floor</p>}
         }
         else{<p>Quản trị viên cần thiết lập chỉ tiêu cho đợt này.</p>}

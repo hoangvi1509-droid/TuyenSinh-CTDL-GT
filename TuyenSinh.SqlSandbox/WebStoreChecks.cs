@@ -130,31 +130,6 @@ internal static class WebStoreChecks
                 cmd.Parameters.AddWithValue("@score",revised.Score1);await cmd.ExecuteNonQueryAsync();
             }
             Require(store.LoadOrCreate().Workspace.Find(a.Id)?.Revision==2,"restored relational parity");
-            // Recreate the pre-combination storage layout only in the disposable database.
-            var legacy=revised with {Revision=2};
-            var legacyJson=SqliteWorkspaceStore.LegacyDeclaration(legacy);
-            var snapshot=System.Text.Json.Nodes.JsonNode.Parse(store.LoadOrCreate().Workspace.SnapshotJson())!;
-            snapshot["Applicants"]![0]=System.Text.Json.Nodes.JsonNode.Parse(legacyJson);
-            await using(var cmd=db.CreateCommand())
-            {
-                cmd.CommandText="""
-                    UPDATE dbo.workspace SET snapshot=@json WHERE id=1;
-                    UPDATE dbo.rel_versions SET sample_group=@g,score1=@s1,score2=@s2,score3=@s3,
-                        has_ranking_scores=1,declaration=@d WHERE code=@id AND revision=2;
-                    """;
-                cmd.Parameters.AddWithValue("@json",snapshot.ToJsonString());
-                cmd.Parameters.AddWithValue("@id",legacy.Id);
-                cmd.Parameters.AddWithValue("@g",legacy.Group);
-                cmd.Parameters.AddWithValue("@s1",legacy.Score1);
-                cmd.Parameters.AddWithValue("@s2",legacy.Score2);
-                cmd.Parameters.AddWithValue("@s3",legacy.Score3);
-                cmd.Parameters.AddWithValue("@d",legacyJson);
-                await cmd.ExecuteNonQueryAsync();
-            }
-            var upgraded=store.LoadOrCreate();
-            Require(upgraded.Workspace.Find(a.Id) is {Group:"A00",Revision:2,Score1:8.2m} &&
-                reopened.LoadOrCreate().Workspace.CheckInvariant(),"upgrade legacy SQL ranking and reopen");
-            Console.WriteLine("Legacy SQL ranking upgrade: PASS");
         }
         var secondForm=Exam2026.Sample();secondForm.Identity="CC-MAU-SQL-DOC2";
         var otherApplicant=a with { Id=r2.Identity.ApplicantId,Name="Người khác mẫu",

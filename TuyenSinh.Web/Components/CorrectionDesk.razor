@@ -12,13 +12,13 @@
 @if(rows.Count>0)
 {
     <section class="panel correction-desk @(summary?"desk-summary":"")" aria-label="So sánh với phiếu đã nộp">
-        <h2>@(summary?"Kiểm tra trước khi nộp lại":"Hướng dẫn sửa phiếu")</h2>
+        <h2>@Ui.Chip("list","orange","chip--sm")@(summary?"Kiểm tra trước khi nộp lại":"Hướng dẫn sửa phiếu")</h2>
         <p class="desk-count" role="status">Đã đổi @changed/@rows.Count mục · Giữ nguyên @(rows.Count-changed-files) mục
             @if(files>0){<span> · Cần đối chiếu riêng @files mục</span>}
         </p>
         @if(summary)
         {
-            <p>Chỉ liệt kê các mục cán bộ yêu cầu xem lại. Thay đổi trên phiếu vẫn cần thẩm định. Nếu giấy tờ còn thiếu, hãy gắn tệp cho phiên bản mới sau khi nộp.</p>
+            <p>Chỉ liệt kê các mục cán bộ yêu cầu xem lại. Thay đổi trên phiếu vẫn cần kiểm tra. Nếu giấy tờ còn thiếu, hãy gắn tệp cho phiên bản mới sau khi nộp.</p>
             @if(!string.IsNullOrWhiteSpace(Round.Note)){<p class="desk-note"><strong>Ghi chú cán bộ</strong> · @Round.Note</p>}
         }
         @foreach(var row in visible)
@@ -27,9 +27,9 @@
             <article data-change="@row.State" data-issue="@item.FieldId">
                 <h3>@item.Caption <small>@(!row.Comparable?"Đối chiếu riêng":row.Changed?"Đã đổi":"Giữ nguyên")</small></h3>
                 <dl>
-                    <div><dt>Phiếu trước · v@(Round.Revision)</dt><dd>@Value(row.Previous??item.Declared)</dd></div>
+                    <div><dt>Phiếu trước · lần @(Round.Revision)</dt><dd>@Value(row.Previous??item.Declared)</dd></div>
                     <div><dt>Cán bộ đối chiếu</dt><dd>@Value(item.Evidence)</dd></div>
-                    <div><dt>Bạn đang khai</dt><dd>@(row.Comparable?Value(row.Current!):"Xem lại chứng từ")</dd></div>
+                    <div><dt>Bạn đang khai</dt><dd>@(row.Comparable?Value(row.Current!):"Xem lại giấy tờ")</dd></div>
                 </dl>
                 @if(item.FieldId is "family.certificate" or "ielts.report" or "priority.other")
                 {

@@ -1,6 +1,7 @@
 namespace TuyenSinh.Core;
 
-/// <summary>Simulation only. Thresholds are inclusive and use the existing three combination scores.</summary>
+/// <summary>Simulation only. Thresholds are inclusive and use the three subjects of the
+/// chosen combination (three-year averages), as in <see cref="AdmissionScoring"/>.</summary>
 public sealed record AdmissionCriteria(decimal MinimumTotal, decimal MinimumSubject)
 {
     internal static void CheckMark(decimal value,int maximum)
@@ -21,7 +22,7 @@ public sealed record AdmissionCriteria(decimal MinimumTotal, decimal MinimumSubj
         var reasons=new List<string>();
         if(file.Status!=FileStatus.Verified)reasons.Add(Labels.Status(file.Status));
         if(!file.HasRankingScores)
-            reasons.Add("Thiếu điểm cả năm lớp 10–12 của tổ hợp");
+            reasons.Add("Thiếu điểm cả năm của môn trong tổ hợp");
         else
         {
             if(file.Total<MinimumTotal)reasons.Add($"Tổng {file.Total:0.##} dưới {MinimumTotal:0.##}");
@@ -29,7 +30,8 @@ public sealed record AdmissionCriteria(decimal MinimumTotal, decimal MinimumSubj
             {
                 if(mark<MinimumSubject)reasons.Add($"{name} {mark:0.##} dưới {MinimumSubject:0.##}");
             }
-            var subjects=AdmissionScoring.Find(file.Group)?.Subjects ?? [0,1,2];
+            // Old sample files have no form; their three scores were always Toán, Vật lí, Hóa học.
+            var subjects=(AdmissionScoring.Find(file.Registration?.Form2026?.Combination)??AdmissionScoring.Combinations[0]).Subjects;
             Subject(Exam2026.Subjects[subjects[0]],file.Score1);
             Subject(Exam2026.Subjects[subjects[1]],file.Score2);
             Subject(Exam2026.Subjects[subjects[2]],file.Score3);
