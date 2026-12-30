@@ -7,7 +7,17 @@ using System.Threading.RateLimiting;
 using TuyenSinh.Web.Components;
 using TuyenSinh.Web.Services;
 
+// A Windows image decoder failure must terminate only its short-lived worker.
+if(args.Length==1 && args[0]=="--document-image-worker")
+{
+    Environment.ExitCode=DocumentImage.RunWorker();return;
+}
 var builder = WebApplication.CreateBuilder(args);
+RuntimeTrace.Configure(builder.Configuration,builder.Environment.IsDevelopment());
+RuntimeTrace.Write("host-start");
+AppDomain.CurrentDomain.UnhandledException+=(_,e)=>RuntimeTrace.Write("host-unhandled-"+e.ExceptionObject.GetType().Name);
+AppDomain.CurrentDomain.ProcessExit+=(_,_)=>RuntimeTrace.Write("host-process-exit-"+Environment.ExitCode);
+DocumentImage.IsolateOnWindows();
 var pilot=PilotNetwork.Configure(builder);
 // Allow brief pauses in a local browser/Visual Studio without changing session lifetime.
 builder.Services.AddRazorComponents().AddInteractiveServerComponents(options =>
@@ -100,6 +110,9 @@ builder.Services.AddSingleton<IntakeDirectory>();
 builder.Services.AddSingleton<CandidateWorkspace>();
 builder.Services.AddSingleton<StaffReviewWorkflow>();
 var app = builder.Build();
+app.Lifetime.ApplicationStarted.Register(()=>RuntimeTrace.Write("host-started"));
+app.Lifetime.ApplicationStopping.Register(()=>RuntimeTrace.Write("host-stopping"));
+app.Lifetime.ApplicationStopped.Register(()=>RuntimeTrace.Write("host-stopped"));
 var accounts=app.Services.GetRequiredService<DemoAccounts>();
 if(pilot is not null)
 {

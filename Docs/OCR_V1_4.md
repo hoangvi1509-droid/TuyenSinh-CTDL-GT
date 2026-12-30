@@ -28,3 +28,20 @@ Dân tộc: Dữ liệu mẫu
 - Parser duyệt dòng, khớp nhãn/định dạng bảo thủ, bỏ khóa có giá trị mâu thuẫn, bỏ dòng điểm mơ hồ, không tự điền ô trống hoặc suy diễn. Độ phức tạp duyệt dòng/môn học O(L*m) với L độ dài văn bản, m=10 môn cố định, cộng chi phí dò danh sách gợi ý (tối đa số trường hữu hạn). OCR là công cụ hỗ trợ nhập, không thay thế CTDL tự cài của môn học. Không đánh đồng khớp nội dung với xác minh pháp lý hoặc đủ điều kiện tuyển sinh.
 - Không thay đổi logic OTP, xếp hạng, kiểm tra học bạ theo kỳ hoặc CTDL cũ. Chưa lưu tệp lâu dài, chưa tự trích xuất bảng đa cột hoàn chỉnh, chưa xác minh chứng chỉ với đơn vị cấp. Tesseract không bảo đảm nhận dạng đúng mẫu ảnh thật; chỉ thử công cụ CLI trên ảnh tổng hợp, không dùng ảnh cá nhân người dùng.
 - Build, MSTest, Blazor runtime cần chạy trên máy .NET 8. Chưa kiểm chứng C# trong môi trường đóng gói.
+
+
+## Khi Visual Studio báo tiến trình thoát với code -1 (V12.0.2)
+
+Mã -1 chỉ cho biết tiến trình đã kết thúc bất thường; không cho biết exception hay nguyên nhân cụ thể. Dừng phiên cũ, cập nhật nhánh main và thử chạy bằng **Ctrl+F5** (Start Without Debugging), hoặc Terminal trong thư mục repo:
+
+```powershell
+dotnet run --project TuyenSinh.Web -c Debug --no-launch-profile --urls http://localhost:5219
+```
+
+Mở đúng URL đang được console thông báo. Nếu lỗi tái diễn, lấy log Output của Visual Studio, phần Application trong Event Viewer của Windows và 30 dòng cuối file chẩn đoán qua PowerShell:
+
+```powershell
+Get-Content "$env:LOCALAPPDATA\TuyenSinhBTL\ocr-trace.log" -Tail 30
+```
+
+Nhật ký giới hạn dung lượng, mặc định bật trong Development (có thể bật/tắt bằng `Ocr__Diagnostics=true/false`), chỉ ghi giai đoạn xử lý, PID, mã thoát và loại exception, không ghi tên tệp, thông tin hồ sơ hoặc văn bản OCR. OCR đã dùng tiến trình riêng; việc giải mã ảnh JPG/PNG để so sánh gần giống trên Windows cũng được chuyển sang tiến trình riêng, có thời hạn và không truy cập CSDL. Nếu khâu này không đọc được ảnh, kiểm tra trùng theo dữ liệu gốc vẫn hoạt động; cán bộ phải đối chiếu thủ công.

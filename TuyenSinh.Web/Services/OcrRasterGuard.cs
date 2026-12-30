@@ -11,6 +11,11 @@ public static class OcrRasterGuard
     {
         if(extension is not (".jpeg" or ".jpg" or ".png" or ".webp"))return;
         using var input=File.OpenRead(path);
+        Check(input,extension);
+    }
+    internal static void Check(Stream input,string extension)
+    {
+        if(extension is not (".jpeg" or ".jpg" or ".png" or ".webp"))return;
         var (width,height)=extension==".png"?Png(input):extension==".webp"?WebP(input):Jpeg(input);
         if(width<=0 || height<=0)
             throw new InvalidOperationException("Không xác định được kích thước ảnh. Hãy lưu lại ảnh dưới dạng JPG hoặc PNG.");

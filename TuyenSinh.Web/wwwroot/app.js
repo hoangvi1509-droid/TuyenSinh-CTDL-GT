@@ -39,7 +39,7 @@ window.downloadStoredDocument = async (filename, stream) => {
 
 window.showReviewDocument = async (host,name,mime,stream) => {
     const data=await stream.arrayBuffer();
-    if(host?.isConnected && !host.closest('dialog:not([open])'))host.show(new File([data],name,{type:mime}),'Đã nộp');
+    if(host?.isConnected && !host.closest('dialog:not([open]):not(.review-workspace):not(.tracking-workspace)'))host.show(new File([data],name,{type:mime}),'Đã nộp');
 };
 window.scrollReviewResult = () => {
     const result=document.getElementById('review-outcome');

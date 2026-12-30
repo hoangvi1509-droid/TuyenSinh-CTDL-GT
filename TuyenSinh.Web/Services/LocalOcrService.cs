@@ -42,24 +42,8 @@ public sealed class LocalOcrService(IConfiguration config)
     }
     /// <summary>Gói ngôn ngữ vie+eng đi kèm dự án (tessdata/), vì bộ cài Windows mặc định không có tiếng Việt.</summary>
     private string TessData => config["Ocr:TessData"] is { Length: > 0 } d ? d : Path.Combine(AppContext.BaseDirectory, "tessdata");
-    private static readonly object traceLock=new();
-    // Opt-in, bounded, local trace. Only constant stages or process exit codes; never names, paths, OCR text, or form data.
-    public void Trace(string stage)
-    {
-        if(!bool.TryParse(config["Ocr:Diagnostics"],out bool enabled) || !enabled)return;
-        try
-        {
-            lock(traceLock)
-            {
-                var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TuyenSinhBTL");
-                Directory.CreateDirectory(folder);
-                var path=Path.Combine(folder,"ocr-trace.log");
-                if(File.Exists(path) && new FileInfo(path).Length>=64*1024)File.WriteAllText(path,"");
-                File.AppendAllText(path,DateTimeOffset.UtcNow.ToString("O")+" "+stage+Environment.NewLine);
-            }
-        }
-        catch(IOException){}catch(UnauthorizedAccessException){}catch(System.Security.SecurityException){}
-    }
+    // Keep all local host and OCR stage diagnostics in one bounded, technical log.
+    public void Trace(string stage)=>RuntimeTrace.Write(stage);
     public async Task<LocalOcrResult> ReadAsync(IBrowserFile file, int page, CancellationToken cancellationToken)
     {
         return await ReadSourceAsync(file.Name,file.Size,ct=>file.OpenReadStream(MaxBytes,ct),page,cancellationToken);
