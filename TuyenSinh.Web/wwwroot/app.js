@@ -36,8 +36,6 @@ window.downloadStoredDocument = async (filename, stream) => {
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),30000);
 };
 
-// V3.1: CSV contains synthetic benchmark metrics only.
-window.exportExperimentCsv = (content) => {const url=URL.createObjectURL(new Blob(['\uFEFF',content],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='thuc-nghiem-ctdl-v31.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 
 window.showReviewDocument = async (host,name,mime,stream) => {
     const data=await stream.arrayBuffer();

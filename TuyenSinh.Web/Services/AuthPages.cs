@@ -9,6 +9,12 @@ namespace TuyenSinh.Web.Services;
 
 public static partial class AuthPages
 {
+    /// <summary>Eye button inside a password box. Hidden until /password-toggle.js runs, so it never shows as a dead button.</summary>
+    private const string PasswordToggle="<button type=\"button\" class=\"pw-toggle\" aria-label=\"Hiện mật khẩu\" aria-pressed=\"false\" title=\"Hiện mật khẩu\" hidden>"
+        +"<svg class=\"pw-eye\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>"
+        +"<svg class=\"pw-eye-off\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6\"/><path d=\"M9.9 9.9a3 3 0 0 0 4.2 4.2\"/><path d=\"m3 3 18 18\"/></svg>"
+        +"</button>";
+
     private static string Token(HttpContext context,IAntiforgery csrf)
     {
         var t=csrf.GetAndStoreTokens(context);
@@ -51,8 +57,8 @@ public static partial class AuthPages
                 "<form class='fields' method='post' action='/candidate/start'>"+token+IntakeSelect(directory,true)+
                 "<label>Tên đăng nhập<input name='username' autocomplete='username' minlength='4' maxlength='32' pattern='[A-Za-z0-9][A-Za-z0-9._\\-]{3,31}' required placeholder='Ví dụ minh.anh26' aria-describedby='name-help'></label>"+
                 "<small id='name-help'>4–32 ký tự, bắt đầu bằng chữ không dấu hoặc số. Có thể dùng dấu chấm, gạch dưới và gạch ngang.</small>"+
-                "<label>Mật khẩu<input name='password' type='password' autocomplete='new-password' minlength='10' maxlength='128' required placeholder='Từ 10 đến 128 ký tự'></label>"+
-                "<label>Nhập lại mật khẩu<input name='confirm' type='password' autocomplete='new-password' minlength='10' maxlength='128' required></label>"+
+                "<label>Mật khẩu<span class='pw-field'><input name='password' type='password' autocomplete='new-password' minlength='10' maxlength='128' required placeholder='Từ 10 đến 128 ký tự'>"+PasswordToggle+"</span></label>"+
+                "<label>Nhập lại mật khẩu<span class='pw-field'><input name='confirm' type='password' autocomplete='new-password' minlength='10' maxlength='128' required>"+PasswordToggle+"</span></label>"+
                 "<label>Mã kích hoạt do cán bộ cấp<input name='invite' type='password' autocomplete='off' minlength='32' maxlength='32' required placeholder='Nhập mã 32 ký tự'></label>"+
                 "<button type='submit'>Tiếp tục xác thực OTP</button></form>"+back;
         }
@@ -68,7 +74,7 @@ public static partial class AuthPages
             body="<p>Đăng nhập để nhập phiếu, bổ sung giấy tờ và xem tiến độ.</p>"+
                 "<form class='fields' method='post' action='/candidate/access'>"+token+IntakeSelect(directory)+
                 "<label>Tên đăng nhập<input name='username' autocomplete='username' required maxlength='32' placeholder='Nhập tên đăng nhập'></label>"+
-                "<label>Mật khẩu<input name='password' type='password' autocomplete='current-password' required maxlength='128' placeholder='Nhập mật khẩu'></label>"+
+                "<label>Mật khẩu<span class='pw-field'><input name='password' type='password' autocomplete='current-password' required maxlength='128' placeholder='Nhập mật khẩu'>"+PasswordToggle+"</span></label>"+
                 "<button type='submit'>Đăng nhập</button></form>"+
                 "<p class='auth-switch'>Chưa có tài khoản? <a href='/?register=1'><strong>Đăng ký tài khoản</strong></a></p>"+
                 "<p class='auth-switch'><a href='/candidate/recover'>Quên mật khẩu?</a> · <a href='/?lookup=1'>Mở hồ sơ bằng mã tra cứu</a></p>";
@@ -187,7 +193,7 @@ public static partial class AuthPages
         return ThanhAuthPage(c,"Đăng nhập cán bộ",error+"<p>Chỉ cán bộ tuyển sinh và quản trị viên dùng tài khoản.</p>"
             +"<form class=\"fields\" method=\"post\" action=\"/login\">"+Token(c,csrf)+IntakeSelect(directory)
             +"<label>Tài khoản<span class=\"input-icon\">"+Ui.IconSvg("user")+"<input name=\"username\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\" required maxlength=\"64\" placeholder=\"Nhập tên đăng nhập\"></span></label>"
-            +"<label>Mật khẩu<span class=\"input-icon\">"+Ui.IconSvg("key")+"<input type=\"password\" name=\"password\" autocomplete=\"current-password\" required maxlength=\"128\" placeholder=\"Nhập mật khẩu\"></span></label>"
+            +"<label>Mật khẩu<span class=\"input-icon pw-field\">"+Ui.IconSvg("key")+"<input type=\"password\" name=\"password\" autocomplete=\"current-password\" required maxlength=\"128\" placeholder=\"Nhập mật khẩu\">"+PasswordToggle+"</span></label>"
             +"<label>Mã xác thực 6 số<span class=\"input-icon\">"+Ui.IconSvg("shield")+"<input name='otp' inputmode='numeric' autocomplete='one-time-code' maxlength='6' placeholder='Nhập mã trên điện thoại'></span></label>"
             +"<small class=\"auth-mode\">"+mode+"</small><button type='submit'>Đăng nhập</button></form>"
             +"<p class=\"auth-switch\"><a href='/activate'>Kích hoạt tài khoản được mời</a></p>"

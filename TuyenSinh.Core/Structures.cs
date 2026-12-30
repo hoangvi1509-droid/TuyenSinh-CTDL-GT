@@ -95,8 +95,28 @@ public sealed class NameTrie
         foreach (var edge in node.Children) if (edge.Symbol == symbol) return edge.Child;
         if (!create) return null; var child = new Node(); node.Children.Add(new Edge(symbol, child)); return child;
     }
-    public void Add(Applicant value)
-    { var node = root; foreach (char c in Normalize(value.Name)) node = Child(node, c, true)!; node.Values.Add(value); }
+    public void Add(Applicant value) => Add(value.Name, value);
+    /// <summary>Thêm hồ sơ dưới một khóa bất kỳ (ví dụ tên đã bỏ dấu, hoặc từng phần của tên).</summary>
+    public void Add(string key, Applicant value)
+    { var node = root; foreach (char c in Normalize(key)) node = Child(node, c, true)!; node.Values.Add(value); }
+    /// <summary>Gỡ hồ sơ có mã <paramref name="id"/> khỏi nút kết thúc của khóa, rồi cắt các nhánh không còn dùng.
+    /// O(L·σ) với L độ dài khóa, σ số cạnh con tối đa của một nút.</summary>
+    public bool Remove(string key, string id)
+    {
+        var path = new List<Node> { root }; var node = root;
+        foreach (char c in Normalize(key)) { var next = Child(node, c, false); if (next is null) return false; path.Add(next); node = next; }
+        int at = -1; for (int i = 0; i < node.Values.Count; i++) if (node.Values[i].Id == id) { at = i; break; }
+        if (at < 0) return false;
+        node.Values.RemoveAt(at);
+        for (int i = path.Count - 1; i > 0; i--)
+        {
+            var current = path[i];
+            if (current.Values.Count > 0 || current.Children.Count > 0) break;
+            var parent = path[i - 1];
+            for (int j = 0; j < parent.Children.Count; j++) if (ReferenceEquals(parent.Children[j].Child, current)) { parent.Children.RemoveAt(j); break; }
+        }
+        return true;
+    }
     public List<Applicant> Prefix(string query) => PrefixTraced(query, null);
     internal List<Applicant> PrefixTraced(string query, Action<char,bool>? trace)
     {

@@ -1,4 +1,4 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V11.0 — Xét tuyển theo nguyện vọng (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V12.0 FINAL — Xét tuyển và nhập học (mô phỏng)
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
@@ -20,11 +20,30 @@
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
 
+## Tích hợp V12.0 với giao diện và quy tắc tính điểm của nhóm
+
+Phiếu 2026 chọn A00, A01, B00, C00 hoặc D01. Mỗi môn lấy trung bình ba năm, làm tròn hai chữ số. Điểm ưu tiên mẫu gồm khu vực và đối tượng, giảm dần từ 22,5. Thiếu bất kỳ điểm cả năm nào trong tổ hợp thì chưa xếp hạng. Khi bằng điểm xét tuyển, so môn đầu rồi mã hồ sơ. Các quy tắc này chỉ dùng để diễn tập. Những lần xét đã công bố vẫn giữ số liệu tại thời điểm chốt.
+
+Tesseract dùng gói vie và eng kèm dự án. Trong bảng gợi ý AI, có thể kiểm tra Ollama trên máy chủ với mô hình mặc định `qwen2.5vl:7b`. Đặt `Ai__LocalModel=off` để tắt. Chế độ trực tuyến vẫn cần bật riêng và xác nhận trước khi gửi ảnh. Chỉ dùng dữ liệu giả lập.
+
+## V12.0 FINAL · Từ xét tuyển đến nhập học
+
+Đọc [hướng dẫn chạy, kịch bản 7 phút và câu hỏi bảo vệ](Docs/V12_FINAL.md). Bản V12.0 giữ giao diện đăng nhập và phần thực nghiệm cũ. Mở **Xếp hạng mẫu** để thử các bước sau.
+
+1. **V11.1** — Chạy mô phỏng, lưu từng lần và so sánh chênh lệch theo mã hồ sơ.
+2. **V11.2** — Quản trị khóa nguyện vọng, lưu cấu hình, chạy và lưu lần cuối. Duyệt rồi xác nhận công bố. Mỗi đợt chỉ được công bố một lần.
+3. **V11.3** — Thí sinh cập nhật kết quả để trả lời. Quản trị xem danh sách dự bị và mời bổ sung chỗ trống.
+4. **V11.4** — Thí sinh có lời mời còn hiệu lực tải giấy báo PDF. Quản trị xuất Excel từ danh sách đã công bố.
+5. **V11.5** — Theo dõi Max-Heap lấy điểm, xử lý đồng điểm và FIFO dự bị qua năm hồ sơ minh họa.
+6. **V11.6–V11.7** — Kiểm tra quyền và phiên bản trong giao dịch, phân trang kết quả, giảm lần đọc kho khi lưu nguyện vọng. Trình duyệt thử nối lại khi có mạng sau khi hết lượt thử tự động.
+
+Hai bảng mới theo đợt là `selection_runs` và `selection_notices`. Sao lưu cơ sở dữ liệu trước khi nâng cấp. Bắt đầu phiên trống sẽ xóa cả hai bảng dữ liệu này, giữ cấu hình ngành. Tệp JSON phiên làm việc không chứa lịch sử xét hay lời mời.
+
 ## V10.8 – V11.0 · Xét tuyển theo nguyện vọng
 
 Dùng dữ liệu giả lập trong cùng một đợt. Các ngưỡng, tên ngành và cách xử lý đồng điểm dưới đây chỉ phục vụ bài tập CTDL&GT.
 
-1. **V10.8 · Quản trị viên** vào **Xếp hạng mẫu → Điền cấu hình mẫu → Lưu cấu hình**. Mẫu mở nguyện vọng, đặt tổng tối thiểu 18, từng môn từ 5 và sàn ngành 18. Tổng lấy điểm cả năm lớp 12 của Toán, Vật lí và Hóa học. Hệ thống chỉ xét hồ sơ đã kiểm tra và đủ ba điểm. Điểm bằng ngưỡng được chấp nhận.
+1. **V10.8 · Quản trị viên** vào **Xếp hạng mẫu → Điền cấu hình mẫu → Lưu cấu hình**. Mẫu mở nguyện vọng, đặt tổng tối thiểu 18, từng môn từ 5 và sàn ngành 18. Tổng xét tuyển lấy điểm trung bình cả năm lớp 10–12 của ba môn tổ hợp đã chọn và cộng ưu tiên mô phỏng. Hệ thống chỉ xét hồ sơ đã kiểm tra và đủ ba điểm. Điểm bằng ngưỡng được chấp nhận.
 2. **V10.9 · Thí sinh** đã nộp phiếu vào **Nguyện vọng xét tuyển mẫu**. Nếu vừa mở cấu hình, bấm **Tải lại nguyện vọng**. Chọn lần lượt AT rồi KT và lưu. Mỗi hồ sơ có tối đa ba ngành khác nhau và có thể rút tất cả khi đợt còn mở, chưa khóa. Sau khi sửa phiếu, phải lưu lại để xác nhận. Danh sách này tách khỏi ngành ghi trên phiếu.
 3. **V11.0 · Cán bộ hoặc quản trị viên** bấm **Chạy mô phỏng** trong **Xếp hạng mẫu**. Tìm mã hồ sơ để xem thứ tự xét, ngành được xếp và lý do bỏ qua từng nguyện vọng. Thử đặt chỉ tiêu AT bằng 0, lưu và chạy lại. Nếu đủ điểm và KT còn chỗ, hồ sơ chuyển sang NV2. Điểm thấp nhất đã xếp là số liệu của lần chạy đó.
 
@@ -34,7 +53,7 @@ SQLite và SQL Server tự tạo bảng theo đợt. **Bắt đầu phiên trố
 
 ### Thuật toán
 
-Bảng băm nối mã hồ sơ với nguyện vọng. Max-Heap lấy tổng điểm giảm dần, cùng điểm thì mã hồ sơ tăng dần theo thứ tự ký tự. Mỗi hồ sơ chỉ nhận ngành đầu tiên còn chỗ và đạt sàn theo thứ tự người dự tuyển đã chọn. Với n hồ sơ, m danh sách, k hồ sơ đủ điều kiện và g ngành, thời gian trung bình là O(n + m + k log(k+1) + 3kg + g²) tính cả kiểm tra trùng mã ngành. Bộ nhớ O(n + m + g). Nếu nhiều khóa rơi vào cùng một ô của bảng băm, phần tra cứu có thể tăng tới O((n + m)²).
+Bảng băm nối mã hồ sơ với nguyện vọng. Max-Heap lấy tổng điểm giảm dần, cùng điểm thì ưu tiên môn đầu cao hơn rồi mã hồ sơ tăng dần theo thứ tự ký tự. Mỗi hồ sơ chỉ nhận ngành đầu tiên còn chỗ và đạt sàn theo thứ tự người dự tuyển đã chọn. Với n hồ sơ, m danh sách, k hồ sơ đủ điều kiện và g ngành, thời gian trung bình là O(n + m + k log(k+1) + 3kg + g²) tính cả kiểm tra trùng mã ngành. Bộ nhớ O(n + m + g). Nếu nhiều khóa rơi vào cùng một ô của bảng băm, phần tra cứu có thể tăng tới O((n + m)²).
 
 ## V10.7
 
@@ -96,7 +115,7 @@ Cán bộ thường vẫn chỉ xem phần công việc cá nhân trên web. Bá
 * Sau mỗi lần đổi thành công, lưu mã tra cứu mới. Mật khẩu cũ và mã tra cứu cũ hết hiệu lực. Ứng dụng kết thúc các phiên của đúng hồ sơ trên máy chủ đang chạy. Đăng nhập lại bằng mật khẩu mới. Phiếu đã nộp và bản nháp đã lưu được giữ nguyên.
 * Hồ sơ chưa có tài khoản vẫn dùng mã tra cứu cũ. Từ V9.8, quản trị viên có thể hỗ trợ khôi phục sau khi đối chiếu thủ công. Không dùng thông tin thật.
 
-## Chạy thử nhanh V11.0
+## Chạy thử nhanh V12.0
 
 Quản trị viên vào **Tổng quan → Theo dõi đăng ký thí sinh** để xem [cảnh báo theo đợt, cách đọc số lượt và hướng dẫn kiểm thử V9.3](Docs/V9_3_REGISTRATION_WATCH.md).
 

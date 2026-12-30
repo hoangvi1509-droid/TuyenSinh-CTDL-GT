@@ -67,7 +67,7 @@ builder.Services.AddSingleton<LocalOcrService>();
 builder.Services.AddSingleton(new CandidateStartOtp(TimeProvider.System));
 builder.Services.AddSingleton(new RegistrationMonitor(TimeProvider.System));
 // Cloud OCR is disabled by default and only available for explicitly consented synthetic practice images.
-builder.Services.AddHttpClient("TranscriptPractice", c=>{ c.Timeout=TimeSpan.FromSeconds(30); c.MaxResponseContentBufferSize=1024*1024; })
+builder.Services.AddHttpClient("TranscriptPractice", c=>{ c.Timeout=TimeSpan.FromSeconds(300); c.MaxResponseContentBufferSize=1024*1024; })
     .ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler { AllowAutoRedirect=false });
 builder.Services.AddSingleton(sp=>new TranscriptAutoFill(sp.GetRequiredService<IConfiguration>(),
     sp.GetRequiredService<LocalOcrService>(),sp.GetRequiredService<IHttpClientFactory>().CreateClient("TranscriptPractice")));
@@ -130,6 +130,8 @@ app.Use(async (context,next) => {
     await next(context);
 });
 app.UseStaticFiles();app.UseRouting();app.UseAuthentication();app.UseAuthorization();app.UseRateLimiter();app.UseAntiforgery();
+app.MapGet("/selection/list.xlsx",SelectionDocuments.ListFile).RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Admin));
+app.MapGet("/selection/letter.pdf",SelectionDocuments.LetterFile).RequireAuthorization(p=>p.RequireRole(AdmissionRoles.Candidate));
 app.MapGet("/print/sheet",ApplicationPrinting.Sheet).RequireAuthorization();
 app.MapGet("/print/lookup",ApplicationPrinting.Lookup).AllowAnonymous();
 app.MapGet("/", AuthPages.CandidateLanding).AllowAnonymous();

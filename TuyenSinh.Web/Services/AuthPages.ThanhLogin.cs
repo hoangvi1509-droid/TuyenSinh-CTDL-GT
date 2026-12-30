@@ -27,7 +27,7 @@ public static partial class AuthPages
     {
         var env=context.RequestServices.GetService<IWebHostEnvironment>();
         if(env?.WebRootPath is not string root)return null;
-        foreach(var name in new[]{"hoc-vien.jpg","hoc-vien.jpeg","hoc-vien.png","hoc-vien.webp"})
+        foreach(var name in new[]{"Anh_truong.jpg","Anh_truong2.jpg","hoc-vien.jpg","hoc-vien.jpeg","hoc-vien.png","hoc-vien.webp"})
             if(File.Exists(Path.Combine(root,"Picture",name)))return "/Picture/"+name;
         return null;
     }
@@ -38,17 +38,17 @@ public static partial class AuthPages
         string kind=staff?"staff-login":candidateLanding?"candidate-portal":"auth-standard";
         string cardClass=staff?"auth-card":"auth-card auth-card--wide";
         // Sign-in card: academy intro on the left, the form on the right, centred in the window.
-        string html="<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"stylesheet\" href=\"/site.css?v=thanh-portal-2\"><link rel=\"stylesheet\" href=\"/staff-login.css?v=2\"><script>(function(){var t=\"light\";try{if(localStorage.getItem(\"ts-theme\")===\"dark\")t=\"dark\"}catch(e){}document.documentElement.setAttribute(\"data-theme\",t)})()</script><meta name=\"theme-color\" content=\"#0b1222\"><title>"+title+" | Tuyển sinh mô phỏng</title></head><body class=\"auth-body thanh-auth "+kind+"\">"
+        string html="<!doctype html><html lang=\"vi\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"stylesheet\" href=\"/site.css?v=thanh-portal-3\"><link rel=\"stylesheet\" href=\"/staff-login.css?v=2\"><script>(function(){try{var t=localStorage.getItem('ts-theme-override')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script><meta name=\"theme-color\" content=\"#0b1222\"><title>"+title+" | Tuyển sinh mô phỏng</title></head><body class=\"auth-body thanh-auth "+kind+"\">"
             +"<main class=\"auth-shell\" id=\"main-content\">"
             +"<div class=\"auth-layout\"><aside class=\"auth-intro"+(photo is null?"":" auth-intro--photo")+"\""+(photo is null?"":" style=\"--campus:url('"+photo+"')\"")+">"
             +"<div class=\"auth-lockup\"><div class=\"auth-emblem\"><img src=\"/Picture/Logo_Aca.png\" alt=\"Logo Học viện Kỹ thuật và Công nghệ An ninh\" width=\"132\" height=\"132\"></div>"
-            +"<div class=\"auth-lockup__text\"><strong>Học viện Kỹ thuật và Công nghệ An ninh</strong><small>Hệ thống tuyển sinh · bản mô phỏng học tập V11.0</small></div></div>"
+            +"<div class=\"auth-lockup__text\"><strong>Học viện Kỹ thuật và Công nghệ An ninh</strong><small>Hệ thống tuyển sinh · bản mô phỏng học tập V12.0</small></div></div>"
             +"<div class=\"auth-intro__body\"><p class=\"auth-intro__title\">Quản lý hồ sơ dự tuyển</p><p>Nộp phiếu đăng ký, kiểm tra giấy tờ và theo dõi tiến độ hồ sơ ở cùng một nơi.</p>"
             +"<ul class=\"auth-features\"><li>"+Ui.Chip("key","amber")+"<span>Nộp phiếu và xác nhận bằng mã OTP</span></li><li>"+Ui.Chip("sparkles","teal")+"<span>Đọc học bạ từ ảnh và so với phiếu đăng ký</span></li><li>"+Ui.Chip("chart","rose")+"<span>Xếp hạng theo điểm xét tuyển và thống kê hồ sơ</span></li></ul></div>"
             +CampusArt+"</aside>"
             +"<div class=\"auth-stage\"><section class=\""+cardClass+"\"><div class=\"auth-card__badge\" aria-hidden=\"true\">"+Ui.IconSvg(candidateLanding?"user":"shield")+"</div><h1>"+title+"</h1>"+body+"</section></div></div>"
             +"<p class=\"auth-note\">Bản mô phỏng học tập, chỉ dùng dữ liệu giả. Không phải cổng tuyển sinh chính thức.</p></main>"
-            +Ui.ThemeToggleHtml("theme-toggle--float")+"<script src=\"/theme-toggle.js\"></script></body></html>";
+            +Ui.ThemeToggleHtml("theme-toggle--float")+"<script src=\"/password-toggle.js\"></script><script src=\"/theme-toggle.js\"></script></body></html>";
         return Results.Content(html,"text/html; charset=utf-8",statusCode:status);
     }
 }

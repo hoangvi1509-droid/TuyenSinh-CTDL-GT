@@ -73,6 +73,7 @@ public sealed partial class SqliteWorkspaceStore
         proposed.Validate();
         EnsureReady();
         using var c=Open();using var t=BeginStore(c);
+        BeforePublication(c,t);
         var prior=ReadPlan(c,t);
         if(prior.Version!=proposed.Version)throw new InvalidOperationException("Cấu hình đã đổi. Tải lại trước khi lưu.");
         foreach(var old in prior.Tracks)
@@ -146,8 +147,9 @@ public sealed partial class SqliteWorkspaceStore
         Execute(c,t,"INSERT INTO selection_choices(applicant_id,revision,version,nv1,nv2,nv3) VALUES($i,$r,$v,$a,$b,$d)",
             ("$i",own.ApplicantId),("$r",revision),("$v",checked(choicesVersion+1)),("$a",codes.ElementAtOrDefault(0)??""),
             ("$b",codes.ElementAtOrDefault(1)??""),("$d",codes.ElementAtOrDefault(2)??""));
-        var result=ChoiceState(c,t,own);
-        if(!result.CanEdit)throw new IntakeClosedException();
+        // No second deserialization of the entire workspace while holding the writer lock.
+        RequireWindow(c,t);
+        var result=view with { Choices=ReadChoices(c,t,own.ApplicantId).Single() };
         accounts.RequireCandidate(actor);
         t.Commit();
         return result;

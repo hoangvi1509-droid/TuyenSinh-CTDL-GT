@@ -115,13 +115,15 @@ public sealed partial class SqliteWorkspaceStore
         EnsureRecovery(c,t);
         EnsureDuplicateChecks(c,t);
         EnsureSelection(c,t);
+        EnsureRounds(c,t);
         if(IntakeId==0)EnsureDirectory(c,t,sqlServer);
         PurgeExpiredDrafts(c,t);
         StoredWorkspace? stored=null;
+        string? original=null;
         using(var cmd=Command(c,t,"SELECT version,snapshot FROM workspace WHERE id=1"))
         using(var reader=cmd.ExecuteReader())
         {
-            if(reader.Read())stored=new(reader.GetInt64(0),AdmissionWorkspace.Restore(reader.GetString(1)));
+            if(reader.Read()){original=reader.GetString(1);stored=new(reader.GetInt64(0),AdmissionWorkspace.Restore(original));}
         }
         if(stored is null)
         {
@@ -132,7 +134,9 @@ public sealed partial class SqliteWorkspaceStore
         }
         if(sqlServer)
         {
-            if(SchemaVersion(c,t)==1)UpgradeRelational(c,t,stored.Workspace);
+            int schema=SchemaVersion(c,t);
+            if(original is not null && HasLegacyRanking(original))UpgradeRanking(c,t,original,stored.Workspace,schema==2);
+            if(schema==1)UpgradeRelational(c,t,stored.Workspace);
             stored=ReadWorkspace(c,t);
         }
         return stored;
@@ -238,7 +242,7 @@ public sealed partial class SqliteWorkspaceStore
     private void WriteSnapshot(DbConnection c,DbTransaction t,AdmissionWorkspace previous,AdmissionWorkspace workspace,
         string snapshot,long expectedVersion,bool reset,CandidateIdentity? own,SubmissionRequest? request)
     {
-        if(reset){Execute(c,t,"DELETE FROM candidate_roster WHERE intake_id=$i",("$i",IntakeId));using var erase=Command(c,t,"DELETE FROM selection_choices; DELETE FROM appeal_cases; DELETE FROM edit_history; DELETE FROM submission_receipts; DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM review_waiters; DELETE FROM review_opinions; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
+        if(reset){Execute(c,t,"DELETE FROM candidate_roster WHERE intake_id=$i",("$i",IntakeId));using var erase=Command(c,t,"DELETE FROM selection_notices; DELETE FROM selection_runs; DELETE FROM selection_choices; DELETE FROM appeal_cases; DELETE FROM edit_history; DELETE FROM submission_receipts; DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM review_waiters; DELETE FROM review_opinions; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
         else
         {
             ProtectAssignments(c,t,previous,workspace,checked(expectedVersion+1));

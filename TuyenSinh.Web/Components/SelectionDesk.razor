@@ -1,8 +1,8 @@
 @inject DemoAccounts Accounts
 <section class="panel selection-desk">
-    <p class="eyebrow">V11.0 / Mô phỏng theo nguyện vọng</p>
+    <p class="eyebrow">V12.0 / Mô phỏng theo nguyện vọng</p>
     <h2>Phân bổ chỉ tiêu theo ngành</h2>
-    <p>Xét hồ sơ đã kiểm tra, đủ điểm cả năm lớp 12 của Toán, Vật lí và Hóa học. Tổng điểm cao hơn được xét trước. Khi bằng điểm, mã hồ sơ nhỏ hơn được xét trước.</p>
+    <p>Xét hồ sơ đã kiểm tra, đủ điểm cả năm lớp 10–12 của ba môn tổ hợp. Điểm xét tuyển gồm tổng ba điểm trung bình và ưu tiên mẫu. Nếu bằng điểm, xét môn đầu cao hơn rồi mã hồ sơ tăng dần.</p>
     @if(plan is not null)
     {
         <div class="actions">
@@ -11,11 +11,11 @@
             else{<span>@(plan.Locked?"Đã khóa nguyện vọng":"Cho sửa theo lịch đợt")</span>}
             @if(dirty){<span>Đang sửa · cần lưu trước khi chạy</span>}
         </div>
-        @if(admin)
+        @if(admin && !published)
         {
             <div class="fields">
-                <label>Tổng tối thiểu / 30<input type="number" min="0" max="30" step="0.01" @bind="total" @bind:after="Changed" /></label>
-                <label>Mỗi môn tối thiểu / 10<input type="number" min="0" max="10" step="0.01" @bind="subject" @bind:after="Changed" /></label>
+                <label>Điểm xét tuyển tối thiểu / 30<input type="number" min="0" max="30" step="0.01" @bind="total" @bind:after="Changed" /></label>
+                <label>Trung bình mỗi môn tối thiểu / 10<input type="number" min="0" max="10" step="0.01" @bind="subject" @bind:after="Changed" /></label>
             </div>
             <label class="selection-lock"><input type="checkbox" @bind="locked" @bind:after="Changed" /> Khóa chỉnh sửa nguyện vọng</label>
             @foreach(var line in lines)
@@ -37,7 +37,7 @@
         }
         else if(plan.Version>0)
         {
-            <p>Tổng tối thiểu @plan.Criteria.MinimumTotal · Mỗi môn từ @plan.Criteria.MinimumSubject</p>
+            <p>Điểm xét tuyển tối thiểu @plan.Criteria.MinimumTotal · Mỗi môn từ @plan.Criteria.MinimumSubject</p>
             @foreach(var item in plan.Tracks){<p>@item.Code · @item.Title · @item.Seats chỗ · Sàn @item.Floor</p>}
         }
         else{<p>Quản trị viên cần thiết lập chỉ tiêu cho đợt này.</p>}
@@ -52,7 +52,7 @@
         var result=snap.Result;
         <div class="selection-results">
             <h3>Kết quả mô phỏng · @snap.At.ToOffset(Intake.Vietnam).ToString("dd/MM HH:mm:ss") (giờ Việt Nam)</h3>
-            <p>Kho #@snap.StoreVersion · Cấu hình #@snap.Plan.Version · Chạy lại khi dữ liệu thay đổi. Kết quả chỉ hiển thị tại đây.</p>
+            <p>Kho #@snap.StoreVersion · Cấu hình #@snap.Plan.Version · Chạy lại khi dữ liệu thay đổi. Lưu lần xét để so sánh hoặc trình duyệt.</p>
             <div class="selection-summary">
                 <span><strong>@result.Rows.Length</strong> hồ sơ</span>
                 <span><strong>@result.Qualified</strong> đạt điều kiện</span>
@@ -92,6 +92,8 @@
             }
         </div>
     }
+    <RoundManager Actor="Actor" Store="Store" Current="snapshot" Dirty="dirty" Sealed="OnPublished" @key="Store.IntakeId" />
+    <AllocationLab />
 </section>
 
 @code {
@@ -111,7 +113,7 @@
     private Placement[] matches=[];
     private int offset;
     private string message="",query="",mode="";
-    private bool dirty,locked,admin;
+    private bool dirty,locked,admin,published;
     private decimal total,subject;
     protected override void OnInitialized()=>Reload();
     private void Apply(AdmissionPlan saved)
@@ -120,6 +122,7 @@
         total=saved.Criteria.MinimumTotal; subject=saved.Criteria.MinimumSubject;
         lines=saved.Tracks.Select(x=>new Line(x.Code,x.Title,x.Seats,x.Floor,true)).ToList();
     }
+    private void OnPublished(bool value){published=value;if(value && dirty)Reload();}
     private void Changed(){dirty=true;message="";snapshot=null;matches=[];}
     private void Example()
     {

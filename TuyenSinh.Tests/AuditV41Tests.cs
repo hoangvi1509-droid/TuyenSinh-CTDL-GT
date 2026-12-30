@@ -49,7 +49,7 @@ public class AuditV41Tests
     }
     [TestMethod] public void ReadApisCannotChangeDeclaredMarks()
     {
-        var w=Verified();var rows=new[]{w.Find("A")!,w.All()[0],w.FindBinary("A")!,w.SearchPrefix("Thí")[0],w.Rank("Nhóm A",1)[0].Applicant};
+        var w=Verified();var rows=new[]{w.Find("A")!,w.All()[0],w.FindBinary("A")!,w.SearchPrefix("Thí")[0],w.Rank(Labels.AllGroups,1)[0].Applicant};
         foreach(var row in rows){row.Registration!.Form2026!.Years[2].Marks[0]=0;row.Evidence!.Extended!.Years[0].Marks[0]=1;row.Check!.Items[0]=new("Fake","","",false);}
         var a=w.Find("A")!;Assert.AreEqual(8.4m,a.Registration!.Form2026!.Years[2].Marks[0]!.Value);Assert.AreEqual(8m,a.Evidence!.Extended!.Years[0].Marks[0]!.Value);Assert.IsTrue(a.Check!.Passed);Assert.IsTrue(w.CheckInvariant());
     }
@@ -87,6 +87,6 @@ public class AuditV41Tests
     }
     [TestMethod] public void ValidSnapshotRetainsVerifiedAndRank()
     {
-        var w=AdmissionWorkspace.Restore(Verified().SnapshotJson());Assert.IsTrue(w.CheckInvariant());Assert.AreEqual(1,w.Rank("Nhóm A",1).Count);Assert.AreEqual(1,w.ReviewHistory("A").Count);
+        var w=AdmissionWorkspace.Restore(Verified().SnapshotJson());Assert.IsTrue(w.CheckInvariant());Assert.AreEqual(1,w.Rank(Labels.AllGroups,1).Count);Assert.AreEqual(1,w.ReviewHistory("A").Count);
     }
 }
