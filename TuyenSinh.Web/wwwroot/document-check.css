@@ -30,3 +30,23 @@ html[data-theme="dark"] dialog.work-dialog{background:var(--paper,#172334);color
 
 #components-reconnect-modal{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;box-sizing:border-box;color:var(--ink)}
 #components-reconnect-modal::backdrop{background:transparent}
+
+dialog.review-workspace,dialog.tracking-workspace{
+    width:min(96vw,1440px);max-width:96vw;max-height:92dvh;
+    background:var(--canvas);padding:0 20px 18px
+}
+dialog.tracking-workspace{width:min(94vw,1050px);max-width:94vw}
+dialog.review-workspace>header,dialog.tracking-workspace>header{
+    background:var(--canvas);border-bottom:1px solid var(--line);z-index:3
+}
+dialog.review-workspace>header p,dialog.tracking-workspace>header p{margin:.25rem 0 0;overflow-wrap:anywhere}
+dialog.review-workspace .workspace-tools{margin:12px 0;padding:12px 16px;background:var(--paper);
+    border:1px solid var(--line);border-radius:var(--r-box)}
+dialog.review-workspace .workspace-tools p{margin:.4rem 0 0}
+dialog.review-workspace .panel,dialog.tracking-workspace .panel{min-width:0;max-width:100%}
+dialog.review-workspace .review-pair{max-width:100%}
+@media(max-width:760px){
+    dialog.review-workspace,dialog.tracking-workspace{width:96vw;max-width:96vw;max-height:94dvh;padding:0 10px 12px}
+    dialog.review-workspace .grid,dialog.review-workspace .review-pair{grid-template-columns:minmax(0,1fr)}
+    dialog.review-workspace>header h2,dialog.tracking-workspace>header h2{font-size:1rem}
+}

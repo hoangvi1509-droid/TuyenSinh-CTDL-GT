@@ -55,6 +55,7 @@ public static class DocumentUploadEndpoints
             if(current.Version!=version || current.Workspace.Find(id) is not { } applicant ||
                applicant.Revision!=revision || applicant.Status is not (FileStatus.Pending or FileStatus.NeedsCorrection))
                 return Reply(false,"Hồ sơ đã thay đổi. Làm mới danh sách trước khi thử lại.",409);
+            RuntimeTrace.Write(mode=="scan"?"http-scan-start":"http-save-start");
             await using var input=file.OpenReadStream();
             if(mode=="scan")
             {
@@ -63,6 +64,7 @@ public static class DocumentUploadEndpoints
                 string pages=Path.GetExtension(name).Equals(".pdf",StringComparison.OrdinalIgnoreCase)
                     ?scan.PageCount is int count?$"PDF · {count} trang · đã đọc {scan.Pages.Length} trang":"Chưa đếm được trang PDF. Chỉ đọc trang đầu."
                     :"";
+                RuntimeTrace.Write("http-scan-complete");
                 return Results.Json(new DocumentUploadReply(true,"Đã kiểm tra nội dung. Chưa lưu chứng từ.",
                     PageInfo:pages,Report:DocumentPreflight.Inspect(scan)));
             }
@@ -71,6 +73,7 @@ public static class DocumentUploadEndpoints
             ct.ThrowIfCancellationRequested();
             accounts.RequireIntake(http.User,intake);accounts.RequireDocument(http.User,id);
             store.SaveBatch(http.User,accounts,version,id,revision,[new(name,kind,bytes)]);
+            RuntimeTrace.Write("http-save-complete");
             return Reply(true,"Đã lưu chứng từ. Chưa thẩm định.");
         }
         catch(OperationCanceledException){return Reply(false,"Lượt xử lý đã dừng hoặc quá thời gian. Làm mới danh sách nếu đang lưu.",408);}
@@ -79,6 +82,6 @@ public static class DocumentUploadEndpoints
         catch(Exception e) when(e is IOException or InvalidDataException)
         {return Reply(false,"Không đọc được tệp. Hãy kiểm tra lại định dạng hoặc chọn lại.",400);}
         catch(Exception e){log.LogWarning("Document HTTP operation failed: {Type}",e.GetType().Name);return Reply(false,"Chưa hoàn tất thao tác. Làm mới danh sách và thử lại.",500);}
-        finally{Slots.Release();}
+        finally{RuntimeTrace.Write("http-document-finished");Slots.Release();}
     }
 }
