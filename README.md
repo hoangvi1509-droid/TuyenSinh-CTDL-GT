@@ -1,6 +1,6 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V9.9 — Giao diện gốc, chức năng V9.8 (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V12.0 — Giao diện gốc, chức năng xét tuyển và nhập học (mô phỏng)
 
-**[Các quy tắc đã chốt khi gộp hai phần](Docs/V9_9_UNIFIED.md)**: điểm xét tuyển theo tổ hợp, tài khoản và khôi phục theo V9.8, giao diện của John Thanh. Các ghi chú phiên bản bên dưới là lịch sử; chỗ nào khác thì theo tài liệu này.
+**[Các quy tắc đã chốt khi gộp hai phần](Docs/V9_9_UNIFIED.md)**: điểm xét tuyển theo tổ hợp, tài khoản và khôi phục theo V9.8, giao diện của John Thanh. Các ghi chú phiên bản bên dưới là lịch sử; chỗ nào khác thì theo tài liệu này. Chức năng V10.0–V12.0 được gộp vào theo cùng các quy tắc đó.
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
@@ -22,6 +22,81 @@
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
 
+## V12.0 FINAL · Từ xét tuyển đến nhập học
+
+Đọc [hướng dẫn chạy, kịch bản 7 phút và câu hỏi bảo vệ](Docs/V12_FINAL.md). Bản V12.0 giữ giao diện đăng nhập và phần thực nghiệm cũ. Mở **Xếp hạng mẫu** để thử các bước sau.
+
+1. **V11.1** — Chạy mô phỏng, lưu từng lần và so sánh chênh lệch theo mã hồ sơ.
+2. **V11.2** — Quản trị khóa nguyện vọng, lưu cấu hình, chạy và lưu lần cuối. Duyệt rồi xác nhận công bố. Mỗi đợt chỉ được công bố một lần.
+3. **V11.3** — Thí sinh cập nhật kết quả để trả lời. Quản trị xem danh sách dự bị và mời bổ sung chỗ trống.
+4. **V11.4** — Thí sinh có lời mời còn hiệu lực tải giấy báo PDF. Quản trị xuất Excel từ danh sách đã công bố.
+5. **V11.5** — Theo dõi Max-Heap lấy điểm, xử lý đồng điểm và FIFO dự bị qua năm hồ sơ minh họa.
+6. **V11.6–V11.7** — Kiểm tra quyền và phiên bản trong giao dịch, phân trang kết quả, giảm lần đọc kho khi lưu nguyện vọng. Trình duyệt thử nối lại khi có mạng sau khi hết lượt thử tự động.
+
+Hai bảng mới theo đợt là `selection_runs` và `selection_notices`. Sao lưu cơ sở dữ liệu trước khi nâng cấp. Bắt đầu phiên trống sẽ xóa cả hai bảng dữ liệu này, giữ cấu hình ngành. Tệp JSON phiên làm việc không chứa lịch sử xét hay lời mời.
+
+## V10.8 – V11.0 · Xét tuyển theo nguyện vọng
+
+Dùng dữ liệu giả lập trong cùng một đợt. Các ngưỡng, tên ngành và cách xử lý đồng điểm dưới đây chỉ phục vụ bài tập CTDL&GT.
+
+1. **V10.8 · Quản trị viên** vào **Xếp hạng mẫu → Điền cấu hình mẫu → Lưu cấu hình**. Mẫu mở nguyện vọng, đặt tổng tối thiểu 18, từng môn từ 5 và sàn ngành 18. Tổng lấy điểm cả năm lớp 12 của Toán, Vật lí và Hóa học. Hệ thống chỉ xét hồ sơ đã kiểm tra và đủ ba điểm. Điểm bằng ngưỡng được chấp nhận.
+2. **V10.9 · Thí sinh** đã nộp phiếu vào **Nguyện vọng xét tuyển mẫu**. Nếu vừa mở cấu hình, bấm **Tải lại nguyện vọng**. Chọn lần lượt AT rồi KT và lưu. Mỗi hồ sơ có tối đa ba ngành khác nhau và có thể rút tất cả khi đợt còn mở, chưa khóa. Sau khi sửa phiếu, phải lưu lại để xác nhận. Danh sách này tách khỏi ngành ghi trên phiếu.
+3. **V11.0 · Cán bộ hoặc quản trị viên** bấm **Chạy mô phỏng** trong **Xếp hạng mẫu**. Tìm mã hồ sơ để xem thứ tự xét, ngành được xếp và lý do bỏ qua từng nguyện vọng. Thử đặt chỉ tiêu AT bằng 0, lưu và chạy lại. Nếu đủ điểm và KT còn chỗ, hồ sơ chuyển sang NV2. Điểm thấp nhất đã xếp là số liệu của lần chạy đó.
+
+Mỗi đợt có tối đa 20 ngành. Mã và tên được giữ nguyên sau khi lưu. Ngành dừng nhận không chiếm chỗ, các nguyện vọng sau vẫn được xét. Nếu hai tab cùng sửa, tab cũ phải tải lại. Khi cần kết quả ổn định, khóa chỉnh sửa nguyện vọng và hoàn tất thẩm định trước khi chạy. Bảng kết quả là ảnh chụp tại thời điểm chạy, không tự cập nhật, không ghi quyết định trúng tuyển hay thay đổi FIFO. Bảng **Xếp hạng điểm mô phỏng** bên dưới vẫn minh họa top K theo nhóm riêng.
+
+SQLite và SQL Server tự tạo bảng theo đợt. **Bắt đầu phiên trống** xóa nguyện vọng cùng hồ sơ và giữ cấu hình ngành. JSON phiên làm việc không bao gồm cấu hình và nguyện vọng.
+
+### Thuật toán
+
+Bảng băm nối mã hồ sơ với nguyện vọng. Max-Heap lấy tổng điểm giảm dần, cùng điểm thì mã hồ sơ tăng dần theo thứ tự ký tự. Mỗi hồ sơ chỉ nhận ngành đầu tiên còn chỗ và đạt sàn theo thứ tự người dự tuyển đã chọn. Với n hồ sơ, m danh sách, k hồ sơ đủ điều kiện và g ngành, thời gian trung bình là O(n + m + k log(k+1) + 3kg + g²) tính cả kiểm tra trùng mã ngành. Bộ nhớ O(n + m + g). Nếu nhiều khóa rơi vào cùng một ô của bảng băm, phần tra cứu có thể tăng tới O((n + m)²).
+
+## V10.7
+
+Mở **Thông báo** ngay dưới tên đợt. Hộp này hiển thị 10 cập nhật gần nhất theo giờ Việt Nam. Số mới tính trên 10 dòng đang hiển thị trong phiên đăng nhập. **Đánh dấu đã đọc** áp dụng cho các tab dùng chung phiên và được giữ khi tải lại. Phiên đăng nhập mới có trạng thái đọc riêng.
+
+* **Thí sinh** nhận tin của chính hồ sơ mình khi có kết quả kiểm tra, yêu cầu bổ sung, chuyển trưởng ban, trả thẩm định lại, tiếp nhận yêu cầu xem lại, giữ nguyên kết quả hoặc chuyển phúc tra. Bấm **Xem tiến độ mới** khi đã lưu tệp và đóng phiếu đang nhập. Thông báo kiểm tra hồ sơ không xác nhận trúng tuyển.
+* **Cán bộ và quản trị viên** nhận mã phiếu mới, phiếu nộp lại và lượt bổ sung chứng từ trong đợt đã đăng nhập. Tại mục **Thẩm định**, bấm **Cập nhật hàng chờ** khi chưa giữ hồ sơ và không còn thay đổi chưa lưu. Hệ thống không tự nhận hồ sơ.
+* **Thử với hai trình duyệt**. Đăng nhập một bên bằng tài khoản cán bộ và một bên bằng phiên thí sinh cùng đợt. Nộp phiếu ở bên thí sinh. Không tải lại bên cán bộ, kiểm tra tin mới rồi đánh dấu đã đọc. Ghi kết quả cần bổ sung ở bên cán bộ. Kiểm tra tin thí sinh, xem tiến độ và nộp bổ sung. Cán bộ sẽ thấy một tin mới cho lần bổ sung đó.
+
+Thông báo dùng kết nối Blazor đang mở trên cùng một tiến trình máy chủ. Sau khi giao dịch thành công, máy chủ báo cho đúng nhóm phiên đọc lại biên nhận hoặc nhật ký thẩm định. Tín hiệu không mang nội dung hồ sơ. Khi mở lại trang, ứng dụng đọc lịch sử từ kho. Không gửi SMS, email hoặc thông báo nền khi đã đóng trang. Không thay đổi lược đồ dữ liệu.
+
+## V10.6
+
+* Cán bộ mở **Hồ sơ có thể trùng** khi đang giữ phiếu. Với JPG và PNG, hệ thống có thể nhận ra ảnh đã thu nhỏ hoặc nén lại. Cảnh báo cho biết loại chứng từ, mã tệp và kích thước ở hai bên. Tệp trùng từng byte vẫn được ưu tiên.
+* Chỉ đối chiếu phiên bản hiện hành trong cùng đợt. Kiểm tra chứng từ gốc trước khi kết luận. Các giấy tờ cùng mẫu có thể trông giống nhau. Không tự đổi trạng thái hồ sơ hoặc thứ tự FIFO.
+* [Cách thử với ảnh mẫu, thuật toán và giới hạn](Docs/V6_1_DUPLICATES.md). Visual Studio cần khôi phục các gói NuGet SkiaSharp 3.119.4 trong lần dựng đầu tiên. Không cần đặt lại cơ sở dữ liệu.
+
+## V10.5
+
+Quản trị viên mở **Thống kê → Hàng chờ thẩm định → Hoạt động theo cán bộ**, chọn khoảng thời gian rồi bấm **Xuất Excel công việc**. Dữ liệu được đọc lại khi bấm xuất, nên có thể mới hơn bảng tự cập nhật mỗi 15 giây. Chỉ xuất đợt đang đăng nhập. Mỗi lần tạo tệp thành công được ghi vào nhật ký đợt.
+
+* **Tổng hợp** ghi mốc đầu và cuối theo giờ Việt Nam. Một mã phiếu chỉ tính một lần trên toàn đợt trong kỳ, kể cả khi có nhiều cán bộ xử lý.
+* **Cán bộ** tính riêng cho từng tài khoản. Nếu A xử lý một phiếu hai lần và B xử lý cùng phiếu một lần, tổng cộng có một hồ sơ, ba lượt hoàn tất và một lượt lặp lại.
+* **Chi tiết** liệt kê lượt ghi kết quả theo thứ tự thời gian, phiên bản phiếu và lần ghi của từng cán bộ trên mã đó. Dòng đang giữ nằm cuối bảng, có hạn giữ và không tính vào lượt hoàn tất. Tệp không chứa họ tên thí sinh, số điện thoại, ghi chú, mã giữ hoặc nội dung chứng từ.
+
+Cán bộ thường vẫn chỉ xem phần công việc cá nhân trên web. Báo cáo tiến độ đợt ở nút **Xuất Excel** cũ vẫn hoạt động độc lập.
+
+## V10.3 và V10.4
+
+* Mở bước 1 → **Điền thông tin từ căn cước giả lập** → **Tạo ảnh mẫu** → **Đọc ảnh**. Đây là ảnh văn bản mô phỏng, chỉ dùng dữ liệu giả. Tesseract cục bộ đọc ảnh JPG/PNG tối đa 10 MB. Không dùng giấy tờ thật. Kiểm tra văn bản và bấm **So với phiếu** sau mỗi lần sửa.
+* Mã CC-MAU- phải khớp mã trên phiếu nếu đã có. Họ tên, ngày sinh, giới tính và thường trú cần được kiểm tra trước khi bấm **Điền các ô đã chọn**. Ô đã nhập không được chọn sẵn. Thao tác này yêu cầu xác nhận lại cam đoan và OTP trước khi nộp. Hệ thống không xác minh danh tính công dân.
+* Mở **Thống kê → Hàng chờ thẩm định**. Quản trị viên chọn **Hoạt động theo cán bộ**, cán bộ chọn **Hoạt động của tôi**. Lọc theo 60 phút, hôm nay hoặc 7 ngày gồm hôm nay. Hai khoảng theo ngày tính từ 0 giờ Việt Nam.
+* Trong từng dòng, số lượt lặp lại bằng số lượt ghi kết quả trừ số mã hồ sơ riêng biệt của cán bộ đó trong khoảng đang xem. Cùng hồ sơ có thể được nhiều cán bộ xử lý qua nhiều lần. Số đang giữ và cảnh báo còn tối đa 1 phút tính tại lần cập nhật. Dự báo hàng chờ vẫn dựa trên 60 phút gần nhất. Các số này phản ánh khối lượng, không đo chất lượng thẩm định.
+
+## V10.1 và V10.2
+
+* Ở bước 3 của thí sinh hoặc ô chọn ảnh OCR của cán bộ, chọn JPG/PNG rồi bấm **Căn thẳng và tăng tương phản**. Bản xem trước tạo trên trình duyệt, chỉ đổi đầu vào OCR khi bấm **Dùng bản đã xử lý**. Đổi ảnh sẽ xóa gợi ý và tọa độ cũ. Chọn **Dùng lại ảnh gốc** để quay lại.
+* Ảnh chỉ xoay khi có dấu hiệu đủ rõ trong khoảng 3–12° theo một trong hai chiều. Bản đọc có cạnh tối đa 3.200 px, khoảng 6 megapixel và tối đa 10 MB. Luôn đối chiếu lại ảnh gốc trước khi điền. Chứng từ lưu trong kho giữ nguyên.
+* [Rà soát trùng hồ sơ](Docs/V6_1_DUPLICATES.md) bổ sung tệp trùng nội dung vào bảng của cán bộ và luồng chuyển quản trị viên. Chỉ đối chiếu trong một đợt trên các phiên bản hiện hành. Dùng cùng tệp chưa đủ để kết luận gian lận.
+
+## V9.9 và V10.0
+
+* Cán bộ có thể kiểm tra ảnh JPG/PNG tại trình duyệt trước khi đọc. Góc nghiêng ước lượng dựa trên độ thẳng hàng của nét tối trong khoảng ±12°. Ảnh ít dòng, chữ viết tay hoặc bảng có nền đậm có thể cho cảnh báo sai. Không đổi ảnh, không tự điền điểm.
+* Chọn tệp rỗng hoặc JPG lỗi rồi thử lại với ảnh mẫu. Có thể dừng lượt OCR. Giữ nguyên giới hạn ảnh và kiểm tra ở máy chủ. Xem hướng dẫn chẩn đoán Windows phía trên nếu ứng dụng thoát.
+* Phiếu thí sinh có lối tắt tới lỗi ở bước hiện tại, sau đó tới lỗi đầu tiên còn lại. Lưu ý bổ sung không chặn OTP. Thử ngày 2008-02-30 rồi sửa thành 2008-02-29.
+* Thẩm định tập trung hiển thị số ô thay đổi, cho phép hoàn tác và hỏi lại khi đóng hoặc nhấn Escape. Đưa vào nháp trước khi đổi tệp. Vẫn phải lưu nháp thẩm định để phục hồi sau tải lại.
+
 ## V9.7 và V9.8
 
 * **Thiết bị đăng nhập** trong trang hồ sơ hiển thị các phiên còn hiệu lực của cùng hồ sơ trong cùng đợt trên máy chủ này. Tên thiết bị được suy ra từ trình duyệt. Có thể kết thúc từng phiên hoặc tất cả phiên khác. Nếu đang nhập phiếu, lưu nháp và đóng biểu mẫu trước.
@@ -36,7 +111,7 @@
 * Sau mỗi lần đổi thành công, lưu mã tra cứu mới. Mật khẩu cũ và mã tra cứu cũ hết hiệu lực. Ứng dụng kết thúc các phiên của đúng hồ sơ trên máy chủ đang chạy. Đăng nhập lại bằng mật khẩu mới. Phiếu đã nộp và bản nháp đã lưu được giữ nguyên.
 * Hồ sơ chưa có tài khoản vẫn dùng mã tra cứu cũ. Từ V9.8, quản trị viên có thể hỗ trợ khôi phục sau khi đối chiếu thủ công. Không dùng thông tin thật.
 
-## Chạy thử nhanh V9.8
+## Chạy thử nhanh V12.0
 
 Quản trị viên vào **Tổng quan → Theo dõi đăng ký thí sinh** để xem [cảnh báo theo đợt, cách đọc số lượt và hướng dẫn kiểm thử V9.3](Docs/V9_3_REGISTRATION_WATCH.md).
 

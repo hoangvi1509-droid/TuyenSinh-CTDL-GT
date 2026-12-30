@@ -105,6 +105,7 @@ public sealed partial class SqliteWorkspaceStore
             ("$m",now.ToUnixTimeMilliseconds()),("$j",JsonSerializer.Serialize(data)));
         Activity(c,t,lease.Hold,"Chuyển trưởng ban duyệt",now);RemoveLease(c,t,lease);
         t.Commit();
+        notices.Changed(IntakeId,result.Id);
         return new(original,original.Workspace.Find(result.Id)!){AwaitingLead=true};
     }
 
@@ -163,5 +164,6 @@ public sealed partial class SqliteWorkspaceStore
         if(close.ExecuteNonQuery()!=1)throw new InvalidOperationException("Đề xuất đã được xử lý.");
         Activity(c,t,reviewer with {Officer=officer},approve?"Trưởng ban duyệt":"Trả thẩm định lại",now);
         t.Commit();
+        notices.Changed(IntakeId,a.Id);
     }
 }

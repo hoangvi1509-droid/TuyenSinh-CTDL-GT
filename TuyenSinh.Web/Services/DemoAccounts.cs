@@ -20,7 +20,10 @@ public sealed partial class DemoAccounts
 {
     private sealed record Account(string Name, string Role, byte[] Salt, byte[] Hash);
     private sealed record Session(string Id, string Name, string Role, CandidateIdentity? Candidate, DateTimeOffset Until,int Intake,long GrantVersion,string Device="")
-    { public Guid Reference {get;}=Guid.NewGuid(); }
+    {
+        public Guid Reference {get;}=Guid.NewGuid();
+        public long NoticesRead {get;set;}
+    }
     private readonly List<Account> accounts = new();
     private readonly List<Session> sessions = new();
     private readonly object gate = new();

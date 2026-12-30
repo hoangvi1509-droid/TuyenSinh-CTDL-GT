@@ -3,7 +3,7 @@ using System.Text;
 
 namespace TuyenSinh.Core;
 
-public enum Similarity { SameNameAndBirth, NameTypo, SwappedDate }
+public enum Similarity { SameNameAndBirth, NameTypo, SwappedDate, SharedDocument, SimilarImage }
 
 /// <summary>Flags for human review only. A shared phone number or name is never sufficient.</summary>
 public static class DuplicateScreening

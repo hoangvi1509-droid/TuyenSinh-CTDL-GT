@@ -30,6 +30,270 @@ public class AuthorizationTests
     private static Applicant Form(string id,string phone){var f=Exam2026.Sample();f.Identity="CC-MAU-"+id;var y=f.Years[2];return new(id,"Thí sinh giả lập", "Nhóm A",y.Marks[0]??0,y.Marks[1]??0,y.Marks[2]??0,false,Registration:new("2008-01-01",y.School,phone,RegistrationRules.NoPriority,f));}
     private static DemoPhoneVerification Otp(string id,string phone){var otp=new DemoPhoneVerification();string c=otp.Issue("Demo@12345",id,phone);Assert.IsTrue(otp.Confirm(c,id,phone));return otp;}
     private long Empty(){var saved=store.LoadOrCreate();long v=store.Save(new AdmissionWorkspace(),saved.Version,true);CreateReceipts();return v;}
+    private static AdmissionPlan SelectionPlan()=>new(0,new(18.25m,5.5m),false,[new("AT","An toàn mẫu",1,18.75m),new("KT","Kỹ thuật mẫu",1,19)]);
+    private (ClaimsPrincipal A,ClaimsPrincipal B,ClaimsPrincipal Admin,long Run) ReadyToPublish()
+    {
+        var version=Empty();var a=One();var b=Two();var admin=Admin();
+        var ws=new AdmissionWorkspace();
+        ws.Add(new Applicant(id1,"Nguyễn Thí Sinh","Nhóm A",9,9,9,true));
+        ws.Add(new Applicant(id2,"Trần Dự Bị","Nhóm A",8,8,8,true));
+        ws.ReviewNext();ws.ReviewNext();
+        store.Save(ws,version);
+        var plan=store.SavePlan(admin,accounts,SelectionPlan());
+        store.SaveChoices(a,accounts,plan.Version,1,0,["AT"]);
+        store.SaveChoices(b,accounts,plan.Version,1,0,["AT"]);
+        plan=store.SavePlan(admin,accounts,plan with {Locked=true});
+        var run=store.SimulateSelection(admin,accounts,plan.Version);
+        Assert.AreEqual(1,run.Result.Placed);
+        return (a,b,admin,store.SaveRound(admin,accounts,run));
+    }
+
+    [TestMethod] public void RoundApprovalAndPublicationAreSeparateAndBoundToIntake()
+    {
+        var (a,b,admin,id)=ReadyToPublish();
+        var staff=Staff();
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.RoundHistory(a,accounts));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.LoadRound(a,accounts,id));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.AdvanceRound(staff,accounts,id,false));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.AdvanceRound(admin,accounts,id,true));
+        store.AdvanceRound(admin,accounts,id,false);
+        Assert.IsNull(store.MyDecision(a,accounts));
+        Assert.AreEqual(1,store.RoundHistory(staff,accounts).Runs.Single().Stage);
+        store.AdvanceRound(admin,accounts,id,true);
+        Assert.AreEqual(id1,store.MyDecision(a,accounts)!.Original.Id);
+        Assert.AreEqual(SeatState.Waiting,store.MyDecision(b,accounts)!.State);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.AdvanceRound(admin,accounts,id,true));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SavePlan(admin,accounts,store.StaffPlan(admin,accounts)));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.OfferVacancies(staff,accounts,id));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.MyDecision(staff,accounts));
+        var other=store.SaveIntake(store.CurrentIntake() with {Id=-1,Name="Đợt kiểm tra",Revision=0},"admin");
+        var sibling=store.ForIntake(other.Id);
+        var peer=accounts.SignIn("admin","QuanTri!Demo22",other.Id)!;
+        Assert.AreEqual(0,sibling.RoundHistory(peer,accounts).Runs.Length);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.AdvanceRound(peer,accounts,id,true));
+    }
+
+    [TestMethod] public void WithdrawalFillsExactlyOneVacancyAndCannotBeReplayed()
+    {
+        var (a,b,admin,id)=ReadyToPublish();
+        store.AdvanceRound(admin,accounts,id,false);
+        store.AdvanceRound(admin,accounts,id,true);
+        Assert.AreEqual(0,store.OfferVacancies(admin,accounts,id));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.ReplyToSeat(b,accounts,id,0,true));
+        store.ReplyToSeat(a,accounts,id,1,false);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.ReplyToSeat(a,accounts,id,1,true));
+        Assert.AreEqual(1,store.OfferVacancies(admin,accounts,id));
+        Assert.AreEqual(0,store.OfferVacancies(admin,accounts,id));
+        var extra=store.MyDecision(b,accounts)!;
+        Assert.AreEqual(2,extra.Round);Assert.AreEqual("AT",extra.Track);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.ReplyToSeat(b,accounts,id,1,false));
+        store.ReplyToSeat(b,accounts,id,2,true);
+        Assert.AreEqual(SeatState.Accepted,store.MyDecision(b,accounts)!.State);
+        Assert.AreEqual(SeatState.Declined,store.MyDecision(a,accounts)!.State);
+        Assert.AreEqual("AT",store.LoadRound(admin,accounts,id).Result.Rows.Single(x=>x.Id==id1).Track);
+        Assert.IsNull(store.LoadRound(admin,accounts,id).Result.Rows.Single(x=>x.Id==id2).Track);
+        var current=store.LoadOrCreate();Assert.IsTrue(current.Workspace.CheckInvariant());
+        store.Save(new AdmissionWorkspace(),current.Version,true);
+        var clean=store.RoundHistory(admin,accounts);
+        Assert.AreEqual(0,clean.Decisions.Length);Assert.AreEqual(0,clean.Runs.Length);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.MyDecision(b,accounts));
+    }
+
+    [TestMethod] public void CannotPublishAnOutdatedOrModifiedRun()
+    {
+        var (a,b,admin,id)=ReadyToPublish();
+        var run=store.LoadRound(admin,accounts,id);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SaveRound(admin,accounts,run with {Result=run.Result with {Placed=0}}));
+        store.AdvanceRound(admin,accounts,id,false);
+        var ws=store.LoadOrCreate();store.Save(ws.Workspace,ws.Version);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.AdvanceRound(admin,accounts,id,true));
+        Assert.IsNull(store.MyDecision(b,accounts));
+        var plan=store.SavePlan(admin,accounts,run.Plan with {Locked=false});
+        var opened=store.SimulateSelection(admin,accounts,plan.Version);
+        var openId=store.SaveRound(admin,accounts,opened);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.AdvanceRound(admin,accounts,openId,false));
+        store.SaveChoices(a,accounts,plan.Version,1,1,["KT"]);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SaveRound(admin,accounts,opened));
+    }
+
+    [TestMethod] public void ConcurrentCandidateRepliesCommitOnlyOneAnswer()
+    {
+        var (a,_,admin,id)=ReadyToPublish();
+        store.AdvanceRound(admin,accounts,id,false);store.AdvanceRound(admin,accounts,id,true);
+        int writes=0;
+        Parallel.ForEach(new[]{true,false},accept=>{
+            try{store.ReplyToSeat(a,accounts,id,1,accept);Interlocked.Increment(ref writes);}
+            catch(InvalidOperationException){}
+        });
+        Assert.AreEqual(1,writes);
+        Assert.IsTrue(store.MyDecision(a,accounts)!.State is SeatState.Accepted or SeatState.Declined);
+    }
+    [TestMethod] public void SelectionRequiresCorrectRoleSessionAndIntake()
+    {
+        Empty();
+        var staff=Staff();var admin=Admin();var one=One();
+        var other=accounts.SignIn("admin","QuanTri!Demo22",1)!;
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.SavePlan(staff,accounts,SelectionPlan()));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.SavePlan(other,accounts,SelectionPlan()));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.StaffPlan(one,accounts));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.SimulateSelection(one,accounts,1));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.MyChoices(admin,accounts));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.MyChoices(one,accounts));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SimulateSelection(staff,accounts,0));
+        var saved=store.SavePlan(admin,accounts,SelectionPlan());
+        Assert.AreEqual(18.75m,store.StaffPlan(staff,accounts).Tracks[0].Floor);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SavePlan(admin,accounts,SelectionPlan()));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SavePlan(admin,accounts,saved with {Tracks=[saved.Tracks[0]]}));
+        accounts.Revoke(staff);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.SimulateSelection(staff,accounts,saved.Version));
+    }
+    [TestMethod] public void ChoicesArePersonalVersionedAndDoNotMutateQueue()
+    {
+        long v=Empty();
+        var one=One();var two=Two();
+        var firstSave=portal.Submit(one,v,Form(id1,first.Identity.Phone),Otp(id1,first.Identity.Phone));
+        var saved=portal.Submit(two,firstSave.Version,Form(id2,second.Identity.Phone),Otp(id2,second.Identity.Phone));
+        var plan=store.SavePlan(Admin(),accounts,SelectionPlan());
+        var before=store.MyChoices(one,accounts);
+        Assert.IsTrue(before.CanEdit);
+        Assert.ThrowsException<ArgumentException>(()=>store.SaveChoices(one,accounts,plan.Version,before.Revision,0,["AT","AT"]));
+        var choices=store.SaveChoices(one,accounts,plan.Version,before.Revision,0,["KT","AT"]);
+        Assert.AreEqual(1L,choices.Choices.Version);
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SaveChoices(one,accounts,plan.Version,before.Revision,0,["AT"]));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SaveChoices(one,accounts,plan.Version,before.Revision+1,1,["AT"]));
+        Assert.AreEqual(0,store.MyChoices(two,accounts).Choices.Codes.Length);
+        var run=store.SimulateSelection(Staff(),accounts,plan.Version);
+        Assert.AreEqual(saved.Version,run.StoreVersion);
+        Assert.AreEqual(0,run.Result.Placed);
+        CollectionAssert.AreEqual(new[]{"KT","AT"},run.Result.Rows.Single(x=>x.Id==id1).Choices);
+        Assert.AreEqual(saved.Version,store.LoadOrCreate().Version);
+        Assert.IsTrue(store.LoadOrCreate().Workspace.CheckInvariant());
+        store.SaveChoices(one,accounts,plan.Version,before.Revision,1,[]);
+        Assert.AreEqual(0,store.MyChoices(one,accounts).Choices.Codes.Length);
+    }
+    [TestMethod] public void SelectionPlansAreIsolatedAndResetOnlyClearsChoices()
+    {
+        long v=Empty();var one=One();var admin=Admin();
+        var submitted=portal.Submit(one,v,Form(id1,first.Identity.Phone),Otp(id1,first.Identity.Phone));
+        var plan=store.SavePlan(admin,accounts,SelectionPlan());
+        var rev=store.MyChoices(one,accounts).Revision;
+        store.SaveChoices(one,accounts,plan.Version,rev,0,["AT"]);
+        var other=store.SaveIntake(store.CurrentIntake() with {Id=-1,Name="Đợt thử riêng",Revision=0},"admin");
+        var sibling=store.ForIntake(other.Id);
+        var otherAdmin=accounts.SignIn("admin","QuanTri!Demo22",other.Id)!;
+        Assert.AreEqual(0L,sibling.StaffPlan(otherAdmin,accounts).Version);
+        sibling.SavePlan(otherAdmin,accounts,SelectionPlan() with {Locked=true});
+        Assert.IsFalse(store.StaffPlan(admin,accounts).Locked);
+        store.Save(new AdmissionWorkspace(),submitted.Version,true);
+        Assert.AreEqual(plan.Version,store.StaffPlan(admin,accounts).Version);
+        Assert.IsTrue(sibling.StaffPlan(otherAdmin,accounts).Locked);
+        using var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=Path.Combine(dir,"demo.sqlite3"),Mode=SqliteOpenMode.ReadOnly}.ToString());
+        db.Open();
+        using var cmd=db.CreateCommand();
+        cmd.CommandText="SELECT COUNT(*) FROM selection_choices";
+        Assert.AreEqual(0L,Convert.ToInt64(cmd.ExecuteScalar()));
+    }
+    [TestMethod] public void ConfigurationAndIntakeLocksBlockStaleWrites()
+    {
+        long v=Empty();var one=One();var admin=Admin();
+        portal.Submit(one,v,Form(id1,first.Identity.Phone),Otp(id1,first.Identity.Phone));
+        var plan=store.SavePlan(admin,accounts,SelectionPlan());
+        var rev=store.MyChoices(one,accounts).Revision;
+        store.SaveChoices(one,accounts,plan.Version,rev,0,["AT"]);
+        var locked=store.SavePlan(admin,accounts,plan with {Locked=true});
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SimulateSelection(admin,accounts,plan.Version));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SaveChoices(one,accounts,plan.Version,rev,1,[]));
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SaveChoices(one,accounts,locked.Version,rev,1,[]));
+        var open=store.SavePlan(admin,accounts,locked with {Locked=false});
+        store.SaveIntake(store.CurrentIntake() with {Enabled=false},"admin");
+        Assert.ThrowsException<InvalidOperationException>(()=>store.SaveChoices(one,accounts,open.Version,rev,1,[]));
+        Assert.AreEqual("AT",store.MyChoices(one,accounts).Choices.Codes.Single());
+    }
+    [TestMethod] public void NoticeOnlyAfterCommitAndNotOnIdempotentReplay()
+    {
+        long v=Empty();
+        var one=One();var staff=Staff();
+        using var listener=store.SubscribeNotices(staff,accounts);
+        var request=Guid.NewGuid();
+        var form=Form(id1,first.Identity.Phone);
+        Assert.ThrowsException<InvalidOperationException>(()=>portal.Submit(one,v,form,new(),requestId:request,firstSubmission:true));
+        Assert.IsFalse(listener.Changes.TryRead(out _));
+        var saved=portal.Submit(one,v,form,Otp(id1,first.Identity.Phone),requestId:request,firstSubmission:true);
+        Assert.IsTrue(listener.Changes.TryRead(out _));
+        var replay=portal.Submit(one,v,form,new(),requestId:request,firstSubmission:true);
+        Assert.AreEqual(saved.Receipt,replay.Receipt);
+        Assert.IsFalse(listener.Changes.TryRead(out _));
+        var message=store.ReadNotices(staff,accounts).Items.Single();
+        Assert.AreEqual("Phiếu mới · "+id1,message.Text);
+        Assert.IsFalse(message.Text.Contains(first.Identity.Phone));
+    }
+    [TestMethod] public void CandidateGetsOwnPublishedResultButNoClaimOrStaffNote()
+    {
+        long v=Empty();
+        var one=One();var two=Two();var staff=Staff();
+        using var own=store.SubscribeNotices(one,accounts);
+        using var other=store.SubscribeNotices(two,accounts);
+        var saved=portal.Submit(one,v,Form(id1,first.Identity.Phone),Otp(id1,first.Identity.Phone));
+        var flow=new StaffReviewWorkflow(store,accounts);
+        var hold=flow.ClaimNext(staff);
+        Assert.IsFalse(own.Changes.TryRead(out _));
+        Assert.AreEqual(0,store.ReadNotices(one,accounts).Items.Count);
+        var done=flow.Complete(staff,saved.Version,hold.Token,id1,1,new ReviewDocuments(null,null),"Ghi chú riêng");
+        Assert.IsTrue(own.Changes.TryRead(out _));
+        Assert.IsFalse(other.Changes.TryRead(out _));
+        var row=store.ReadNotices(one,accounts).Items.Single();
+        StringAssert.Contains(row.Text,"Cần bổ sung");
+        Assert.IsFalse(row.Text.Contains("Ghi chú riêng")||row.Text.Contains("canbo")||row.Text.Contains(id1));
+        Assert.AreEqual(0,store.ReadNotices(two,accounts).Items.Count);
+        portal.Supplement(one,done.Saved.Version,"Bổ sung mẫu");
+        var list=store.ReadNotices(staff,accounts);
+        Assert.AreEqual(2,list.Items.Count);
+        Assert.AreEqual("Bổ sung chứng từ · "+id1,list.Items[0].Text);
+    }
+    [TestMethod] public void NoticeReadMarkerIsSessionScopedAndDoesNotSwallowNewerReceipts()
+    {
+        var v=Empty();var staff=Staff();var another=Staff();
+        using var listener=store.SubscribeNotices(staff,accounts);
+        var firstSave=portal.Submit(One(),v,Form(id1,first.Identity.Phone),Otp(id1,first.Identity.Phone));
+        var shown=store.ReadNotices(staff,accounts);
+        portal.Submit(Two(),firstSave.Version,Form(id2,second.Identity.Phone),Otp(id2,second.Identity.Phone));
+        Assert.IsTrue(listener.Changes.TryRead(out _));
+        Assert.IsFalse(listener.Changes.TryRead(out _));
+        store.MarkNoticesRead(staff,accounts,shown);
+        var latest=store.ReadNotices(staff,accounts);
+        Assert.AreEqual(1,latest.Unread);
+        Assert.AreEqual("Phiếu mới · "+id2,latest.Items[0].Text);
+        Assert.AreEqual(2,store.ReadNotices(another,accounts).Unread);
+        store.MarkNoticesRead(staff,accounts,latest);
+        store.MarkNoticesRead(staff,accounts,shown);
+        Assert.AreEqual(0,store.ReadNotices(staff,accounts).Unread);
+    }
+    [TestMethod] public void NoticeAccessEndsWithSessionOrGrantAndCannotCrossIntakes()
+    {
+        var other=accounts.SignIn("admin","QuanTri!Demo22",1)!;
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.ReadNotices(other,accounts));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.SubscribeNotices(other,accounts));
+        var actor=Staff();accounts.Revoke(actor);
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.ReadNotices(actor,accounts));
+        var one=One();
+        using var channel=store.SubscribeNotices(one,accounts);
+        store.Save(new AdmissionWorkspace(),store.LoadOrCreate().Version,true);
+        Assert.IsTrue(channel.Changes.TryRead(out _));
+        Assert.ThrowsException<UnauthorizedAccessException>(()=>store.ReadNotices(one,accounts));
+    }
+    [TestMethod] public void IntakeWakeupsAreIsolatedAndDisposalStopsDelivery()
+    {
+        var hub=new NoticeHub();
+        using var a=hub.Listen(1,"same",Guid.NewGuid());
+        using var b=hub.Listen(2,"same",Guid.NewGuid());
+        using var desk=hub.Listen(1,null,Guid.NewGuid());
+        hub.Changed(1,"same");
+        Assert.IsTrue(a.Changes.TryRead(out _));
+        Assert.IsFalse(b.Changes.TryRead(out _));Assert.IsFalse(desk.Changes.TryRead(out _));
+        a.Dispose();hub.Changed(1,"same");
+        Assert.IsFalse(a.Changes.TryRead(out _));
+        Assert.IsTrue(a.Changes.Completion.IsCompleted);
+    }
     [TestMethod] public void LoginRejectsWrongOrUnknownCredentials(){Assert.IsNull(accounts.SignIn("thisinh01","wrong"));Assert.IsNull(accounts.SignIn("thisinh01","ThiSinh01!Demo"));Assert.IsNull(accounts.SignIn("thisinh02","ThiSinh02!Demo"));Assert.IsNull(accounts.SignIn("nobody","ThiSinh01!Demo"));Assert.IsTrue(accounts.IsActive(One()));}
     [TestMethod] public void RolesAndAdministrativePermissionsAreDistinct(){var candidate=One();var staff=Staff();var admin=Admin();Assert.AreEqual(id1,accounts.RequireCandidate(candidate).ApplicantId);Assert.ThrowsException<UnauthorizedAccessException>(()=>accounts.RequireStaff(candidate));Assert.ThrowsException<UnauthorizedAccessException>(()=>accounts.RequireCandidate(staff));accounts.RequireStaff(staff);accounts.RequireStaff(admin);Assert.ThrowsException<UnauthorizedAccessException>(()=>accounts.RequireAdmin(staff));accounts.RequireAdmin(admin);}
     [TestMethod] public void AnonymousAndForgedPrincipalCannotPass(){var anonymous=new ClaimsPrincipal(new ClaimsIdentity());var fake=new ClaimsPrincipal(new ClaimsIdentity(new[]{new Claim(ClaimTypes.NameIdentifier,"admin"),new Claim(ClaimTypes.Role,AdmissionRoles.Admin),new Claim(AdmissionRoles.SessionClaim,"fake")},"fake"));Assert.IsFalse(accounts.IsActive(anonymous));Assert.ThrowsException<UnauthorizedAccessException>(()=>accounts.RequireAdmin(fake));Assert.ThrowsException<UnauthorizedAccessException>(()=>portal.Load(anonymous));}

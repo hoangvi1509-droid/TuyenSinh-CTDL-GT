@@ -11,6 +11,19 @@ public sealed record FormChecklistItem(int Step,string Field,string Message,bool
 /// Does not decide eligibility or consult other candidates' records.</summary>
 public static class CandidateFormChecklist
 {
+    // Prefer the step being filled in. A reminder alone must never interrupt OTP.
+    public static FormChecklistItem? NextRequired(IReadOnlyList<FormChecklistItem> items,int step)
+    {
+        FormChecklistItem? first=null;
+        foreach(var item in items)
+        {
+            if(!item.BlocksReview)continue;
+            if(item.Step==step)return item;
+            first??=item;
+        }
+        return first;
+    }
+
     public static List<FormChecklistItem> Inspect(CandidateDraft draft,string phone)
     {
         var items=new List<FormChecklistItem>();

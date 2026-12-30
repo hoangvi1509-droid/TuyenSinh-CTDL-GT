@@ -16,6 +16,7 @@
     @if(!string.IsNullOrWhiteSpace(status) && !formOpen){<p class="notice" role="status">@status</p>}
     @if(view is not null && identity is not null)
     {
+        <LiveNotices Store="Store" Actor="actor" CanUpdate="@(!formOpen)" Update="Refresh" />
         @if (!formOpen)
         {
         <section class="panel portal-progress"><h2>@Ui.Chip("activity","amber","chip--sm")Tiến độ hồ sơ</h2><p>Bấm Cập nhật tiến độ để xem kết quả mới nhất từ cán bộ.</p>
@@ -67,6 +68,11 @@
         else if(intake is not null && !intake.Accepts(DateTimeOffset.UtcNow)){<p>Đợt này hiện không nhận phiếu mới. Bạn vẫn có thể tra cứu hồ sơ đã nộp.</p>}
         else{<p>Bạn chưa nộp phiếu đăng ký.</p><button @onclick="BeginNew" disabled="@formOpen">Bắt đầu điền phiếu</button>}
         </section>
+        @if(view.Applicant is { } optionFile && optionFile.Status!=FileStatus.Archived)
+        {
+            <CandidateOutcome Store="Store" Actor="actor" @key="(nameof(CandidateOutcome),optionFile.Id,optionFile.Revision)" />
+            <CandidateChoices Store="Store" Actor="actor" @key="(optionFile.Id,view.Version)" />
+        }
         }
         @if(formOpen)
         {
@@ -74,7 +80,9 @@
             var corrections=CurrentCorrections();
             int blocking=checklist.Count(x=>x.BlocksReview);
             int reminders=checklist.Count-blocking;
-            <section class="panel wizard-header"><h2 tabindex="-1" @ref="stepHeading">Phiếu đăng ký · Bước @step/5</h2><p>@StepNames[step-1]</p><progress max="5" value="@step" aria-label="Bước nhập phiếu"></progress>
+            var nextRequired=CandidateFormChecklist.NextRequired(checklist,step);
+            int completeSteps=4-checklist.Where(x=>x.BlocksReview).Select(x=>x.Step).Distinct().Count();
+            <section class="panel wizard-header guided-steps"><h2 tabindex="-1" @ref="stepHeading">Phiếu đăng ký · Bước @step/5</h2><p>@StepNames[step-1]</p><progress max="5" value="@step" aria-label="Bước nhập phiếu"></progress>
                 <ol class="wizard-track" aria-label="Chuyển bước nhập phiếu">
                     @for(int i=1;i<=5;i++)
                     {
@@ -86,7 +94,29 @@
                     }
                 </ol>
                 <p class="step-hint">@Tips[step-1]</p>
-                <p class="muted" role="status">@draftStatus</p>
+                <div class="form-next" aria-label="Hướng dẫn nhập phiếu" role="group">
+                    <div>
+                        <small>@completeSteps/4 bước nhập đủ thông tin</small>
+                        @if(nextRequired is not null)
+                        {
+                            <strong>Bước @nextRequired.Step · @nextRequired.Field</strong>
+                            <span>@nextRequired.Message</span>
+                        }
+                        else if(step!=5){<strong>Đã đủ thông tin. Hãy kiểm tra lại phiếu trước khi nhận mã OTP.</strong>}
+                        else if(DraftVerified()){<strong>Mã OTP đúng. Bấm Nộp phiếu rồi kiểm tra biên nhận.</strong>}
+                        else if(sms.Length>0){<strong>Nhập 6 số trong ô Tin nhắn rồi bấm Xác nhận mã.</strong>}
+                        else{<strong>Kiểm tra lại thông tin bên dưới rồi bấm Nhận mã OTP.</strong>}
+                    </div>
+                    @if(nextRequired is not null)
+                    {
+                        <button type="button" class="secondary small" @onclick="()=>GoToIssue(nextRequired)">Đến ô cần sửa</button>
+                    }
+                    else if(step!=5)
+                    {
+                        <button type="button" class="secondary small" @onclick="()=>MoveTo(5)">Kiểm tra lại phiếu</button>
+                    }
+                </div>
+                <small class="muted" role="status">@draftStatus</small>
             </section>
             @if(corrections.Count>0)
             {
@@ -113,6 +143,10 @@
                         </button>
                     </div>
                 </section>
+            }
+            @if(step==1)
+            {
+                <IdentityReader @key="exam" Current="@(new DemoIdentityCard(approvedIdentity??exam.Identity,name,birth,exam.Sex,exam.Residence))" Applied="ApplyCard" />
             }
             <section class="panel" hidden="@(step != 1)"><h2>@Ui.Chip("user","teal","chip--sm")@(view.Applicant is null?"Thông tin cá nhân":"Sửa phiếu")</h2><div class="fields form-columns"><label>Mã hồ sơ<input value="@identity.ApplicantId" readonly /></label><label>Họ tên<input @bind="name" @bind:event="oninput" maxlength="100" autocomplete="off" /></label><label>Ngày sinh (năm-tháng-ngày)<input @bind="birth" @bind:event="oninput" maxlength="32" placeholder="2008-01-01" /></label><label>Diện ưu tiên<select aria-label="Diện ưu tiên" @bind="priority">@foreach(var p in RegistrationRules.Priorities){<option value="@p">@p</option>}</select></label><label>Số điện thoại<input value="@identity.Phone" readonly /></label></div>
             @if(view.Applicant is null){<div class="actions"><button class="secondary" @onclick="FillSample">Điền nhanh phiếu mẫu</button><button class="secondary" @onclick="FillIncomplete">Điền mẫu: lớp 12 mới có điểm HK I</button></div>}</section>
@@ -286,6 +320,23 @@
     private Task? draftLoop;
     private bool disposed;
     private static readonly string[] StepNames=["Thông tin cá nhân","Sơ tuyển và giấy tờ tùy thân","Quá trình học THPT","Đăng ký ngành và cam đoan","Kiểm tra lại và nộp"];
+    private void ApplyCard(DemoIdentityCard card)
+    {
+        if(!formOpen || step!=1 || identity is null)return;
+        try
+        {
+            var locked=Portal.ApprovedIdentity(actor);
+            if(locked!=approvedIdentity || (locked is not null && locked!=card.Code) ||
+               (exam.Identity.Length>0 && exam.Identity!=card.Code))
+            {status="Mã căn cước đã thay đổi. Hãy nạp lại phiếu.";return;}
+            name=card.Name;birth=card.Birth;exam.Sex=card.Sex;exam.Residence=card.Residence;
+            if(locked is null)exam.Identity=card.Code;
+            ClearOtp();exam.Declaration=false;
+            status=PersistDraft()?"Đã điền thông tin mẫu. Kiểm tra bước 1 và 2 rồi xác nhận lại ở bước 4.":draftStatus;
+        }
+        catch(UnauthorizedAccessException){status="Phiên đã hết hạn. Hãy đăng nhập lại.";}
+        catch(Exception){status="Chưa xác nhận được bản nháp. Kiểm tra lại phiếu và kết nối.";}
+    }
     private void AfterPhoto()
     {
         ClearOtp();exam.Declaration=false;

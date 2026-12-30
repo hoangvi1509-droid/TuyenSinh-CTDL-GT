@@ -15,7 +15,29 @@
             @foreach(var pair in pairs)
             {
                 <details class="duplicate-pair" @key="(pair.Left.Id,pair.Right.Id,pair.EventId)">
-                    <summary>@pair.Reason <strong>@DecisionText(pair)</strong></summary>
+                    <summary>@pair.Reason
+                        @if(pair.Shared is not null && pair.Signal is not (Similarity.SharedDocument or Similarity.SimilarImage))
+                        {
+                            <span> · @(pair.Shared.Visual is null?"Có tệp trùng nội dung":"Có ảnh gần giống") </span>
+                        }
+                        <strong>@DecisionText(pair)</strong></summary>
+                    @if(pair.Shared is { Visual: { } size } photo)
+                    {
+                        <div class="shared-document similar-image">
+                            <strong>Ảnh gần giống · Hai tệp khác dữ liệu gốc</strong>
+                            <p>@pair.Left.Id · @photo.LeftKind · Tệp #@photo.LeftId · @size.LeftWidth × @size.LeftHeight px</p>
+                            <p>@pair.Right.Id · @photo.RightKind · Tệp #@photo.RightId · @size.RightWidth × @size.RightHeight px</p>
+                            <p>Hai ảnh có bố cục và độ sáng từng vùng gần nhau. Ảnh nén lại hoặc giấy tờ cùng mẫu có thể cho kết quả này. Hãy đối chiếu tên, số chứng từ và ngày cấp trước khi kết luận.</p>
+                        </div>
+                    }
+                    else if(pair.Shared is { } shared)
+                    {
+                        <div class="shared-document">
+                            <strong>Trùng nội dung tệp trong cùng đợt</strong>
+                            <p>@pair.Left.Id · @shared.LeftKind ↔ @pair.Right.Id · @shared.RightKind</p>
+                            <p>Hãy kiểm tra người đứng tên và quan hệ gia đình. Hai người có thể dùng chung giấy xác nhận hợp lệ. Nếu chưa rõ, chuyển quản trị viên xác minh.</p>
+                        </div>
+                    }
                     <div class="pair-grid">
                         @foreach(var item in new[]{pair.Left,pair.Right})
                         {

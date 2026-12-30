@@ -114,6 +114,8 @@ public sealed partial class SqliteWorkspaceStore
         EnsureAppeals(c,t);
         EnsureRecovery(c,t);
         EnsureDuplicateChecks(c,t);
+        EnsureSelection(c,t);
+        EnsureRounds(c,t);
         if(IntakeId==0)EnsureDirectory(c,t,sqlServer);
         PurgeExpiredDrafts(c,t);
         StoredWorkspace? stored=null;
@@ -200,7 +202,9 @@ public sealed partial class SqliteWorkspaceStore
         if(workspace.All().Any(a=>previous.Find(a.Id) is null))RequireWindow(c,t);
         if(own is not null){RequireGrant(c,t,own);RequireApprovedIdentity(c,t,own,workspace.Find(own.ApplicantId)?.Registration?.Form2026?.Identity);PurgeExpiredDrafts(c,t);CheckDraftTag(c,t,own.ApplicantId,draftTag);EraseDraft(c,t,own.ApplicantId);}
         WriteSnapshot(c,t,previous,workspace,snapshot,expectedVersion,reset,own,request);
-        t.Commit();return checked(expectedVersion+1);
+        t.Commit();
+        if(reset || request is not null)notices.Changed(IntakeId,reset:reset);
+        return checked(expectedVersion+1);
     }
 
     // New applicants share a queue, not a draft. Read the queue after obtaining the writer lock.
@@ -227,13 +231,15 @@ public sealed partial class SqliteWorkspaceStore
         EraseDraft(c,t,own.ApplicantId);
         WriteSnapshot(c,t,current.Workspace,next,snapshot,current.Version,false,own,request);
         var receipt=ReadReceipt(c,t,own,request)??throw new InvalidOperationException("Chưa thể xác nhận biên nhận.");
-        t.Commit();return receipt;
+        t.Commit();
+        notices.Changed(IntakeId);
+        return receipt;
     }
 
     private void WriteSnapshot(DbConnection c,DbTransaction t,AdmissionWorkspace previous,AdmissionWorkspace workspace,
         string snapshot,long expectedVersion,bool reset,CandidateIdentity? own,SubmissionRequest? request)
     {
-        if(reset){Execute(c,t,"DELETE FROM candidate_roster WHERE intake_id=$i",("$i",IntakeId));using var erase=Command(c,t,"DELETE FROM appeal_cases; DELETE FROM edit_history; DELETE FROM submission_receipts; DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM review_waiters; DELETE FROM review_opinions; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
+        if(reset){Execute(c,t,"DELETE FROM candidate_roster WHERE intake_id=$i",("$i",IntakeId));using var erase=Command(c,t,"DELETE FROM selection_notices; DELETE FROM selection_runs; DELETE FROM selection_choices; DELETE FROM appeal_cases; DELETE FROM edit_history; DELETE FROM submission_receipts; DELETE FROM review_hold; DELETE FROM review_assignments; DELETE FROM review_waiters; DELETE FROM review_opinions; DELETE FROM duplicate_checks; DELETE FROM review_activity; DELETE FROM documents; DELETE FROM candidate_access;");erase.ExecuteNonQuery();}
         else
         {
             ProtectAssignments(c,t,previous,workspace,checked(expectedVersion+1));

@@ -1,0 +1,123 @@
+@inject DemoAccounts Accounts
+@implements IDisposable
+
+<details class="live-notices" data-ready="@(page is not null ? "yes" : "no")">
+    <summary>
+        <span class="notices-title">Thông báo</span>
+        <span class="notices-preview" aria-live="polite" aria-atomic="true">
+            @if(error.Length>0){<span>@error</span>}
+            else if(page is { Unread: >0 } current)
+            {
+                <strong class="notices-count">@current.Unread mới</strong>
+                <span>@current.Items[0].Text</span>
+            }
+            else if(page is not null){<span>Không có thông báo mới</span>}
+        </span>
+    </summary>
+    <div class="notices-body">
+        @if(error.Length>0)
+        {
+            <button type="button" class="small secondary" @onclick="Connect">Thử lại thông báo</button>
+        }
+        else if(page is { } inbox)
+        {
+            <p>@(candidate?"Tiến độ thẩm định của bạn":"Phiếu mới và bổ sung trong đợt này") · 10 cập nhật gần nhất · Giờ Việt Nam</p>
+            @if(inbox.Items.Count==0){<p>Chưa có cập nhật.</p>}
+            else
+            {
+                <ol>
+                    @foreach(var item in inbox.Items)
+                    {
+                        <li @key="item.Sequence" class="@(item.Sequence>inbox.ReadThrough?"is-new":null)">
+                            <div>@item.Text</div>
+                            <small>Phiếu v@(item.Revision) · @item.At.ToOffset(Intake.Vietnam).ToString("dd/MM/yyyy HH:mm:ss")</small>
+                        </li>
+                    }
+                </ol>
+                <div class="actions">
+                    @if(CanUpdate)
+                    {
+                        <button type="button" class="small notice-update" @onclick="Update">@(candidate?"Xem tiến độ mới":"Cập nhật hàng chờ")</button>
+                    }
+                    @if(inbox.Unread>0)
+                    {
+                        <button type="button" class="small secondary notice-read" @onclick="()=>MarkRead(inbox)">Đánh dấu đã đọc</button>
+                    }
+                </div>
+            }
+        }
+    </div>
+</details>
+
+@code {
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=null!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=null!;
+    [Parameter] public bool CanUpdate {get;set;}
+    [Parameter] public EventCallback Update {get;set;}
+    private NoticeHub.Listener? listener;
+    private NoticePage? page;
+    private bool disposed;
+    private bool candidate=>Actor.IsInRole(AdmissionRoles.Candidate);
+    private string error="";
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if(!firstRender)return;
+        Connect();
+        StateHasChanged();
+    }
+    private void Connect()
+    {
+        if(disposed)return;
+        try
+        {
+            // Subscribe first. A commit during the initial read is picked up by the channel.
+            if(listener is null)
+            {
+                listener=Store.SubscribeNotices(Actor,Accounts);
+                _=ListenAsync(listener);
+            }
+            page=Store.ReadNotices(Actor,Accounts);
+            error="";
+        }
+        catch(UnauthorizedAccessException)
+        {
+            listener?.Dispose();
+            listener=null;page=null;
+            error="Phiên hết hạn hoặc không còn quyền xem.";
+        }
+        catch(Exception ex) when(ex is System.Data.Common.DbException or InvalidOperationException)
+        {
+            page=null;error="Chưa tải được thông báo. Mở để thử lại.";
+        }
+    }
+    private async Task ListenAsync(NoticeHub.Listener source)
+    {
+        try
+        {
+            while(await source.Changes.WaitToReadAsync().ConfigureAwait(false))
+            {
+                await InvokeAsync(()=>
+                {
+                    if(!disposed && listener==source && source.Changes.TryRead(out _))
+                    {
+                        Connect();
+                        StateHasChanged();
+                    }
+                });
+            }
+        }
+        catch(Exception ex) when(disposed && ex is OperationCanceledException or InvalidOperationException){}
+    }
+    private void MarkRead(NoticePage displayed)
+    {
+        try{Store.MarkNoticesRead(Actor,Accounts,displayed);}
+        catch(UnauthorizedAccessException){Connect();}
+    }
+    public void Dispose()
+    {
+        disposed=true;
+        listener?.Dispose();
+        listener=null;
+    }
+}

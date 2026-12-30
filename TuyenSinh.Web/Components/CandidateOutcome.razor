@@ -1,0 +1,59 @@
+@inject DemoAccounts Accounts
+<section class="panel seat-outcome" hidden="@(seat is null && message.Length==0 && !configured)">
+    <p class="eyebrow">Kết quả xét tuyển · Mô phỏng</p>
+    @if(seat is { } s)
+    {
+        <h2>@SeatDecision.Label(s.State)</h2>
+        @if(s.Track is not null)
+        {
+            <p><strong>@s.Track · @s.Title</strong> · NV@(s.Preference) · Vòng @s.Round · @s.Original.Points điểm</p>
+            @if(s.State==SeatState.Offered)
+            {
+                <p>Bạn chỉ trả lời được một lần. Nếu từ chối, suất này có thể được chuyển cho thí sinh dự bị.</p>
+                @if(answer is null)
+                {
+                    <div class="actions"><button class="seat-yes" @onclick="()=>answer=true">Nhận suất nhập học</button>
+                    <button class="secondary" @onclick="()=>answer=false">Từ chối suất</button></div>
+                }
+                else
+                {
+                    <div class="actions"><button class="seat-reply" @onclick="Reply">@(answer==true?"Xác nhận nhập học":"Xác nhận từ chối")</button>
+                    <button class="secondary" @onclick="()=>answer=null">Quay lại</button></div>
+                }
+            }
+            @if(s.RepliedAt is { } whenReplied){<p>Đã ghi nhận lúc @whenReplied.ToOffset(Intake.Vietnam).ToString("HH:mm dd/MM/yyyy") (giờ Việt Nam).</p>}
+            @if(s.State!=SeatState.Declined){<a class="seat-letter" href="/selection/letter.pdf" data-enhance-nav="false" download>Tải giấy báo PDF mẫu</a>}
+        }
+        else
+        {
+            <p>@s.Original.Explanation</p>
+            @if(s.State==SeatState.Waiting){<p>Hãy kiểm tra lại khi có vòng bổ sung. Vị trí dự bị chưa đảm bảo có suất.</p>}
+        }
+    }
+    else if(configured){<p>Chưa có kết quả được công bố cho hồ sơ của bạn.</p>}
+    <p role="status">@message</p>
+    <button class="small secondary seat-refresh" @onclick="Load">Cập nhật kết quả xét tuyển</button>
+</section>
+
+@code {
+    [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=null!;
+    [Parameter,EditorRequired] public ClaimsPrincipal Actor {get;set;}=null!;
+    private SeatDecision? seat;
+    private bool? answer;
+    private string message="";
+    private bool configured;
+    protected override void OnInitialized()=>Load();
+    private void Load()=>Attempt(()=>Store.MyDecision(Actor,Accounts));
+    private void Reply()
+    {
+        if(seat is { } s && answer is bool accept)Attempt(()=>Store.ReplyToSeat(Actor,Accounts,s.RunId,s.Round,accept));
+    }
+    private void Attempt(Func<SeatDecision?> action)
+    {
+        answer=null;message="";
+        try{seat=action();configured=true;}
+        catch(UnauthorizedAccessException){seat=null;message="Vui lòng đăng nhập lại.";}
+        catch(InvalidOperationException ex){seat=null;message=ex.Message;}
+        catch(System.Data.Common.DbException){seat=null;message="Chưa xác định được trạng thái. Hãy cập nhật kết quả trước khi thao tác lại.";}
+    }
+}

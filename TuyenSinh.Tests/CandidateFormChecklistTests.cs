@@ -7,6 +7,19 @@ namespace TuyenSinh.Tests;
 [TestClass]
 public class CandidateFormChecklistTests
 {
+    [TestMethod] public void NextRequiredPrefersCurrentStepThenEarliestOutstandingError()
+    {
+        FormChecklistItem[] rows=[new(1,"Ngày sinh",""),new(3,"Lưu ý","",false),new(3,"Trường",""),new(3,"Toán","")];
+        Assert.AreSame(rows[2],CandidateFormChecklist.NextRequired(rows,3));
+        Assert.AreSame(rows[0],CandidateFormChecklist.NextRequired(rows,2));
+        Assert.AreSame(rows[0],CandidateFormChecklist.NextRequired(rows,5));
+    }
+    [TestMethod] public void OptionalNotesAndCompletedFormDoNotBlockReview()
+    {
+        Assert.IsNull(CandidateFormChecklist.NextRequired([new(3,"Lưu ý","",false)],3));
+        Assert.IsNull(CandidateFormChecklist.NextRequired([],5));
+    }
+
     private const string Phone="0900000001";
     private static CandidateDraft Sample()=>new("Thí sinh mẫu","2008-01-01","Nhóm A",RegistrationRules.NoPriority,Exam2026.Sample(),1);
     private static List<FormChecklistItem> Inspect(CandidateDraft d)=>CandidateFormChecklist.Inspect(d,Phone);

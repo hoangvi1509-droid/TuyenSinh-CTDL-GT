@@ -3,17 +3,34 @@
 @inject LocalOcrService Ocr
 @implements IDisposable
 <button class="secondary open-focus" @onclick="()=>Open(null)">Kiểm tra tập trung</button>
-<dialog class="focus-desk" aria-labelledby="focus-title" @ref="dialog" @onkeydown="HandleEscape">
+<dialog class="focus-desk" aria-labelledby="focus-title" @ref="dialog">
     @if(opened)
     {
         <header>
             <h2 id="focus-title">Đối chiếu · @Applicant.Name · nộp lần @(Applicant.Revision)</h2>
-            <button class="secondary small" @onclick="Close">Đóng bàn đối chiếu</button>
+            <button class="secondary small focus-close" @onclick="Close">Đóng bàn đối chiếu</button>
         </header>
+        @if(Changed>0)
+        {
+            <div class="focus-unsaved" role="status">
+                <strong>@Changed ô chưa đưa vào nháp</strong>
+                @if(confirmClose)
+                {
+                    <span>Đóng bây giờ sẽ mất các ô vừa sửa.</span>
+                    <button type="button" class="small secondary" @onclick="()=>confirmClose=false">Tiếp tục đối chiếu</button>
+                    <button type="button" class="small secondary" @onclick="ExitDesk">Bỏ thay đổi và đóng</button>
+                }
+                else
+                {
+                    <span>Đưa vào nháp hoặc hoàn tác trước khi đổi tệp.</span>
+                    <button type="button" class="small secondary" @onclick="Undo">Hoàn tác các ô vừa sửa</button>
+                }
+            </div>
+        }
         <div class="focus-columns">
             <div class="focus-source">
                 <label>Giấy tờ gốc
-                    <select @bind="selected" @bind:after="SwitchFile" disabled="@loading">
+                    <select @bind:get="selected" @bind:set="SwitchFile" disabled="@(loading || Changed>0)">
                         @foreach(var d in files){<option value="@d.Id">@d.Kind · @d.Name</option>}
                     </select>
                 </label>
@@ -34,7 +51,7 @@
                 }
                 @foreach(var field in fields)
                 {
-                    <div class="focus-entry" data-key="@field.Key" @key="(selected,field.Key)">
+                    <div class="focus-entry" data-edited="@(Edited(field)?"yes":"no")" data-key="@field.Key" @key="(selected,field.Key)">
                         <div><strong>@field.Label</strong><small>Phiếu · @field.Declared</small></div>
                         <div>
                             <input aria-label="@("Đọc từ giấy · "+field.Label)" @bind="field.Value" @bind:event="oninput" maxlength="180" disabled="@(loading || !ready)" placeholder="Nhập từ ảnh" />
@@ -49,8 +66,8 @@
                 {
                     <p>Đối chiếu quan hệ thân nhân hoặc giấy tờ khác tại biểu mẫu chi tiết phía dưới. Không tự xác nhận quan hệ.</p>
                 }
-                <p class="muted">Chỉ lưu các ô đã nhập khi bấm nút dưới. Đóng hoặc đổi tệp sẽ bỏ phần chưa lưu. Xác nhận đủ giấy tờ và ghi kết quả ở màn hình kiểm tra.</p>
-                <button class="focus-save" disabled="@(!ready || loading || fields.Count==0)" @onclick="Apply">Đưa vào nháp kiểm tra</button>
+                <p class="muted">Chỉ lưu các ô đã nhập khi bấm nút dưới. Xác nhận đủ giấy tờ và ghi kết quả ở màn hình kiểm tra.</p>
+                <button class="focus-save" disabled="@(!ready || loading || Changed==0)" @onclick="Apply">Đưa vào nháp kiểm tra</button>
             </div>
         </div>
     }
@@ -69,7 +86,15 @@
     private List<DeskField> fields=[];
     private long selected;
     private int page,pages,zoom=100,epoch;
-    private bool opened,ready,loading,render;
+    private bool opened,ready,loading,render,confirmClose;
+    private static bool Edited(DeskField field)=>field.Value.Trim()!=field.Before;
+    private int Changed=>fields.Count(Edited);
+    private void Undo()
+    {
+        foreach(var field in fields)field.Value=field.Before;
+        confirmClose=false;
+        message="Đã khôi phục các ô theo nháp trước khi sửa.";
+    }
     private string message="";
     private DetectedField? target;
     private StoredDocument? Current=>files.Find(x=>x.Id==selected);
@@ -81,7 +106,7 @@
     }
     public void Open(DetectedField? hint)
     {
-        files.Clear();fields.Clear();ready=false;opened=render=true;
+        files.Clear();fields.Clear();ready=confirmClose=false;opened=render=true;
         try
         {
             Guard();
@@ -99,11 +124,13 @@
     {
         if(!render)return;
         render=false;
-        await JS.InvokeVoidAsync("reviewFilesDialog",dialog,true);
+        await JS.InvokeVoidAsync("tsOpenReviewDesk",dialog);
         if(Current is not null)await Draw(true);
     }
-    private async Task SwitchFile()
+    private async Task SwitchFile(long next)
     {
+        if(loading || Changed>0 || !files.Any(x=>x.Id==next))return;
+        selected=next;confirmClose=false;
         page=1;target=null;zoom=100;fields=DeskField.For(Applicant,Evidence,Current!.Kind);
         await Draw(true);
     }
@@ -147,6 +174,7 @@
         try
         {
             Guard();
+            confirmClose=false;
             var changed=DeskField.Commit(Applicant,Evidence,Current.Kind,fields);
             if(changed>0)await OnApplied.InvokeAsync();
             fields=DeskField.For(Applicant,Evidence,Current.Kind);
@@ -155,8 +183,13 @@
         catch(ArgumentException e){message=e.Message;}
         catch(Exception){message="Dữ liệu đã thay đổi hoặc hết quyền giữ. Mở lại bàn đối chiếu.";}
     }
-    private void HandleEscape(KeyboardEventArgs e){if(e.Key=="Escape")Closed();}
-    private async Task Close(){await JS.InvokeVoidAsync("reviewFilesDialog",dialog,false);Closed();}
+    private Task Close()
+    {
+        if(Changed==0)return ExitDesk();
+        confirmClose=true;
+        return Task.CompletedTask;
+    }
+    private async Task ExitDesk(){await JS.InvokeVoidAsync("reviewFilesDialog",dialog,false);Closed();}
     private void Closed(){epoch++;opened=render=ready=loading=false;target=null;fields.Clear();}
     public void Dispose(){epoch++;lifetime.Cancel();lifetime.Dispose();}
 }
