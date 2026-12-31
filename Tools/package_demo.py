@@ -56,15 +56,17 @@ def main():
                     raise SystemExit("Published demo exited")
                 try:
                     with urllib.request.urlopen(url + "/login", timeout=3) as response:
-                        if "V12.0" in response.read().decode("utf-8"):
+                        html = response.read().decode("utf-8")
+                        if response.status == 200 and "Đăng nhập cán bộ" in html and "current-password" in html and "auth-card" in html:
                             break
                 except OSError:
                     pass
                 time.sleep(.3)
             else:
-                raise SystemExit("Could not open V12 login")
+                raise SystemExit("Could not open staff login")
             with urllib.request.urlopen(url + "/huong-dan.html", timeout=5) as response:
-                if "V12.0" not in response.read().decode("utf-8"):
+                html = response.read().decode("utf-8")
+                if response.status != 200 or not all(x in html for x in ("Hướng dẫn sử dụng", 'id="thi-sinh"', 'id="can-bo"', 'id="xet-tuyen"')):
                     raise SystemExit("Guide missing")
         finally:
             if proc.poll() is None:

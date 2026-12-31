@@ -114,6 +114,7 @@ for username,password,is_admin in [('canbo','CanBo!Demo22',False),('admin','Quan
     o=login(username,password,'/staff');status,_,body=call(o,'/staff')
     assert status==200 and 'Quản lý hồ sơ tuyển sinh' in body
     assert 'Bạn muốn làm gì hôm nay?' in body and '/huong-dan.html' in body
+    assert not re.search(r'\b(?:FIFO|AVL|CTDL|Hash Table|Merge Sort|BFS)\b|Thực nghiệm|Học thuật toán',body), 'Educational content in staff overview'
     assert 'id="components-reconnect-modal"' in body and 'reconnect-v451.js' in body
     assert ('Theo dõi đăng ký thí sinh' in body)==is_admin
     assert (bool(re.search(r'data-reg="activated"',body)))==is_admin
@@ -122,7 +123,7 @@ for username,password,is_admin in [('canbo','CanBo!Demo22',False),('admin','Quan
             assert re.search(fr'data-reg="{metric}"[^>]*>(?:<!--.*?-->)*{value}<',body),metric
         assert 'data-alert="yes"' in body
         assert not any(secret in body for secret in (invite1,invite2,r1,r2))
-    assert ('Bắt đầu phiên trống' in body)==is_admin;assert ('Xuất JSON phiên làm việc' in body)==is_admin
+    assert ('Bắt đầu phiên trống' in body)==is_admin;assert ('Tải bản sao thông tin hồ sơ' in body)==is_admin
     redirect(call(o,'/candidate/ho-so'),'/denied')
     if not is_admin:
         redirect(call(o,'/admin/candidate-roster'),'/denied')

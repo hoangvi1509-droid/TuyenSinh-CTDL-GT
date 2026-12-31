@@ -16,15 +16,15 @@ Tạo đợt thử còn hạn tại **Tổng quan**. Chọn đúng đợt ở ha
 
 | Phút | Người trình bày thao tác | Kết quả cần chỉ ra |
 |---|---|---|
-| 0–1 | Quản trị mở **Xếp hạng mẫu**, điền cấu hình mẫu, lưu | Mỗi ngành có chỉ tiêu và sàn độc lập |
+| 0–1 | Quản trị mở **Xét tuyển**, điền cấu hình mẫu, lưu | Mỗi ngành có chỉ tiêu và sàn độc lập |
 | 1–2 | Thí sinh tải lại nguyện vọng, chọn AT rồi KT, lưu | Không cho trùng ngành, phiếu gốc giữ nguyên |
 | 2–3 | Cán bộ chạy mô phỏng và lưu lần xét. Quản trị đặt AT về 0, lưu, chạy lại và lưu lần hai | So sánh hai lần, hồ sơ đủ điểm chuyển sang KT nếu còn chỗ |
 | 3–4 | Quản trị chốt chỉ tiêu, chọn **Khóa chỉnh sửa nguyện vọng**, lưu, chạy lại và lưu lần cuối | Chọn đúng bản đã khóa. Duyệt xong thí sinh vẫn chưa thấy kết quả |
 | 4–5 | Quản trị công bố và xác nhận. Thí sinh **Cập nhật kết quả xét tuyển** | Chỉ có kết quả cá nhân. Tải giấy báo PDF và xác nhận nhận suất hoặc từ chối |
 | 5–6 | Quản trị tải lại lịch sử, xem trạng thái, xét bổ sung và xuất Excel | Thí sinh dự bị nhận suất nếu có chỗ phù hợp. Nếu không có ai phù hợp, số lời mời bằng 0 |
-| 6–7 | Mở **Thực nghiệm · Theo dõi Max-Heap và hàng dự bị** cuối bảng xét | Dừng ở bước đồng điểm B và C. Nhảy đến kết thúc để giải thích D thay A |
+| 6–7 | Mở danh sách đã xét và danh sách dự bị | Giải thích xử lý đồng điểm và điều kiện được mời bổ sung |
 
-Nếu cần chứng minh cơ chế dự bị mà chỉ có một tài khoản, dùng thực nghiệm năm hồ sơ độc lập. Để thử nhiều phương án, lưu và so sánh trước khi công bố. Mỗi đợt chỉ công bố một lần. Chọn đợt mới để thử lại. **Bắt đầu phiên trống** xóa hồ sơ, lịch sử xét, lời mời, phản hồi và nguyện vọng. Cấu hình ngành được giữ lại. JSON phiên làm việc không bao gồm các bảng xét tuyển. Chỉ bản sao toàn bộ cơ sở dữ liệu mới lưu các bảng này.
+Nếu cần chứng minh cơ chế dự bị mà chỉ có một tài khoản, dùng kiểm thử AllocationLesson.Build() và dữ liệu tổng hợp trong Core. Bản V12.0.3 không còn trình chiếu bài học thuật toán trong giao diện nghiệp vụ. Để thử nhiều phương án, lưu và so sánh trước khi công bố. Mỗi đợt chỉ công bố một lần. Chọn đợt mới để thử lại. **Bắt đầu phiên trống** xóa hồ sơ, lịch sử xét, lời mời, phản hồi và nguyện vọng. Cấu hình ngành được giữ lại. JSON phiên làm việc không bao gồm các bảng xét tuyển. Chỉ bản sao toàn bộ cơ sở dữ liệu mới lưu các bảng này.
 
 ## Câu hỏi dễ gặp
 

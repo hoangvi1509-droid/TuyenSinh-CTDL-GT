@@ -5,15 +5,15 @@
     <summary>AI đọc học bạ từ ảnh (thử nghiệm)</summary>
     <p>Chế độ đọc trên máy ở trên vẫn là lựa chọn mặc định. AI có thể gợi ý thêm trường, mã trường, xếp loại và điểm cả năm. Luôn đối chiếu bản gốc.</p>
     <button type="button" class="secondary small" disabled="@busy" @onclick="DetectLocal">Kiểm tra AI trên máy</button>
-    @if(probed){<p>@(local?"Đã tìm thấy "+Reader.LocalEngine:"Chưa có mô hình tại máy chủ. Có thể dùng Tesseract.")</p>}
+    @if(probed){<p>@(local?"Tính năng hỗ trợ đọc ảnh trên máy đã sẵn sàng.":"Chưa thể sử dụng AI trên máy. Bạn vẫn có thể đọc ảnh hoặc nhập tay.")</p>}
     @if(!Reader.CloudAvailable && !local)
     {
         <p role="status">AI trực tuyến đang tắt. Dùng tính năng đọc ảnh trên máy hoặc nhập tay.</p>
     }
     else
     {
-        @if(local){<p>Đọc bằng @Reader.LocalEngine. Nếu mô hình không sẵn sàng, hệ thống dùng Tesseract.</p>}
-        else{<p class="uncertain">Chỉ gửi ảnh mẫu tới Anthropic khi đồng ý. Có thể phát sinh chi phí API.</p>}
+        @if(local){<p>Ảnh được xử lý tại máy chủ. Nếu AI không sẵn sàng, hệ thống chuyển sang chế độ đọc ảnh thông thường.</p>}
+        else{<p class="uncertain">Chỉ gửi ảnh mẫu tới Anthropic khi đồng ý. Có thể phát sinh chi phí sử dụng dịch vụ.</p>}
         <div class="fields inline">
             <label>Lớp cần gợi ý AI
                 <select value="@grade" @onchange="ChangeGrade" disabled="@busy"><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select>
