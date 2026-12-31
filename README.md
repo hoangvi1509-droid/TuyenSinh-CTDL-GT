@@ -1,4 +1,4 @@
-# Hệ thống quản lý hồ sơ tuyển sinh — V12.0 FINAL — Xét tuyển và nhập học (mô phỏng)
+# Hệ thống quản lý hồ sơ tuyển sinh — V12.0.3 — Xét tuyển và nhập học (mô phỏng)
 
 **Bản diễn tập với dữ liệu giả lập.** [Khắc phục và chẩn đoán OCR Windows V9.1.1](Docs/V9_1_1_OCR.md). [Tích hợp V9.1 và đánh giá từng commit của John Thanh](Docs/V9_1_INTEGRATION.md). Xem [hướng dẫn nghiệm thu và dừng thử](Docs/V9_0.md).
 
@@ -20,6 +20,12 @@
 
 [Cảnh báo có căn cứ khi thẩm định](Docs/V7_6.md)
 
+## V12.0.3 · Giao diện nghiệp vụ tuyển sinh
+
+Tiếp nối chủ đích của commit `26188d51` (bỏ nội dung CTDL khỏi giao diện), cổng cán bộ/quản trị chỉ còn các chức năng nghiệp vụ. Không còn tab học thuật toán, đo tốc độ, minh họa đồ thị hay mô hình cây ở mục Xét tuyển. Các thuật toán Core, mã thực nghiệm, tài liệu kỹ thuật và MSTest vẫn được giữ lại; chạy `dotnet test TuyenSinh.sln -c Release` khi cần kiểm chứng. Các chỉ dẫn mở phòng học/thực nghiệm trong lịch sử phiên bản phía dưới là của giao diện cũ.
+
+Dùng cách gọi nghiệp vụ như hàng chờ, tra cứu mã, lọc điểm, nhật ký hoạt động và xét tuyển. Mục **Xếp hạng mẫu** cũ được đổi tên thành **Xét tuyển**. Mục đích chỉ thay đổi trình bày, không đổi quy tắc, quyền, dữ liệu hoặc cửa sổ kiểm tra chứng từ của V12.0.2. Đây vẫn là bản thử nghiệm với dữ liệu giả lập, không phải cổng tuyển sinh chính thức.
+
 ## Tích hợp V12.0 với giao diện và quy tắc tính điểm của nhóm
 
 Phiếu 2026 chọn A00, A01, B00, C00 hoặc D01. Mỗi môn lấy trung bình ba năm, làm tròn hai chữ số. Điểm ưu tiên mẫu gồm khu vực và đối tượng, giảm dần từ 22,5. Thiếu bất kỳ điểm cả năm nào trong tổ hợp thì chưa xếp hạng. Khi bằng điểm xét tuyển, so môn đầu rồi mã hồ sơ. Các quy tắc này chỉ dùng để diễn tập. Những lần xét đã công bố vẫn giữ số liệu tại thời điểm chốt.
@@ -28,13 +34,13 @@ Tesseract dùng gói vie và eng kèm dự án. Trong bảng gợi ý AI, có th
 
 ## V12.0 FINAL · Từ xét tuyển đến nhập học
 
-Đọc [hướng dẫn chạy, kịch bản 7 phút và câu hỏi bảo vệ](Docs/V12_FINAL.md). Bản V12.0 giữ giao diện đăng nhập và phần thực nghiệm cũ. Mở **Xếp hạng mẫu** để thử các bước sau.
+Đọc [hướng dẫn chạy, kịch bản 7 phút và câu hỏi bảo vệ](Docs/V12_FINAL.md). Bản V12.0 giữ giao diện đăng nhập và phần thực nghiệm cũ. Mở **Xét tuyển** để thử các bước sau.
 
 1. **V11.1** — Chạy mô phỏng, lưu từng lần và so sánh chênh lệch theo mã hồ sơ.
 2. **V11.2** — Quản trị khóa nguyện vọng, lưu cấu hình, chạy và lưu lần cuối. Duyệt rồi xác nhận công bố. Mỗi đợt chỉ được công bố một lần.
 3. **V11.3** — Thí sinh cập nhật kết quả để trả lời. Quản trị xem danh sách dự bị và mời bổ sung chỗ trống.
 4. **V11.4** — Thí sinh có lời mời còn hiệu lực tải giấy báo PDF. Quản trị xuất Excel từ danh sách đã công bố.
-5. **V11.5** — Theo dõi Max-Heap lấy điểm, xử lý đồng điểm và FIFO dự bị qua năm hồ sơ minh họa.
+5. **V11.5** — Kiểm chứng thứ tự xét và hàng dự bị trong các kiểm thử Core (không hiển thị bài học trên giao diện V12.0.3).
 6. **V11.6–V11.7** — Kiểm tra quyền và phiên bản trong giao dịch, phân trang kết quả, giảm lần đọc kho khi lưu nguyện vọng. Trình duyệt thử nối lại khi có mạng sau khi hết lượt thử tự động.
 
 Hai bảng mới theo đợt là `selection_runs` và `selection_notices`. Sao lưu cơ sở dữ liệu trước khi nâng cấp. Bắt đầu phiên trống sẽ xóa cả hai bảng dữ liệu này, giữ cấu hình ngành. Tệp JSON phiên làm việc không chứa lịch sử xét hay lời mời.

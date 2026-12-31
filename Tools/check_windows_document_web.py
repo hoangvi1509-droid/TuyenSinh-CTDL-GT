@@ -55,7 +55,7 @@ with sync_playwright() as p:
         expect(check).to_contain_text("Chưa chạy OCR")
         check.get_by_role("button",name="Kiểm tra nội dung (OCR)").click()
         expect(check).to_contain_text("Đã kiểm tra nội dung. Chưa lưu chứng từ.",timeout=100000)
-        check.get_by_role("button",name="Lưu chứng từ vào SQLite").click()
+        check.get_by_role("button",name="Lưu chứng từ").click()
         expect(archive.get_by_text(jpeg.name,exact=True)).to_be_visible(timeout=20000)
         tracker.get_by_role("button",name="Đóng cửa sổ",exact=True).click()
         expect(tracker).to_have_count(0)

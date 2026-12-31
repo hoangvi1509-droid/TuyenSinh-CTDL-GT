@@ -6,7 +6,7 @@
 @inject AuthenticationStateProvider AuthState
 @inject DemoAccounts Accounts
 <section class="panel document-archive" @ref="archiveRoot">
-    <h2>Kho chứng từ @StorageLabel · @Applicant.Id</h2>
+    <h2>Kho chứng từ · @Applicant.Id</h2>
     <p>Chỉ tải ảnh/PDF giả lập hoặc đã ẩn danh. Tệp lưu theo mã và phiên bản phiếu; không tự xác nhận giấy tờ. Tải lại bản gốc khi cần. Chỉ cán bộ và quản trị viên có quyền chạy OCR tại kho chứng từ.</p>
     @if(CandidateMode && listAvailable && Applicant.Status==FileStatus.Pending && PracticeProfiles.Identify(Applicant) is PracticeCase sample)
     {
@@ -76,7 +76,7 @@
                 <p role="status">@status</p>
                 <footer class="actions">
                     <button type="button" class="secondary" disabled="@(busy || scanning || invalidFile)" @onclick="Scan">Kiểm tra nội dung (OCR)</button>
-                    <button type="button" @onclick="Upload" disabled="@(busy || scanning || invalidFile)">Lưu chứng từ vào @StorageLabel</button>
+                    <button type="button" @onclick="Upload" disabled="@(busy || scanning || invalidFile)">Lưu chứng từ</button>
                     <button type="button" class="secondary" disabled="@busy" @onclick="ClearChoice">Bỏ tệp đã chọn</button>
                 </footer>
             </dialog>
@@ -131,7 +131,6 @@
 @code {
     [Parameter,EditorRequired] public SqliteWorkspaceStore Store {get;set;}=default!;
     private CandidateWorkspace Portal=>new(Store,Accounts);
-    private string StorageLabel => Store.Provider == "SqlServer" ? "SQL Server" : "SQLite";
     [Parameter,EditorRequired] public Applicant Applicant {get;set;}=default!;
     [Parameter] public bool ReadOnly {get;set;}
     [Parameter] public long Version {get;set;}
@@ -316,7 +315,7 @@
     {
         if(selected is null||busy)return;
         var doc=selected;long version=Version;string id=Applicant.Id;int requested=page;busy=true;
-        try{Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,id,staffOnly:true);var content=Store.GetDocument(version,id,doc.Id);var result=await Ocr.ReadStoredAsync(content,requested,lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,id,staffOnly:true);Store.SaveOcr(version,id,doc.Id,requested,result);LoadOcr();status=$"Đã lưu OCR nháp vào {StorageLabel}; chưa thẩm định.";}
+        try{Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,id,staffOnly:true);var content=Store.GetDocument(version,id,doc.Id);var result=await Ocr.ReadStoredAsync(content,requested,lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();Accounts.RequireIntake(actor,Store.IntakeId);Accounts.RequireDocument(actor,id,staffOnly:true);Store.SaveOcr(version,id,doc.Id,requested,result);LoadOcr();status=$"Đã lưu kết quả đọc ảnh nháp; chưa thẩm định.";}
         catch(Exception e){status=e is OperationCanceledException?"Đã hủy OCR.":e.Message;}
         finally{busy=false;}
     }

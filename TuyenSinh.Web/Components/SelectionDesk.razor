@@ -1,6 +1,6 @@
 @inject DemoAccounts Accounts
 <section class="panel selection-desk">
-    <p class="eyebrow">V12.0 / Mô phỏng theo nguyện vọng</p>
+    <p class="eyebrow">Xét tuyển theo nguyện vọng</p>
     <h2>Phân bổ chỉ tiêu theo ngành</h2>
     <p>Xét hồ sơ đã kiểm tra, đủ điểm cả năm lớp 10–12 của ba môn tổ hợp. Điểm xét tuyển gồm tổng ba điểm trung bình và ưu tiên mẫu. Nếu bằng điểm, xét môn đầu cao hơn rồi mã hồ sơ tăng dần.</p>
     @if(plan is not null)
@@ -93,7 +93,6 @@
         </div>
     }
     <RoundManager Actor="Actor" Store="Store" Current="snapshot" Dirty="dirty" Sealed="OnPublished" @key="Store.IntakeId" />
-    <AllocationLab />
 </section>
 
 @code {
