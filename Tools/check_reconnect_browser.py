@@ -291,7 +291,8 @@ with sync_playwright() as p:
         nav_click(officer2,"Tổng quan")
         expect(officer2.locator(".dash-hero")).to_be_visible()
         expect(officer2.locator(".reg-watch")).to_have_count(0)
-        expect(officer2.locator(".save-chip__ver")).to_have_text(re.compile(r" · v[0-9]+$"))
+        expect(officer2.locator(".save-chip")).to_have_attribute("data-version",re.compile(r"^[0-9]+$"))
+        expect(officer2.locator(".save-chip")).to_have_text("Đã lưu")
         title_x=officer2.locator(".heading h1").bounding_box()["x"]
         icon_x=officer2.locator(".heading .chip--lg").bounding_box()["x"]
         assert 0<title_x-icon_x<120, "Page icon and title should remain grouped"
